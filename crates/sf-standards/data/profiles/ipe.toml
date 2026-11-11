@@ -1,0 +1,29 @@
+# IPE beams (the same sizes are in EN 10365).
+# The radii are not modelled by the part (see sf_standards::parts).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "ipe"
+name = "I-beam IPE (parallel flanges)"
+standard = "DIN 1025-5"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "h", unit = "mm", what = "height" },
+  { name = "b", unit = "mm", what = "flange width" },
+  { name = "tw", unit = "mm", what = "web thickness" },
+  { name = "tf", unit = "mm", what = "flange thickness" },
+  { name = "r", unit = "mm", what = "root radius" },
+]
+
+rows = [
+  { size = "80", h = 80.0, b = 46.0, tw = 3.8, tf = 5.2, r = 5.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+  { size = "100", h = 100.0, b = 55.0, tw = 4.1, tf = 5.7, r = 7.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+  { size = "120", h = 120.0, b = 64.0, tw = 4.4, tf = 6.3, r = 7.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+  { size = "140", h = 140.0, b = 73.0, tw = 4.7, tf = 6.9, r = 7.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+  { size = "160", h = 160.0, b = 82.0, tw = 5.0, tf = 7.4, r = 9.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+  { size = "180", h = 180.0, b = 91.0, tw = 5.3, tf = 8.0, r = 9.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+  { size = "200", h = 200.0, b = 100.0, tw = 5.6, tf = 8.5, r = 12.0, source = ["din1025-5"], licence = "facts", verified = "unverified" },
+]

@@ -1,0 +1,59 @@
+# Deep groove ball bearings, single row: the boundary dimensions of the series 60, 62 and 63
+# (diameter series 0, 2 and 3), bores 10 to 60 mm. The standard gives nothing inside the bearing;
+# the part draws the rings and balls by rules of its own (sf-catalog).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso15"
+name = "Deep groove ball bearing"
+standard = "ISO 15"
+group = "Bearings"
+lengths = "none"
+
+columns = [
+  { name = "d", unit = "mm", what = "bore" },
+  { name = "D", unit = "mm", what = "outside diameter" },
+  { name = "B", unit = "mm", what = "width" },
+]
+
+rows = [
+  { size = "6000", d = 10.0, D = 26.0, B = 8.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6001", d = 12.0, D = 28.0, B = 8.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6002", d = 15.0, D = 32.0, B = 9.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6003", d = 17.0, D = 35.0, B = 10.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6004", d = 20.0, D = 42.0, B = 12.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6005", d = 25.0, D = 47.0, B = 12.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6006", d = 30.0, D = 55.0, B = 13.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6007", d = 35.0, D = 62.0, B = 14.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6008", d = 40.0, D = 68.0, B = 15.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6009", d = 45.0, D = 75.0, B = 16.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6010", d = 50.0, D = 80.0, B = 16.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6011", d = 55.0, D = 90.0, B = 18.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6012", d = 60.0, D = 95.0, B = 18.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6200", d = 10.0, D = 30.0, B = 9.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6201", d = 12.0, D = 32.0, B = 10.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6202", d = 15.0, D = 35.0, B = 11.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6203", d = 17.0, D = 40.0, B = 12.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6204", d = 20.0, D = 47.0, B = 14.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6205", d = 25.0, D = 52.0, B = 15.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6206", d = 30.0, D = 62.0, B = 16.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6207", d = 35.0, D = 72.0, B = 17.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6208", d = 40.0, D = 80.0, B = 18.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6209", d = 45.0, D = 85.0, B = 19.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6210", d = 50.0, D = 90.0, B = 20.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6211", d = 55.0, D = 100.0, B = 21.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6212", d = 60.0, D = 110.0, B = 22.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6300", d = 10.0, D = 35.0, B = 11.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6301", d = 12.0, D = 37.0, B = 12.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6302", d = 15.0, D = 42.0, B = 13.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6303", d = 17.0, D = 47.0, B = 14.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6304", d = 20.0, D = 52.0, B = 15.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6305", d = 25.0, D = 62.0, B = 17.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6306", d = 30.0, D = 72.0, B = 19.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6307", d = 35.0, D = 80.0, B = 21.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6308", d = 40.0, D = 90.0, B = 23.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6309", d = 45.0, D = 100.0, B = 25.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6310", d = 50.0, D = 110.0, B = 27.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6311", d = 55.0, D = 120.0, B = 29.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "6312", d = 60.0, D = 130.0, B = 31.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+]

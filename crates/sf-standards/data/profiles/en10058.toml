@@ -1,0 +1,28 @@
+# Hot rolled flat bars.
+# The radii are not modelled by the part (see sf_standards::parts).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "en10058"
+name = "Flat bar"
+standard = "EN 10058"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "b", unit = "mm", what = "width" },
+  { name = "t", unit = "mm", what = "thickness" },
+]
+
+rows = [
+  { size = "20x5", b = 20.0, t = 5.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "30x5", b = 30.0, t = 5.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "40x5", b = 40.0, t = 5.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "40x10", b = 40.0, t = 10.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "50x5", b = 50.0, t = 5.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "50x10", b = 50.0, t = 10.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "60x10", b = 60.0, t = 10.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "80x10", b = 80.0, t = 10.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+  { size = "100x10", b = 100.0, t = 10.0, source = ["en10058"], licence = "facts", verified = "unverified" },
+]

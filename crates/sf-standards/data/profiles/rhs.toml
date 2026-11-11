@@ -1,0 +1,35 @@
+# Square and rectangular hollow sections; the size is h x b x t.
+# The radii are not modelled by the part (see sf_standards::parts).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "rhs"
+name = "Hollow section, square or rectangular"
+standard = "EN 10219-2"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "h", unit = "mm", what = "height (along Y)" },
+  { name = "b", unit = "mm", what = "width (along X)" },
+  { name = "t", unit = "mm", what = "wall" },
+]
+
+rows = [
+  { size = "20x20x2", h = 20.0, b = 20.0, t = 2.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "30x30x3", h = 30.0, b = 30.0, t = 3.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "40x40x3", h = 40.0, b = 40.0, t = 3.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "40x40x4", h = 40.0, b = 40.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "50x50x3", h = 50.0, b = 50.0, t = 3.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "50x50x4", h = 50.0, b = 50.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "60x60x4", h = 60.0, b = 60.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "80x80x4", h = 80.0, b = 80.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "100x100x5", h = 100.0, b = 100.0, t = 5.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "40x20x2", h = 40.0, b = 20.0, t = 2.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "50x30x3", h = 50.0, b = 30.0, t = 3.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "60x40x3", h = 60.0, b = 40.0, t = 3.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "60x40x4", h = 60.0, b = 40.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "80x40x4", h = 80.0, b = 40.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "100x50x4", h = 100.0, b = 50.0, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+]

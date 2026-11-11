@@ -1,0 +1,23 @@
+[package]
+name = "sf-netgen"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The Netgen tetrahedral mesher as an optional shared library, loaded at run time, with the meshing policy"
+
+[dependencies]
+# Loads librf_netgen.so at run time (ISC licence); nothing links to Netgen when Norse ParaCAD is built.
+libloading = "0.8"
+sf-core = { path = "../sf-core" }
+sf-fem = { path = "../sf-fem" }
+thiserror.workspace = true
+
+# The second crate allowed to contain unsafe code: the run-time loading of the mesher library,
+# all of it in `src/ffi.rs` (`tests/no_unsafe.rs` in sf-guards keeps it there). Workspace lints
+# cannot be partly overridden, so they are repeated here with the one change.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"

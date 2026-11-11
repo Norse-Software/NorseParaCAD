@@ -1,0 +1,51 @@
+{
+  "bodies": 1,
+  "feature_count": 6,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 1384338.47543,
+    "bbox": [
+      196.0000002,
+      1520.0000002,
+      357.5000002
+    ],
+    "bbox_max": [
+      74.0000001,
+      760.0000001,
+      357.5000001
+    ],
+    "bbox_min": [
+      -122.0000001,
+      -760.0000001,
+      -1.0000233058e-07
+    ],
+    "centre": [
+      6.49402305062,
+      -1.33633279608e-14,
+      171.686107998
+    ],
+    "edges": 33,
+    "faces": 15,
+    "volume_mm3": 20622420.6577
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Dozer Blade.pdat"
+}

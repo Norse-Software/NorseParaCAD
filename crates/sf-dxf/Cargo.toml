@@ -1,0 +1,15 @@
+[package]
+name = "sf-dxf"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sf-kernel = { path = "../sf-kernel" }
+sf-sketch = { path = "../sf-sketch" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,53 @@
+{
+  "bodies": 1,
+  "feature_count": 8,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 3056728.81325,
+    "bbox": [
+      975.0000012,
+      620.0000012,
+      945.0000012
+    ],
+    "bbox_max": [
+      295.0000006,
+      310.0000006,
+      265.0000006
+    ],
+    "bbox_min": [
+      -680.0000006,
+      -310.0000006,
+      -680.0000006
+    ],
+    "centre": [
+      -120.783098325,
+      -1.82511056446e-14,
+      -325.335627882
+    ],
+    "edges": 93,
+    "faces": 31,
+    "volume_mm3": 83456756.0149
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Bucket.pdat"
+}

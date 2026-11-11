@@ -1,0 +1,60 @@
+{
+  "bodies": 1,
+  "feature_count": 15,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "primitive",
+    "sketch",
+    "extrude",
+    "primitive",
+    "sketch",
+    "extrude",
+    "primitive",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 3541920.85376,
+    "bbox": [
+      2475.0000012,
+      380.0000012,
+      915.0000012
+    ],
+    "bbox_max": [
+      2360.0000006,
+      190.0000006,
+      800.0000006
+    ],
+    "bbox_min": [
+      -115.0000006,
+      -190.0000006,
+      -115.0000006
+    ],
+    "centre": [
+      985.43114484,
+      -1.75887081349e-15,
+      325.048689579
+    ],
+    "edges": 105,
+    "faces": 36,
+    "volume_mm3": 169440087.124
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Boom.pdat"
+}

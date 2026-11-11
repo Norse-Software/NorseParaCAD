@@ -1,0 +1,31 @@
+[package]
+name = "sf-bridge"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+base64 = "0.22"
+png = "0.18"
+zune-jpeg = "0.5"
+sf-core = { path = "../sf-core" }
+sf-kernel = { path = "../sf-kernel" }
+sf-part = { path = "../sf-part" }
+sf-profile = { path = "../sf-profile" }
+sf-assembly = { path = "../sf-assembly" }
+sf-drawing = { path = "../sf-drawing" }
+sf-cam = { path = "../sf-cam" }
+sf-sculpt = { path = "../sf-sculpt" }
+sf-viewport = { path = "../sf-viewport" }
+sf-render = { path = "../sf-render" }
+
+[dev-dependencies]
+sf-mcp = { path = "../sf-mcp" }
+sf-render = { path = "../sf-render" }
+wgpu = { version = "30", default-features = false, features = ["std", "vulkan", "wgsl"] }
+serde_json.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+# Find the OpenCASCADE shared libraries at run time without LD_LIBRARY_PATH.
+# Paths are relative to the executable: binaries sit in target/<profile>/ or in
+# target/<profile>/deps/. Packaging (AppImage) sets its own relative path.
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+    "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../third_party/occt/install/lib",
+    "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../../third_party/occt/install/lib",
+]

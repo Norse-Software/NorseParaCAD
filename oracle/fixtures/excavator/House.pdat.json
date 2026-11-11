@@ -1,0 +1,60 @@
+{
+  "bodies": 1,
+  "feature_count": 15,
+  "features": [
+    "sketch",
+    "extrude",
+    "primitive",
+    "primitive",
+    "primitive",
+    "primitive",
+    "sketch",
+    "extrude",
+    "primitive",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 13119273.5792,
+    "bbox": [
+      1335.0000012,
+      1520.0000012,
+      765.0000012
+    ],
+    "bbox_max": [
+      775.0000006,
+      760.0000006,
+      1325.0000006
+    ],
+    "bbox_min": [
+      -560.0000006,
+      -760.0000006,
+      559.9999994
+    ],
+    "centre": [
+      -60.8589595756,
+      -16.339217325,
+      864.996065078
+    ],
+    "edges": 136,
+    "faces": 46,
+    "volume_mm3": 234214917.401
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/House.pdat"
+}

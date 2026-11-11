@@ -1,0 +1,52 @@
+{
+  "bodies": 1,
+  "feature_count": 7,
+  "features": [
+    "sketch",
+    "extrude",
+    "primitive",
+    "primitive",
+    "primitive",
+    "primitive",
+    "primitive"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 10744930.0617,
+    "bbox": [
+      1920.0000002,
+      1320.0000002,
+      385.0000002
+    ],
+    "bbox_max": [
+      960.0000001,
+      660.0000001,
+      385.0000001
+    ],
+    "bbox_min": [
+      -960.0000001,
+      -660.0000001,
+      -1e-07
+    ],
+    "centre": [
+      133.16408047,
+      1.24212796764e-14,
+      170.994411729
+    ],
+    "edges": 114,
+    "faces": 48,
+    "volume_mm3": 364692939.934
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Track Frame.pdat"
+}

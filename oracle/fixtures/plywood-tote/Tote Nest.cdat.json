@@ -1,0 +1,20 @@
+{
+  "geometry_keys": [
+    "components",
+    "material",
+    "next_id",
+    "parameters",
+    "parts",
+    "sheet",
+    "tool",
+    "units"
+  ],
+  "kind": "cam",
+  "manifest": {
+    "format": "DATUM",
+    "type": "cam",
+    "units": "mm",
+    "version": 1
+  },
+  "source": "examples/plywood-tote/Tote Nest.cdat"
+}

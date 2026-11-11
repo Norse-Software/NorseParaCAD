@@ -1,0 +1,11 @@
+# Trusted release signing keys, built into every Norse app that uses norse-update (one key for all the apps).
+#
+# Format: release <id> <base64 Ed25519 public key>      (exactly what `norse-release keygen` and `norse-release pubkey` print)
+# Several lines are allowed: during a key rotation the old and the new key are both trusted, and a release may carry
+# signatures by both. Only PUBLIC keys belong here. The private key is generated offline and never enters this
+# repository, a synced folder or a server.
+#
+# Empty until the production key has been generated: until then the app can still look for a new version and open
+# the release page, but it refuses to install anything. `tools/release-check.sh` fails while this list is empty.
+# Tests use their own keys.
+release norse-2026-11 ESMkJcrNPapMu0Q0Fs8tuANxnnwQZCs3xP9mBTjTxtc=

@@ -1,0 +1,1993 @@
+{
+ "scenarios": {
+  "bracket": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Bracket Assembly",
+      "colour": "",
+      "is_assembly": true,
+      "children": [
+       {
+        "product": 2,
+        "name": "Plate:1",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 3,
+        "name": "Bolt:1",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         30.0,
+         30.0,
+         10.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 3,
+        "name": "Bolt:2",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         70.0,
+         30.0,
+         10.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 3,
+        "name": "Bolt:3",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.11022302463e-16,
+         -1.0,
+         0.0,
+         1.0,
+         1.11022302463e-16
+        ],
+        "translation": [
+         50.0,
+         0.0,
+         30.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 4,
+        "name": "Hinge:1",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         70.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 4,
+        "name": "Hinge:2",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         60.0,
+         70.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       }
+      ]
+     },
+     "2": {
+      "key": 2,
+      "name": "Plate",
+      "colour": "#c0392b",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 58869.0266447,
+       "area": 15350.7964474,
+       "faces": 7,
+       "solids": 1,
+       "centre": [
+        50.3842337541,
+        30.0,
+        5.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        100.0000001,
+        60.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "3": {
+      "key": 3,
+      "name": "Bolt",
+      "colour": "#7f8c8d",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1507.96447372,
+       "area": 854.513201776,
+       "faces": 3,
+       "solids": 1,
+       "centre": [
+        -1.28164573831e-15,
+        -2.40407205914e-16,
+        15.0
+       ],
+       "bbox_min": [
+        -4.0000001,
+        -4.0000001,
+        -1e-07
+       ],
+       "bbox_max": [
+        4.0000001,
+        4.0000001,
+        30.0000001
+       ]
+      }
+     },
+     "4": {
+      "key": 4,
+      "name": "Hinge",
+      "colour": "",
+      "is_assembly": true,
+      "children": [
+       {
+        "product": 5,
+        "name": "=>[0:1:1:3]",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         15.0,
+         10.0,
+         -10.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 6,
+        "name": "=>[0:1:1:4]",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 6,
+        "name": "=>[0:1:1:4]",
+        "matrix": [
+         -1.0,
+         -1.22464679915e-16,
+         0.0,
+         1.22464679915e-16,
+         -1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         30.0,
+         20.0,
+         4.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       }
+      ]
+     },
+     "5": {
+      "key": 5,
+      "name": "Pin",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 502.654824574,
+       "area": 527.787565803,
+       "faces": 3,
+       "solids": 1,
+       "centre": [
+        -5.9370354054e-16,
+        -1.10084382681e-16,
+        20.0
+       ],
+       "bbox_min": [
+        -2.0000001,
+        -2.0000001,
+        -1e-07
+       ],
+       "bbox_max": [
+        2.0000001,
+        2.0000001,
+        40.0000001
+       ]
+      }
+     },
+     "6": {
+      "key": 6,
+      "name": "Leaf",
+      "colour": "#2980b9",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1200.0,
+       "area": 1400.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        15.0,
+        10.0,
+        1.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        30.0000001,
+        20.0000001,
+        2.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {
+     "1": [
+      2,
+      3,
+      5,
+      6
+     ]
+    }
+   },
+   "file": "step/bracket.step",
+   "survey": [
+    9,
+    4
+   ]
+  },
+  "single": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Gusset",
+      "colour": "#27ae60",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 6000.0,
+       "area": 2780.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        20.0,
+        12.5,
+        3.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        40.0000001,
+        25.0000001,
+        6.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   },
+   "file": "step/single.step",
+   "survey": [
+    0,
+    1
+   ]
+  },
+  "multi_solid": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Rack",
+      "colour": "",
+      "is_assembly": true,
+      "children": [
+       {
+        "product": -100001,
+        "name": "Rack Body 1",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100002,
+        "name": "Rack Body 2",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100003,
+        "name": "Rack Body 3",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       }
+      ]
+     },
+     "-100001": {
+      "key": -100001,
+      "name": "Rack Body 1",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        5.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        10.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100002": {
+      "key": -100002,
+      "name": "Rack Body 2",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        35.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        29.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        40.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100003": {
+      "key": -100003,
+      "name": "Rack Body 3",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        65.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        59.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        70.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {
+     "1": [
+      -100001,
+      -100002,
+      -100003
+     ]
+    }
+   },
+   "file": "step/multi_solid.step",
+   "survey": [
+    0,
+    3
+   ]
+  },
+  "multi_solid_twelve": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Shelf",
+      "colour": "",
+      "is_assembly": true,
+      "children": [
+       {
+        "product": -100001,
+        "name": "Shelf Body 01",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100002,
+        "name": "Shelf Body 02",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100003,
+        "name": "Shelf Body 03",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100004,
+        "name": "Shelf Body 04",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100005,
+        "name": "Shelf Body 05",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100006,
+        "name": "Shelf Body 06",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100007,
+        "name": "Shelf Body 07",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100008,
+        "name": "Shelf Body 08",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100009,
+        "name": "Shelf Body 09",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100010,
+        "name": "Shelf Body 10",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100011,
+        "name": "Shelf Body 11",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100012,
+        "name": "Shelf Body 12",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       }
+      ]
+     },
+     "-100001": {
+      "key": -100001,
+      "name": "Shelf Body 01",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        5.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        10.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100002": {
+      "key": -100002,
+      "name": "Shelf Body 02",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        35.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        29.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        40.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100003": {
+      "key": -100003,
+      "name": "Shelf Body 03",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        65.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        59.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        70.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100004": {
+      "key": -100004,
+      "name": "Shelf Body 04",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        95.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        89.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        100.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100005": {
+      "key": -100005,
+      "name": "Shelf Body 05",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        125.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        119.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        130.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100006": {
+      "key": -100006,
+      "name": "Shelf Body 06",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        155.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        149.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        160.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100007": {
+      "key": -100007,
+      "name": "Shelf Body 07",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        185.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        179.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        190.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100008": {
+      "key": -100008,
+      "name": "Shelf Body 08",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        215.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        209.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        220.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100009": {
+      "key": -100009,
+      "name": "Shelf Body 09",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        245.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        239.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        250.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100010": {
+      "key": -100010,
+      "name": "Shelf Body 10",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        275.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        269.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        280.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100011": {
+      "key": -100011,
+      "name": "Shelf Body 11",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        305.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        299.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        310.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100012": {
+      "key": -100012,
+      "name": "Shelf Body 12",
+      "colour": "#8e44ad",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        335.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        329.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        340.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {
+     "1": [
+      -100001,
+      -100002,
+      -100003,
+      -100004,
+      -100005,
+      -100006,
+      -100007,
+      -100008,
+      -100009,
+      -100010,
+      -100011,
+      -100012
+     ]
+    }
+   },
+   "file": "step/multi_solid_twelve.step",
+   "survey": [
+    0,
+    12
+   ]
+  },
+  "two_roots": {
+   "ok": {
+    "roots": [
+     1,
+     2
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Washer",
+      "colour": "#bdc3c7",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 226.194671058,
+       "area": 301.592894745,
+       "faces": 3,
+       "solids": 1,
+       "centre": [
+        1.25651542971e-16,
+        -2.03228021514e-16,
+        1.0
+       ],
+       "bbox_min": [
+        -6.0000001,
+        -6.0000001,
+        -1e-07
+       ],
+       "bbox_max": [
+        6.0000001,
+        6.0000001,
+        2.0000001
+       ]
+      }
+     },
+     "2": {
+      "key": 2,
+      "name": "Nut",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 800.0,
+       "area": 520.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        5.0,
+        5.0,
+        4.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        10.0000001,
+        10.0000001,
+        8.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   },
+   "file": "step/two_roots.step",
+   "survey": [
+    0,
+    2
+   ]
+  },
+  "face_colours": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Painted Cube",
+      "colour": "#cc3322",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 8000.0,
+       "area": 2400.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        10.0,
+        10.0,
+        10.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        20.0000001,
+        20.0000001,
+        20.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   },
+   "file": "step/face_colours.step",
+   "survey": [
+    0,
+    1
+   ]
+  },
+  "face_colours_tie": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Painted Cube",
+      "colour": "#cc3322",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 8000.0,
+       "area": 2400.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        10.0,
+        10.0,
+        10.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        20.0000001,
+        20.0000001,
+        20.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   },
+   "file": "step/face_colours_tie.step",
+   "survey": [
+    0,
+    1
+   ]
+  },
+  "unnamed": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Open CASCADE STEP translator 7.9 9",
+      "colour": "",
+      "is_assembly": true,
+      "children": [
+       {
+        "product": 2,
+        "name": "=>[0:1:1:1]",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": 2,
+        "name": "=>[0:1:1:1]",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         10.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       }
+      ]
+     },
+     "2": {
+      "key": 2,
+      "name": "SOLID",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 125.0,
+       "area": 150.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        2.5,
+        2.5,
+        2.5
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        5.0000001,
+        5.0000001,
+        5.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {
+     "1": [
+      2
+     ]
+    }
+   },
+   "file": "step/unnamed.step",
+   "survey": [
+    2,
+    1
+   ]
+  },
+  "name_text": {
+   "ok": {
+    "roots": [
+     1,
+     2
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Spaced  Name",
+      "colour": "#112233",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 210.0,
+       "area": 214.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        2.5,
+        3.0,
+        3.5
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        5.0000001,
+        6.0000001,
+        7.0000001
+       ]
+      }
+     },
+     "2": {
+      "key": 2,
+      "name": "Bracket <left> / v2",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 125.0,
+       "area": 150.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        2.5,
+        2.5,
+        2.5
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        5.0000001,
+        5.0000001,
+        5.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   },
+   "file": "step/name_text.step",
+   "survey": [
+    0,
+    2
+   ]
+  },
+  "no_geometry": {
+   "error": "no_geometry.step has no geometry in it",
+   "file": "step/no_geometry.step",
+   "survey": [
+    0,
+    0
+   ]
+  },
+  "padded_name": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "Gusset",
+      "colour": "#27ae60",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 6000.0,
+       "area": 2780.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        20.0,
+        12.5,
+        3.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        40.0000001,
+        25.0000001,
+        6.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   },
+   "file": "step/padded_name.step",
+   "survey": [
+    0,
+    1
+   ]
+  }
+ },
+ "others": {
+  "junk.step": {
+   "error": "could not read junk.step as STEP"
+  },
+  "empty.step": {
+   "error": "could not read empty.step as STEP"
+  },
+  "missing.step": {
+   "error": "could not read nothing.step as STEP"
+  },
+  "a.dxf": {
+   "error": "unsupported import format: .dxf"
+  },
+  "missing.brep": {
+   "error": "file not found: /old/project/oracle/step/nothing.brep"
+  },
+  "io/compound_two_boxes.brep": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "compound_two_boxes",
+      "colour": "",
+      "is_assembly": true,
+      "children": [
+       {
+        "product": -100001,
+        "name": "compound_two_boxes Body 1",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       },
+       {
+        "product": -100002,
+        "name": "compound_two_boxes Body 2",
+        "matrix": [
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0,
+         0.0,
+         0.0,
+         0.0,
+         1.0
+        ],
+        "translation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": 1.0,
+        "negative": false
+       }
+      ]
+     },
+     "-100001": {
+      "key": -100001,
+      "name": "compound_two_boxes Body 1",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 1000.0,
+       "area": 600.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        5.0,
+        5.0,
+        5.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        10.0000001,
+        10.0000001,
+        10.0000001
+       ]
+      }
+     },
+     "-100002": {
+      "key": -100002,
+      "name": "compound_two_boxes Body 2",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 125.0,
+       "area": 150.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        42.5,
+        2.5,
+        2.5
+       ],
+       "bbox_min": [
+        39.9999999,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        45.0000001,
+        5.0000001,
+        5.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {
+     "1": [
+      -100001,
+      -100002
+     ]
+    }
+   }
+  },
+  "io/box.brep": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "box",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 6000.0,
+       "area": 2200.0,
+       "faces": 6,
+       "solids": 1,
+       "centre": [
+        5.0,
+        10.0,
+        15.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        10.0000001,
+        20.0000001,
+        30.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   }
+  },
+  "io/box.iges": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "box",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 6000.0,
+       "area": 2200.0,
+       "faces": 6,
+       "solids": 0,
+       "centre": [
+        5.0,
+        10.0,
+        15.0
+       ],
+       "bbox_min": [
+        -1e-07,
+        -1e-07,
+        -1e-07
+       ],
+       "bbox_max": [
+        10.0000001,
+        20.0000001,
+        30.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   }
+  },
+  "io/torus.brep": {
+   "ok": {
+    "roots": [
+     1
+    ],
+    "products": {
+     "1": {
+      "key": 1,
+      "name": "torus",
+      "colour": "",
+      "is_assembly": false,
+      "children": [],
+      "shape": {
+       "volume": 6316.5468167,
+       "area": 3158.27340835,
+       "faces": 1,
+       "solids": 1,
+       "centre": [
+        -7.1054273576e-15,
+        2.35399909169e-15,
+        -3.86013898778e-16
+       ],
+       "bbox_min": [
+        -25.977412907,
+        -25.977412907,
+        -4.0000001
+       ],
+       "bbox_max": [
+        25.977412907,
+        25.977412907,
+        4.0000001
+       ]
+      }
+     }
+    },
+    "distinct": {}
+   }
+  }
+ },
+ "file_name": {
+  "Bolt": "Bolt",
+  "Bracket <left> / v2": "Bracket _left_ _ v2",
+  "con": "_con",
+  "NUL": "_NUL",
+  "Com3": "_Com3",
+  "lpt9": "_lpt9",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "  spaced  ": "spaced",
+  "dots...": "dots",
+  "...": "Part",
+  "": "Part",
+  "   ": "Part",
+  "q\"u:o|t?e*": "q_u_o_t_e_",
+  "tab\there": "tab_here",
+  "Ünïcödé Part": "Ünïcödé Part",
+  "Plate:1": "Plate_1",
+  "x/y\\z": "x_y_z"
+ },
+ "stem": {
+  "/a/b/Dryer.step": "Dryer",
+  "Dryer.ipt.stp": "Dryer",
+  "Dryer.iam.step": "Dryer",
+  "Dryer.SLDPRT.step": "Dryer",
+  "Dryer.prt.step": "Dryer",
+  "Dryer.asm.stp": "Dryer",
+  "plain.stp": "plain",
+  "v1.2.step": "v1.2",
+  "two.dots.here.step": "two.dots.here",
+  ".hidden.step": ".hidden",
+  "Part.final.step": "Part.final"
+ },
+ "strip_origin": {
+  "Dryer.ipt": "Dryer",
+  "Dryer.IAM": "Dryer",
+  "Dryer": "Dryer",
+  "Dryer.ipt.x": "Dryer.ipt.x",
+  "Assembly 1": "Assembly 1",
+  ".ipt": ""
+ },
+ "rigid": {
+  "translation": {
+   "is_rigid": true,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "translation": [
+    1.0,
+    2.0,
+    3.0
+   ],
+   "scale": 1.0,
+   "negative": false
+  },
+  "rotation": {
+   "is_rigid": true,
+   "matrix": [
+    0.838670567945,
+    -0.544639035015,
+    0.0,
+    0.544639035015,
+    0.838670567945,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "translation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": 1.0,
+   "negative": false
+  },
+  "mirror": {
+   "is_rigid": false,
+   "matrix": [
+    -1.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    1.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    1.0
+   ],
+   "translation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": -1.0,
+   "negative": true
+  },
+  "scale": {
+   "is_rigid": false,
+   "matrix": [
+    2.0,
+    0.0,
+    0.0,
+    0.0,
+    2.0,
+    0.0,
+    0.0,
+    0.0,
+    2.0
+   ],
+   "translation": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "scale": 2.0,
+   "negative": false
+  },
+  "tiny_scale": {
+   "is_rigid": true,
+   "matrix": [
+    1.0000000001,
+    0.0,
+    0.0,
+    0.0,
+    1.0000000001,
+    0.0,
+    0.0,
+    0.0,
+    1.0000000001
+   ],
+   "translation": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "scale": 1.0000000001,
+   "negative": false
+  }
+ }
+}

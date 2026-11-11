@@ -1,0 +1,35 @@
+# The release build machine: Ubuntu 22.04 (glibc 2.35), so the AppImage runs on old and new systems.
+#
+# Holds only the tools. The source is mounted read-only at run time (tools/container-build.sh), and
+# OpenCASCADE, Netgen, the cargo registry and the target folder live in a cache folder on the host,
+# so this image stays small and can be rebuilt in a minute.
+#
+#   podman build -t norseparacad-build -f tools/container/Containerfile tools/container
+#
+# mesa-vulkan-drivers + libvulkan1 are here for the self-test only (they give a software GPU,
+# lavapipe, to the test run); nothing from them is put into the AppImage.
+FROM docker.io/library/ubuntu:22.04
+
+ARG RUST_VERSION=1.99.1
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/cache/cargo \
+    PATH=/opt/rustup/bin:/cache/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        build-essential cmake ninja-build pkg-config git curl ca-certificates python3 zlib1g-dev fonts-dejavu-core \
+        patchelf squashfs-tools binutils file xz-utils rsync \
+        libvulkan1 mesa-vulkan-drivers \
+ && rm -rf /var/lib/apt/lists/*
+
+# The Rust toolchain, pinned. rustup lives in /opt (part of the image); the cargo registry, which
+# grows, lives in the cache folder (CARGO_HOME) and is only filled by the build.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh \
+ && RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/rustup sh /tmp/rustup-init.sh -y --no-modify-path \
+        --profile minimal --default-toolchain ${RUST_VERSION} \
+ && rm /tmp/rustup-init.sh \
+ && /opt/rustup/bin/rustc --version
+
+WORKDIR /work

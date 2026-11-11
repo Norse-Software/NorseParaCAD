@@ -1,0 +1,53 @@
+{
+  "bodies": 1,
+  "feature_count": 8,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 546084.201418,
+    "bbox": [
+      372.0000002,
+      280.0000002,
+      372.0000002
+    ],
+    "bbox_max": [
+      186.0000001,
+      140.0000001,
+      186.0000001
+    ],
+    "bbox_min": [
+      -186.0000001,
+      -140.0000001,
+      -186.0000001
+    ],
+    "centre": [
+      -8.01197766873e-15,
+      1.60239553375e-15,
+      1.15172178988e-15
+    ],
+    "edges": 18,
+    "faces": 12,
+    "volume_mm3": 18598605.5004
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Idler Wheel.pdat"
+}

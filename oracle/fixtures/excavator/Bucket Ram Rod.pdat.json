@@ -1,0 +1,53 @@
+{
+  "bodies": 1,
+  "feature_count": 8,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 126840.819261,
+    "bbox": [
+      514.0000002,
+      96.0000002,
+      108.0000002
+    ],
+    "bbox_max": [
+      460.0000001,
+      48.0000001,
+      54.0000001
+    ],
+    "bbox_min": [
+      -54.0000001,
+      -48.0000001,
+      -54.0000001
+    ],
+    "centre": [
+      260.691486107,
+      -8.42412677963e-15,
+      -6.91981842613e-15
+    ],
+    "edges": 21,
+    "faces": 11,
+    "volume_mm3": 1257553.99502
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Bucket Ram Rod.pdat"
+}

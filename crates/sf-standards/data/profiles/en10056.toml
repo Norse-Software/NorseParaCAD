@@ -1,0 +1,28 @@
+# Equal angles.
+# The radii are not modelled by the part (see sf_standards::parts).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "en10056"
+name = "Equal angle"
+standard = "EN 10056-1"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "a", unit = "mm", what = "leg" },
+  { name = "t", unit = "mm", what = "thickness" },
+]
+
+rows = [
+  { size = "20x20x3", a = 20.0, t = 3.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "25x25x3", a = 25.0, t = 3.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "30x30x3", a = 30.0, t = 3.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "40x40x4", a = 40.0, t = 4.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "50x50x5", a = 50.0, t = 5.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "60x60x6", a = 60.0, t = 6.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "70x70x7", a = 70.0, t = 7.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "80x80x8", a = 80.0, t = 8.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+  { size = "100x100x10", a = 100.0, t = 10.0, source = ["en10056-1"], licence = "facts", verified = "unverified" },
+]

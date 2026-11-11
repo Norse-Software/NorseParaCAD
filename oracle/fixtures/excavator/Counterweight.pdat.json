@@ -1,0 +1,47 @@
+{
+  "bodies": 1,
+  "feature_count": 2,
+  "features": [
+    "sketch",
+    "extrude"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 2731485.64144,
+    "bbox": [
+      320.0000002,
+      1520.0000002,
+      600.0000002
+    ],
+    "bbox_max": [
+      -559.9999999,
+      760.0000001,
+      1160.0000001
+    ],
+    "bbox_min": [
+      -880.0000001,
+      -760.0000001,
+      559.9999999
+    ],
+    "centre": [
+      -704.632768362,
+      1.23245363695e-14,
+      860.0
+    ],
+    "edges": 12,
+    "faces": 6,
+    "volume_mm3": 226560000.0
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Counterweight.pdat"
+}

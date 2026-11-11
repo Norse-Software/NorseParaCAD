@@ -1,0 +1,3162 @@
+{
+ "deviation": 0.0002,
+ "angle": 0.14,
+ "meshes": {
+  "box": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 0.0
+  },
+  "box_offset": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 1.83102671941e-15
+  },
+  "box_centred": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 4.96506830649e-16
+  },
+  "cylinder": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 356,
+   "nodes": 362,
+   "mesh_area": 2237.71497026,
+   "max_deflection": 0.00456879735678
+  },
+  "cylinder_sideways": {
+   "meshed": true,
+   "deflection": 0.0186676191833,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 356,
+   "nodes": 362,
+   "mesh_area": 728.640262837,
+   "max_deflection": 0.00243669192362
+  },
+  "cone": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 1008,
+     "nodes": 605
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 1184,
+   "nodes": 785,
+   "mesh_area": 1708.75744022,
+   "max_deflection": 0.029481769376
+  },
+  "cone_point": {
+   "meshed": true,
+   "deflection": 0.01600000016,
+   "faces": [
+    {
+     "triangles": 763,
+     "nodes": 435
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 851,
+   "nodes": 525,
+   "mesh_area": 804.335331498,
+   "max_deflection": 0.0419143884685
+  },
+  "sphere": {
+   "meshed": true,
+   "deflection": 0.02000000016,
+   "faces": [
+    {
+     "triangles": 6264,
+     "nodes": 3179
+    }
+   ],
+   "triangles": 6264,
+   "nodes": 3179,
+   "mesh_area": 1961.04926349,
+   "max_deflection": 0.0404262295182
+  },
+  "torus": {
+   "meshed": true,
+   "deflection": 0.0415638606512,
+   "faces": [
+    {
+     "triangles": 16200,
+     "nodes": 8281
+    }
+   ],
+   "triangles": 16200,
+   "nodes": 8281,
+   "mesh_area": 3156.02935974,
+   "max_deflection": 0.0170534509352
+  },
+  "translate": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 0.0
+  },
+  "rotate": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 3.5527136788e-15
+  },
+  "rotate_about_point": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 1.51771994889e-14
+  },
+  "scale": {
+   "meshed": true,
+   "deflection": 0.0600000004,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 13750.0,
+   "max_deflection": 3.66205343882e-15
+  },
+  "mirror": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 3.5527136788e-15
+  },
+  "extrude_square": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 3560.0,
+   "max_deflection": 3.5527136788e-15
+  },
+  "extrude_lshape": {
+   "meshed": true,
+   "deflection": 0.04800000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 4,
+     "nodes": 6
+    },
+    {
+     "triangles": 4,
+     "nodes": 6
+    }
+   ],
+   "triangles": 20,
+   "nodes": 36,
+   "mesh_area": 5470.0,
+   "max_deflection": 7.32410687764e-15
+  },
+  "extrude_down": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 3560.0,
+   "max_deflection": 3.5527136788e-15
+  },
+  "extrude_tilted_dir": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 3800.0,
+   "max_deflection": 3.5527136788e-15
+  },
+  "extrude_circle": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 356,
+   "nodes": 362,
+   "mesh_area": 2204.64023334,
+   "max_deflection": 0.00548255682814
+  },
+  "revolve_full": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 180
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 180,
+     "nodes": 180
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    }
+   ],
+   "triangles": 720,
+   "nodes": 724,
+   "mesh_area": 4710.28402399,
+   "max_deflection": 0.0121834596181
+  },
+  "revolve_partial": {
+   "meshed": true,
+   "deflection": 0.0187783710027,
+   "faces": [
+    {
+     "triangles": 54,
+     "nodes": 56
+    },
+    {
+     "triangles": 58,
+     "nodes": 60
+    },
+    {
+     "triangles": 54,
+     "nodes": 56
+    },
+    {
+     "triangles": 50,
+     "nodes": 52
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 220,
+   "nodes": 232,
+   "mesh_area": 1608.58512672,
+   "max_deflection": 0.00905453133214
+  },
+  "cut_hole": {
+   "meshed": true,
+   "deflection": 0.08000000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 94
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 94
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    }
+   ],
+   "triangles": 376,
+   "nodes": 386,
+   "mesh_area": 15350.9035895,
+   "max_deflection": 0.00365503788543
+  },
+  "join_boss": {
+   "meshed": true,
+   "deflection": 0.08000000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 94
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 94
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 552,
+   "nodes": 566,
+   "mesh_area": 15702.5527525,
+   "max_deflection": 0.00487338384724
+  },
+  "intersect": {
+   "meshed": true,
+   "deflection": 0.0192000001948,
+   "faces": [
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 2990,
+     "nodes": 1775
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 3518,
+   "nodes": 2315,
+   "mesh_area": 1732.95876511,
+   "max_deflection": 0.0190971559779
+  },
+  "two_holes_then_boss": {
+   "meshed": true,
+   "deflection": 0.08000000016,
+   "faces": [
+    {
+     "triangles": 2199,
+     "nodes": 1169
+    },
+    {
+     "triangles": 276,
+     "nodes": 273
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 278,
+     "nodes": 274
+    },
+    {
+     "triangles": 1017,
+     "nodes": 567
+    }
+   ],
+   "triangles": 4138,
+   "nodes": 2663,
+   "mesh_area": 16165.7198993,
+   "max_deflection": 0.0367727075661
+  },
+  "combine_cut": {
+   "meshed": true,
+   "deflection": 0.08000000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 94
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 94
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    }
+   ],
+   "triangles": 376,
+   "nodes": 386,
+   "mesh_area": 15350.9035895,
+   "max_deflection": 0.00365503788543
+  },
+  "combine_many_cut_two": {
+   "meshed": true,
+   "deflection": 0.23200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 8,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 8,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 8,
+     "nodes": 8
+    }
+   ],
+   "triangles": 156,
+   "nodes": 288,
+   "mesh_area": 25000.0,
+   "max_deflection": 1.42108547152e-14
+  },
+  "combine_many_cut_misses": {
+   "meshed": true,
+   "deflection": 0.23200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 120,
+   "nodes": 240,
+   "mesh_area": 24000.0,
+   "max_deflection": 0.0
+  },
+  "combine_many_join_far": {
+   "meshed": true,
+   "deflection": 0.40800000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 132,
+   "nodes": 264,
+   "mesh_area": 24600.0,
+   "max_deflection": 0.0
+  },
+  "combine_many_cut_takes_neighbourhood": {
+   "meshed": true,
+   "deflection": 0.23200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 96,
+   "nodes": 192,
+   "mesh_area": 19200.0,
+   "max_deflection": 0.0
+  },
+  "combine_many_intersect_two": {
+   "meshed": true,
+   "deflection": 0.03200000096,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 24,
+   "nodes": 48,
+   "mesh_area": 1600.0,
+   "max_deflection": 1.42108547152e-14
+  },
+  "combine_many_join_two": {
+   "meshed": true,
+   "deflection": 0.23200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 8,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 8,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 140,
+   "nodes": 264,
+   "mesh_area": 24200.0,
+   "max_deflection": 1.7763568394e-15
+  },
+  "join_seam_not_unified": {
+   "meshed": true,
+   "deflection": 0.06400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 20,
+   "nodes": 40,
+   "mesh_area": 5200.0,
+   "max_deflection": 0.0
+  },
+  "join_seam_unified": {
+   "meshed": true,
+   "deflection": 0.06400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 5200.0,
+   "max_deflection": 0.0
+  },
+  "combine_join_flush": {
+   "meshed": true,
+   "deflection": 0.06400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 5200.0,
+   "max_deflection": 0.0
+  },
+  "fuse_all_touching": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 28,
+   "nodes": 56,
+   "mesh_area": 1400.0,
+   "max_deflection": 0.0
+  },
+  "fuse_all_islands": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 24,
+   "nodes": 48,
+   "mesh_area": 1200.0,
+   "max_deflection": 0.0
+  },
+  "compound_two_boxes": {
+   "meshed": true,
+   "deflection": 0.03600000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 24,
+   "nodes": 48,
+   "mesh_area": 750.0,
+   "max_deflection": 0.0
+  },
+  "heal_box": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 0.0
+  },
+  "fillet_one_edge": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 25,
+     "nodes": 27
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 25,
+     "nodes": 27
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 104,
+   "nodes": 118,
+   "mesh_area": 5158.7524936,
+   "max_deflection": 0.0023319105353
+  },
+  "fillet_top_edges": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 94,
+     "nodes": 96
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 94,
+     "nodes": 96
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 380,
+   "nodes": 400,
+   "mesh_area": 5029.88150295,
+   "max_deflection": 0.00174893290149
+  },
+  "fillet_cylinder_rim": {
+   "meshed": true,
+   "deflection": 0.0173182753647,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 4140,
+     "nodes": 2184
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 4496,
+   "nodes": 2546,
+   "mesh_area": 1813.96563765,
+   "max_deflection": 0.00754739833143
+  },
+  "chamfer_one_edge": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 3,
+     "nodes": 5
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 3,
+     "nodes": 5
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 16,
+   "nodes": 30,
+   "mesh_area": 5116.42135624,
+   "max_deflection": 2.96059473233e-16
+  },
+  "chamfer_four_edges": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 6,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 6,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 28,
+   "nodes": 48,
+   "mesh_area": 4999.26406871,
+   "max_deflection": 1.77982290482e-15
+  },
+  "shell_open_top": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 8,
+     "nodes": 8
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 28,
+   "nodes": 48,
+   "mesh_area": 7432.0,
+   "max_deflection": 0.0
+  },
+  "shell_cylinder": {
+   "meshed": true,
+   "deflection": 0.02400000016,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 180,
+     "nodes": 180
+    },
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 716,
+   "nodes": 724,
+   "mesh_area": 6656.39247035,
+   "max_deflection": 0.00913759471357
+  },
+  "sweep_square_straight": {
+   "meshed": true,
+   "deflection": 0.04000000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 2.22044604925e-16
+  },
+  "sweep_circle_straight": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 180,
+     "nodes": 182
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 356,
+   "nodes": 362,
+   "mesh_area": 1413.33394721,
+   "max_deflection": 0.00304586490452
+  },
+  "sweep_circle_elbow": {
+   "meshed": true,
+   "deflection": 0.02800000016,
+   "faces": [
+    {
+     "triangles": 202,
+     "nodes": 204
+    },
+    {
+     "triangles": 202,
+     "nodes": 204
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 580,
+   "nodes": 588,
+   "mesh_area": 2041.57415471,
+   "max_deflection": 0.00306625053575
+  },
+  "sweep_square_line_then_arc": {
+   "meshed": true,
+   "deflection": 0.03600000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 46,
+     "nodes": 48
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 196,
+   "nodes": 216,
+   "mesh_area": 2256.02663038,
+   "max_deflection": 0.0145744408457
+  },
+  "sweep_wire_profile": {
+   "meshed": true,
+   "deflection": 0.04000000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 2200.0,
+   "max_deflection": 2.22044604925e-16
+  },
+  "loft_square_frustum": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 1060,
+   "nodes": 548,
+   "mesh_area": 5794.7331922,
+   "max_deflection": 0.21484375
+  },
+  "loft_square_to_circle": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 856,
+     "nodes": 442
+    },
+    {
+     "triangles": 387,
+     "nodes": 202
+    },
+    {
+     "triangles": 377,
+     "nodes": 197
+    },
+    {
+     "triangles": 854,
+     "nodes": 441
+    },
+    {
+     "triangles": 854,
+     "nodes": 441
+    },
+    {
+     "triangles": 3,
+     "nodes": 5
+    },
+    {
+     "triangles": 91,
+     "nodes": 93
+    }
+   ],
+   "triangles": 3422,
+   "nodes": 1821,
+   "mesh_area": 5455.21589753,
+   "max_deflection": 0.164374260161
+  },
+  "loft_three_circles_smooth": {
+   "meshed": true,
+   "deflection": 0.0449736669761,
+   "faces": [
+    {
+     "triangles": 6256,
+     "nodes": 3242
+    },
+    {
+     "triangles": 92,
+     "nodes": 94
+    },
+    {
+     "triangles": 92,
+     "nodes": 94
+    }
+   ],
+   "triangles": 6440,
+   "nodes": 3430,
+   "mesh_area": 3944.55901227,
+   "max_deflection": 0.0448138910063
+  },
+  "loft_three_circles_ruled": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 670,
+     "nodes": 432
+    },
+    {
+     "triangles": 670,
+     "nodes": 432
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    },
+    {
+     "triangles": 88,
+     "nodes": 90
+    }
+   ],
+   "triangles": 1516,
+   "nodes": 1044,
+   "mesh_area": 3663.08622395,
+   "max_deflection": 0.0462380729041
+  },
+  "loft_twisted_square": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 760,
+     "nodes": 383
+    },
+    {
+     "triangles": 760,
+     "nodes": 383
+    },
+    {
+     "triangles": 760,
+     "nodes": 383
+    },
+    {
+     "triangles": 760,
+     "nodes": 383
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 3044,
+   "nodes": 1540,
+   "mesh_area": 6497.51716336,
+   "max_deflection": 0.0491046375824
+  },
+  "loft_open_shell": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 264,
+     "nodes": 135
+    },
+    {
+     "triangles": 264,
+     "nodes": 135
+    }
+   ],
+   "triangles": 1056,
+   "nodes": 540,
+   "mesh_area": 3794.7331922,
+   "max_deflection": 0.21484375
+  },
+  "extrude_taper_zero_is_straight": {
+   "meshed": true,
+   "deflection": 0.03200000016,
+   "faces": [
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    },
+    {
+     "triangles": 2,
+     "nodes": 4
+    }
+   ],
+   "triangles": 12,
+   "nodes": 24,
+   "mesh_area": 3560.0,
+   "max_deflection": 3.5527136788e-15
+  }
+ }
+}

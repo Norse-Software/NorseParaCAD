@@ -1,0 +1,25 @@
+# Circular hollow sections.
+# The radii are not modelled by the part (see sf_standards::parts).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "chs"
+name = "Hollow section, round (tube)"
+standard = "EN 10219-2"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "D", unit = "mm", what = "outside diameter" },
+  { name = "t", unit = "mm", what = "wall" },
+]
+
+rows = [
+  { size = "33.7x3.2", D = 33.7, t = 3.2, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "42.4x3.2", D = 42.4, t = 3.2, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "48.3x3.2", D = 48.3, t = 3.2, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "60.3x4", D = 60.3, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "76.1x4", D = 76.1, t = 4.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+  { size = "88.9x5", D = 88.9, t = 5.0, source = ["en10219-2"], licence = "facts", verified = "unverified" },
+]

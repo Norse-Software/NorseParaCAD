@@ -1,0 +1,330 @@
+# Where the numbers of the catalogue come from: one entry per source. Every row of every data file
+# names one or more of these by `id` (`source = [...]`, the first is where the row was typed from)
+# and a `licence` that must be the licence of that first source. What the fields mean, which
+# licences are allowed and what `verified` says: docs/CATALOGUE-DATA.md.
+#
+#   kind     standard | regulation | government | library | own
+#   cites    how the source is cited (a standard by its number only)
+#   title    what the source is about, in our own words (not the official title)
+#   edition  the edition the values were checked against, or "" when not known
+#   licence  facts | MIT | CC0-1.0 | BSD-2-Clause | BSD-3-Clause | Apache-2.0 | CC-BY-4.0
+#   use      values re-keyed | values copied | cross-check only | own choice
+#   url      where the source can be found, or ""
+#   note     anything a reader of the data should know
+#
+# A standard is cited, never copied: its dimensions are facts, typed again by the program's makers
+# into columns, order and rounding of their own. The text, figures, notes and table layout of a
+# standard are not reproduced.
+
+[[source]]
+id = "iso4017"
+kind = "standard"
+cites = "ISO 4017"
+title = "Hexagon head screws threaded to the head, product grades A and B"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4014"
+kind = "standard"
+cites = "ISO 4014"
+title = "Hexagon head bolts with a plain shank part, product grades A and B"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4762"
+kind = "standard"
+cites = "ISO 4762"
+title = "Hexagon socket head cap screws"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso10642"
+kind = "standard"
+cites = "ISO 10642"
+title = "Hexagon socket countersunk head screws"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4032"
+kind = "standard"
+cites = "ISO 4032"
+title = "Hexagon nuts of the regular style (style 1)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4035"
+kind = "standard"
+cites = "ISO 4035"
+title = "Thin hexagon nuts, chamfered"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7089"
+kind = "standard"
+cites = "ISO 7089"
+title = "Plain washers of the normal series, product grade A"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso2338"
+kind = "standard"
+cites = "ISO 2338"
+title = "Parallel pins of unhardened steel"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso8734"
+kind = "standard"
+cites = "ISO 8734"
+title = "Parallel pins of hardened steel"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso2339"
+kind = "standard"
+cites = "ISO 2339"
+title = "Taper pins, unhardened"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso15"
+kind = "standard"
+cites = "ISO 15"
+title = "Boundary dimensions of radial rolling bearings"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din471"
+kind = "standard"
+cites = "DIN 471"
+title = "Retaining rings for shafts"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din472"
+kind = "standard"
+cites = "DIN 472"
+title = "Retaining rings for bores"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din6885-1"
+kind = "standard"
+cites = "DIN 6885-1"
+title = "Parallel keys and their keyways"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso3601-1"
+kind = "standard"
+cites = "ISO 3601-1"
+title = "O-rings: inside diameters and cross-sections"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "en10219-2"
+kind = "standard"
+cites = "EN 10219-2"
+title = "Cold formed welded structural hollow sections: dimensions"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "en10056-1"
+kind = "standard"
+cites = "EN 10056-1"
+title = "Structural steel angles: dimensions"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "en10058"
+kind = "standard"
+cites = "EN 10058"
+title = "Hot rolled flat steel bars: dimensions"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din1025-5"
+kind = "standard"
+cites = "DIN 1025-5"
+title = "Hot rolled medium flange I-sections (IPE)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document. The same sizes are in EN 10365."
+
+[[source]]
+id = "din1026-1"
+kind = "standard"
+cites = "DIN 1026-1"
+title = "Hot rolled taper flange steel channels (UPN)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document. The same sizes are in EN 10365."
+
+[[source]]
+id = "own"
+kind = "own"
+cites = "Norse ParaCAD"
+title = "Choices of the program itself, not taken from any standard"
+edition = ""
+licence = "MIT"
+use = "own choice"
+url = ""
+note = "Part of the program, under its own MIT licence."
+
+# The generator kinds (data/generators.toml) compute their numbers from the formulas these
+# documents are known for; nothing of their text or tables is copied. The formulas were written from
+# textbook knowledge and checked by hand-worked values (docs/GEAR-SPRING-FORMULAS.md), not against
+# the documents themselves.
+
+[[source]]
+id = "iso21771"
+kind = "standard"
+cites = "ISO 21771"
+title = "Geometry of involute cylindrical gears and gear pairs (sizes, profile shift, the sign rule of ring gears)"
+edition = ""
+licence = "facts"
+use = "formulas applied"
+url = ""
+note = "Formulas from textbook knowledge of the geometry; not compared with the document."
+
+[[source]]
+id = "iso53"
+kind = "standard"
+cites = "ISO 53"
+title = "Basic rack tooth profile of cylindrical gears (pressure angle, addendum, dedendum)"
+edition = ""
+licence = "facts"
+use = "formulas applied"
+url = ""
+note = "Profile A proportions (20 degrees, 1.0 m, 1.25 m) from the makers' knowledge; not compared with the document."
+
+[[source]]
+id = "iso54"
+kind = "standard"
+cites = "ISO 54"
+title = "Modules of cylindrical gears (first and second choice series)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "The module series were typed from memory of the standard; not compared with the document."
+
+[[source]]
+id = "en13906-1"
+kind = "standard"
+cites = "EN 13906-1"
+title = "Helical compression springs of round wire: calculation and design"
+edition = ""
+licence = "facts"
+use = "formulas applied"
+url = ""
+note = "Rate, solid length and gap formulas from textbook knowledge; not compared with the document."
+
+[[source]]
+id = "en13906-2"
+kind = "standard"
+cites = "EN 13906-2"
+title = "Helical extension springs of round wire: calculation and design"
+edition = ""
+licence = "facts"
+use = "formulas applied"
+url = ""
+note = "Rate and body length formulas from textbook knowledge; not compared with the document."
+
+[[source]]
+id = "en13906-3"
+kind = "standard"
+cites = "EN 13906-3"
+title = "Helical torsion springs of round wire: calculation and design"
+edition = ""
+licence = "facts"
+use = "formulas applied"
+url = ""
+note = "Rate and leg formulas from textbook knowledge; not compared with the document."
+
+[[source]]
+id = "iso606"
+kind = "standard"
+cites = "ISO 606"
+title = "Short-pitch transmission precision roller chains and sprockets (the sprocket tooth form limits)"
+edition = ""
+licence = "facts"
+use = "formulas applied"
+url = ""
+note = "The closed formulas of the tooth form from memory, the seating angle confirmed in a patent text; not compared with the document."

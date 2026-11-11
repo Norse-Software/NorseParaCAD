@@ -1,0 +1,53 @@
+{
+  "bodies": 1,
+  "feature_count": 8,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 236447.181177,
+    "bbox": [
+      848.0000002,
+      116.0000002,
+      136.0000002
+    ],
+    "bbox_max": [
+      780.0000001,
+      58.0000001,
+      68.0000001
+    ],
+    "bbox_min": [
+      -68.0000001,
+      -58.0000001,
+      -68.0000001
+    ],
+    "centre": [
+      381.623893734,
+      -2.08610539178e-15,
+      3.05722341899e-16
+    ],
+    "edges": 21,
+    "faces": 11,
+    "volume_mm3": 3236695.85083
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Ram Rod.pdat"
+}

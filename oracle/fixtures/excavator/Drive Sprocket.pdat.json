@@ -1,0 +1,55 @@
+{
+  "bodies": 1,
+  "feature_count": 10,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 942204.76869,
+    "bbox": [
+      377.671816405,
+      300.0000012,
+      380.0000012
+    ],
+    "bbox_max": [
+      188.835908202,
+      150.0000006,
+      190.0000006
+    ],
+    "bbox_min": [
+      -188.835908202,
+      -150.0000006,
+      -190.0000006
+    ],
+    "centre": [
+      1.53123140816e-15,
+      4.25157527645e-16,
+      2.45508404246e-14
+    ],
+    "edges": 258,
+    "faces": 90,
+    "volume_mm3": 17524282.4423
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Drive Sprocket.pdat"
+}

@@ -1,0 +1,51 @@
+{
+  "bodies": 1,
+  "feature_count": 6,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Rubber, EPDM",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 3624224.38572,
+    "bbox": [
+      2100.0000012,
+      300.0000012,
+      480.0000012
+    ],
+    "bbox_max": [
+      1050.0000006,
+      150.0000006,
+      240.0000006
+    ],
+    "bbox_min": [
+      -1050.0000006,
+      -150.0000006,
+      -240.0000006
+    ],
+    "centre": [
+      0.180064703175,
+      -1.97379194468e-14,
+      -0.0487025823081
+    ],
+    "edges": 489,
+    "faces": 165,
+    "volume_mm3": 64868374.2686
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Rubber Track.pdat"
+}

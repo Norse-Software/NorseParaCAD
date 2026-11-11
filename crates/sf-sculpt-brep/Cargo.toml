@@ -1,0 +1,19 @@
+[package]
+name = "sf-sculpt-brep"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sf-sculpt = { path = "../sf-sculpt" }
+sf-kernel = { path = "../sf-kernel" }
+sf-naming = { path = "../sf-naming" }
+sf-core = { path = "../sf-core" }
+sf-part = { path = "../sf-part" }
+serde_json.workspace = true
+
+[dev-dependencies]
+sf-io = { path = "../sf-io" }
+
+[lints]
+workspace = true

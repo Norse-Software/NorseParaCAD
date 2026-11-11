@@ -1,0 +1,13 @@
+# A spike: not part of the Norse ParaCAD workspace. It documents what a pen (graphics tablet)
+# delivers through the GUI stack the program uses (eframe/egui 0.36 on winit 0.30) and what the
+# Wayland compositor advertises for tablets. See docs/TABLET-FEASIBILITY.md.
+#
+# Two small programs, in two crates so the probe builds without the GUI stack:
+#   egui-events   a window that logs every egui input event (pointer, touch with force, buttons)
+#   tablet-probe  no window: lists the compositor's tablet protocol, tablets, tools and pads
+[workspace]
+resolver = "3"
+members = ["egui-events", "tablet-probe"]
+
+[profile.dev]
+debug = "line-tables-only"

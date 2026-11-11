@@ -1,0 +1,43 @@
+# The series of nominal lengths the kinds choose from (`length_series` in a kind's file). A kind
+# made in lengths takes the values of its series between the l_min and l_max of a row.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+
+[[series]]
+id = "bolt_lengths"
+unit = "mm"
+what = "nominal lengths of bolts and screws"
+values = [5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0, 220.0, 240.0, 260.0, 280.0, 300.0]
+source = ["iso4017", "iso4014", "iso4762", "iso10642"]
+licence = "facts"
+verified = "unverified"
+
+[[series]]
+id = "pin_lengths"
+unit = "mm"
+what = "nominal lengths of pins"
+values = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0]
+source = ["iso2338", "iso8734", "iso2339"]
+licence = "facts"
+verified = "unverified"
+
+[[series]]
+id = "key_lengths"
+unit = "mm"
+what = "nominal lengths of parallel keys"
+values = [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 36.0, 40.0, 45.0, 50.0, 56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0, 160.0, 180.0, 200.0, 220.0, 250.0]
+source = ["din6885-1"]
+licence = "facts"
+verified = "unverified"
+
+# Profiles are cut to any length: these are only the lengths the program suggests (its own
+# choice, not a standard).
+[[series]]
+id = "profile_lengths"
+unit = "mm"
+what = "suggested cut lengths of profiles"
+values = [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+source = ["own"]
+licence = "MIT"
+verified = "unverified"

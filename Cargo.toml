@@ -1,0 +1,67 @@
+[workspace]
+resolver = "3"
+members = ["crates/sf-core", "crates/sf-io", "crates/sf-kernel", "crates/sf-sketch", "crates/sf-profile", "crates/sf-part", "crates/sf-mcp", "crates/sf-render", "crates/sf-naming", "crates/sf-assembly", "crates/sf-cam", "crates/sf-dxf", "crates/sf-drawing", "crates/sf-script", "crates/sf-viewport", "crates/sf-bridge", "crates/sf-icons", "crates/sf-guards", "crates/sf-nav", "crates/sf-spacemouse", "crates/sf-gui", "crates/sf-standards", "crates/sf-catalog", "crates/sf-sheet", "crates/sf-sculpt", "crates/sf-sculpt-brep", "crates/sf-anim", "crates/sf-video", "crates/sf-analysis", "crates/sf-fem", "crates/sf-netgen", "crates/sf-print", "crates/norse-update", "crates/sf-update"]
+
+# The release version is year.month.number (26.11.1: the first release of November 2026); it is
+# shown with the label below after it ("26.11.1 alpha"), and the AppImage is named with both
+# (NorseParaCAD-26.11.1-alpha-x86_64.AppImage). A new release changes this one line.
+[workspace.package]
+version = "26.11.1"
+edition = "2024"
+authors = ["Tux of Valhalla"]
+publish = false
+license = "MIT" # decided 25 Oct 2026; text in LICENSE
+
+# The word shown after the version while the program is in alpha. Read by crates/sf-core/build.rs
+# (sf_core::DISPLAY_VERSION) and by tools/version.sh (the scripts); nowhere else.
+[workspace.metadata.release]
+label = "alpha"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+indexmap = "2"
+schemars = "1"
+nalgebra = { version = "0.35", default-features = false, features = ["std"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
+# Debug builds keep the lines of code but not every variable: the test programs each carry the
+# geometry kernel and the graphics libraries, and with full debug information they were several
+# hundred megabytes each (target/ grew past 90 GB). Backtraces and panics still name the lines.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies are optimised even in debug builds: the solver's linear algebra
+# is far too slow unoptimised to test with (a 150-line sketch took 4.6 s).
+[profile.dev.package."*"]
+opt-level = 2
+
+# The solver's generic linear algebra is compiled into sf-sketch itself, so it
+# needs the same treatment.
+[profile.dev.package.sf-sketch]
+opt-level = 2
+
+# The adaptive clearing walks a field of distances step by step (hundreds of thousands of steps for a
+# large pocket); unoptimised it was far too slow to test with.
+[profile.dev.package.sf-cam]
+opt-level = 2
+
+# The same for the finite element solver (its sparse Cholesky is generic code compiled into
+# sf-fem): debug tests of the stress check ran many times slower than needed. Floating point is
+# not changed by optimisation in Rust (no fast-math, no fused multiply-add unless asked), so the
+# results are the same to the last bit.
+[profile.dev.package.sf-fem]
+opt-level = 2
+
+# The release program carries no symbol table (smaller, and it names nothing of the build). The
+# source paths in panic messages are mapped to neutral prefixes by tools/appimage.sh. Debug builds,
+# which the tests use, keep their line tables.
+[profile.release]
+strip = "symbols"

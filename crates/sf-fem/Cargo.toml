@@ -1,0 +1,15 @@
+[package]
+name = "sf-fem"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Linear static finite element analysis on tetrahedra (T4 and T10), with a simple grid mesher"
+
+[dependencies]
+# Sparse Cholesky (MIT). No default features: no thread pool, random numbers or file formats.
+faer = { version = "0.24", default-features = false, features = ["std", "sparse-linalg"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

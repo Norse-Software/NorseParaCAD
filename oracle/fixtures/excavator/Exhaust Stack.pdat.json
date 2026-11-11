@@ -1,0 +1,47 @@
+{
+  "bodies": 1,
+  "feature_count": 2,
+  "features": [
+    "primitive",
+    "primitive"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 101159.283446,
+    "bbox": [
+      112.0000002,
+      112.0000002,
+      300.0000002
+    ],
+    "bbox_max": [
+      -243.9999999,
+      -463.9999999,
+      1460.0000001
+    ],
+    "bbox_min": [
+      -356.0000001,
+      -576.0000001,
+      1159.9999999
+    ],
+    "centre": [
+      -300.0,
+      -520.0,
+      1318.65163081
+    ],
+    "edges": 6,
+    "faces": 5,
+    "volume_mm3": 1774597.72542
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Exhaust Stack.pdat"
+}

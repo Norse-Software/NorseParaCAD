@@ -1,0 +1,48 @@
+{
+  "bodies": 1,
+  "feature_count": 3,
+  "features": [
+    "primitive",
+    "primitive",
+    "primitive"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "ABS",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 69949.7340352,
+    "bbox": [
+      122.0000012,
+      96.0000012,
+      152.0000012
+    ],
+    "bbox_max": [
+      122.0000006,
+      48.0000006,
+      48.0000006
+    ],
+    "bbox_min": [
+      -6e-07,
+      -48.0000006,
+      -104.0000006
+    ],
+    "centre": [
+      58.1490407123,
+      -1.75206039692e-16,
+      -3.03417103025
+    ],
+    "edges": 27,
+    "faces": 13,
+    "volume_mm3": 1128109.87228
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Work Light.pdat"
+}

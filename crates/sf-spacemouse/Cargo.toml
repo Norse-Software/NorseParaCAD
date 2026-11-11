@@ -1,0 +1,12 @@
+[package]
+name = "sf-spacemouse"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+sf-core = { path = "../sf-core" }
+
+[lints]
+workspace = true

@@ -1,0 +1,177 @@
+# The generator kinds of the catalogue: parts made from parameters by formulas, not picked from
+# a table of sizes. Each kind names the standard whose formulas it applies (cited, never copied;
+# its source in sources.toml), its licence and how far it was checked, and its parameters: the
+# unit, the kind of value (number, whole or choice), the default, the limits and what it is.
+#
+# What the formulas are and what is still to be checked by a person: docs/GEAR-SPRING-FORMULAS.md.
+# The parts are built by sf-catalog (make_gears.rs, make_springs.rs); docs/CATALOGUE-DATA.md.
+
+# ---------------------------------------------------------------- gears
+
+[[generator]]
+id = "spur_gear"
+name = "Spur gear"
+standard = "ISO 53"
+group = "Gears"
+aliases = ["involute", "pinion", "cog"]
+source = ["iso53"]
+licence = "facts"
+verified = "unverified"
+note = "Involute teeth on the basic rack of ISO 53 profile A; modules of ISO 54."
+params = [
+  { name = "module", unit = "mm", kind = "number", default = 2.0, min = 0.25, max = 50.0, what = "module m: the pitch diameter over the number of teeth" },
+  { name = "module_series", unit = "", kind = "choice", default = "iso54", choices = ["iso54", "free"], what = "iso54: the module must be one of the ISO 54 series; free: any module" },
+  { name = "teeth", unit = "", kind = "whole", default = 20.0, min = 6.0, max = 300.0, what = "number of teeth z" },
+  { name = "pressure_angle", unit = "deg", kind = "number", default = 20.0, min = 14.5, max = 30.0, what = "pressure angle of the basic rack (20 in ISO 53)" },
+  { name = "shift", unit = "", kind = "number", default = 0.0, min = -1.0, max = 1.5, what = "profile shift coefficient x, times the module (positive moves the teeth out)" },
+  { name = "face_width", unit = "mm", kind = "number", default = 20.0, min = 0.5, max = 2000.0, what = "face width b: how thick the gear is along its axis" },
+  { name = "bore", unit = "mm", kind = "number", default = 10.0, min = 0.0, max = 2000.0, what = "bore diameter; 0 for no bore" },
+  { name = "bore_chamfer", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 20.0, what = "45 degree chamfer on both edges of the bore; 0 for none" },
+  { name = "hub_diameter", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 2000.0, what = "diameter of a hub on one side; 0 for no hub" },
+  { name = "hub_length", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 2000.0, what = "how far the hub stands out from the face" },
+  { name = "keyway", unit = "", kind = "choice", default = "none", choices = ["none", "din6885"], what = "a keyway in the bore for a parallel key of DIN 6885-1 sized by the bore" },
+]
+
+[[generator]]
+id = "helical_gear"
+name = "Helical gear"
+standard = "ISO 53"
+group = "Gears"
+aliases = ["involute", "helix", "skew"]
+source = ["iso53"]
+licence = "facts"
+verified = "unverified"
+note = "The basic rack of ISO 53 in the normal section; the teeth are a loft of turned sections."
+params = [
+  { name = "module", unit = "mm", kind = "number", default = 2.0, min = 0.25, max = 50.0, what = "normal module m_n: the module of the cutting rack, square to the teeth" },
+  { name = "module_series", unit = "", kind = "choice", default = "iso54", choices = ["iso54", "free"], what = "iso54: the module must be one of the ISO 54 series; free: any module" },
+  { name = "teeth", unit = "", kind = "whole", default = 20.0, min = 6.0, max = 200.0, what = "number of teeth z" },
+  { name = "pressure_angle", unit = "deg", kind = "number", default = 20.0, min = 14.5, max = 30.0, what = "normal pressure angle of the basic rack (20 in ISO 53)" },
+  { name = "helix_angle", unit = "deg", kind = "number", default = 15.0, min = 1.0, max = 40.0, what = "helix angle beta on the pitch cylinder" },
+  { name = "hand", unit = "", kind = "choice", default = "right", choices = ["right", "left"], what = "the hand of the helix; a meshing pair has one of each" },
+  { name = "shift", unit = "", kind = "number", default = 0.0, min = -1.0, max = 1.5, what = "profile shift coefficient x_n, times the normal module" },
+  { name = "face_width", unit = "mm", kind = "number", default = 20.0, min = 0.5, max = 500.0, what = "face width b: how thick the gear is along its axis" },
+  { name = "bore", unit = "mm", kind = "number", default = 10.0, min = 0.0, max = 2000.0, what = "bore diameter; 0 for no bore" },
+  { name = "keyway", unit = "", kind = "choice", default = "none", choices = ["none", "din6885"], what = "a keyway in the bore for a parallel key of DIN 6885-1 sized by the bore" },
+]
+
+[[generator]]
+id = "internal_gear"
+name = "Internal gear (ring)"
+standard = "ISO 21771"
+group = "Gears"
+aliases = ["ring gear", "annulus", "involute"]
+source = ["iso21771"]
+licence = "facts"
+verified = "unverified"
+note = "Involute teeth inside a ring, with the sign rule of ISO 21771; the basic rack of ISO 53."
+params = [
+  { name = "module", unit = "mm", kind = "number", default = 2.0, min = 0.25, max = 50.0, what = "module m: the pitch diameter over the number of teeth" },
+  { name = "module_series", unit = "", kind = "choice", default = "iso54", choices = ["iso54", "free"], what = "iso54: the module must be one of the ISO 54 series; free: any module" },
+  { name = "teeth", unit = "", kind = "whole", default = 60.0, min = 12.0, max = 400.0, what = "number of teeth z of the ring" },
+  { name = "pressure_angle", unit = "deg", kind = "number", default = 20.0, min = 14.5, max = 30.0, what = "pressure angle of the basic rack (20 in ISO 53)" },
+  { name = "shift", unit = "", kind = "number", default = 0.0, min = -1.0, max = 1.5, what = "profile shift coefficient x (ISO 21771 sign rule: positive thickens the ring teeth)" },
+  { name = "face_width", unit = "mm", kind = "number", default = 20.0, min = 0.5, max = 2000.0, what = "face width b: how thick the ring is along its axis" },
+  { name = "rim_diameter", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 5000.0, what = "outside diameter of the ring; 0 for the root diameter plus six modules" },
+]
+
+[[generator]]
+id = "rack"
+name = "Gear rack"
+standard = "ISO 53"
+group = "Gears"
+aliases = ["toothed bar", "rack and pinion"]
+source = ["iso53"]
+licence = "facts"
+verified = "unverified"
+note = "The basic rack of ISO 53 profile A with sharp corners (no root fillet)."
+params = [
+  { name = "module", unit = "mm", kind = "number", default = 2.0, min = 0.25, max = 50.0, what = "module m: the pitch of the rack over pi" },
+  { name = "module_series", unit = "", kind = "choice", default = "iso54", choices = ["iso54", "free"], what = "iso54: the module must be one of the ISO 54 series; free: any module" },
+  { name = "teeth", unit = "", kind = "whole", default = 10.0, min = 1.0, max = 300.0, what = "number of teeth; the rack is this many pitches long" },
+  { name = "pressure_angle", unit = "deg", kind = "number", default = 20.0, min = 14.5, max = 30.0, what = "pressure angle of the flanks (20 in ISO 53)" },
+  { name = "face_width", unit = "mm", kind = "number", default = 20.0, min = 0.5, max = 2000.0, what = "face width b: how wide the teeth are across the rack" },
+  { name = "back", unit = "mm", kind = "number", default = 10.0, min = 0.5, max = 1000.0, what = "height of the bar from the root line down to the back" },
+]
+
+# ---------------------------------------------------------------- springs
+
+[[generator]]
+id = "compression_spring"
+name = "Compression spring"
+standard = "EN 13906-1"
+group = "Springs"
+aliases = ["helical spring", "coil spring"]
+source = ["en13906-1"]
+licence = "facts"
+verified = "unverified"
+note = "Round wire, constant pitch in the body; the rate and solid length by the formulas of EN 13906-1."
+params = [
+  { name = "wire_diameter", unit = "mm", kind = "number", default = 2.0, min = 0.1, max = 60.0, what = "wire diameter d" },
+  { name = "mean_diameter", unit = "mm", kind = "number", default = 20.0, min = 0.5, max = 1000.0, what = "mean coil diameter D (outside diameter minus d)" },
+  { name = "active_coils", unit = "", kind = "number", default = 8.0, min = 1.0, max = 150.0, what = "active coils n, the coils that spring" },
+  { name = "free_length", unit = "mm", kind = "number", default = 50.0, min = 1.0, max = 5000.0, what = "free length L0, unloaded, end to end" },
+  { name = "ends", unit = "", kind = "choice", default = "closed_ground", choices = ["closed_ground", "closed", "open"], what = "closed_ground: one closed coil at each end, ground flat; closed: not ground; open: no closed coils" },
+  { name = "shear_modulus", unit = "MPa", kind = "number", default = 81500.0, min = 1000.0, max = 200000.0, what = "shear modulus G of the wire, for the rate (81500 for spring steel wire)" },
+]
+
+[[generator]]
+id = "extension_spring"
+name = "Extension spring"
+standard = "EN 13906-2"
+group = "Springs"
+aliases = ["tension spring", "helical spring"]
+source = ["en13906-2"]
+licence = "facts"
+verified = "unverified"
+note = "Round wire, close wound, with a full loop at each end; the rate by the formulas of EN 13906-2."
+params = [
+  { name = "wire_diameter", unit = "mm", kind = "number", default = 1.5, min = 0.1, max = 60.0, what = "wire diameter d" },
+  { name = "mean_diameter", unit = "mm", kind = "number", default = 12.0, min = 0.5, max = 1000.0, what = "mean coil diameter D (outside diameter minus d)" },
+  { name = "active_coils", unit = "", kind = "number", default = 12.0, min = 1.0, max = 150.0, what = "active coils n of the body" },
+  { name = "initial_tension", unit = "N", kind = "number", default = 0.0, min = 0.0, max = 100000.0, what = "initial tension F0: the force before the coils part" },
+  { name = "shear_modulus", unit = "MPa", kind = "number", default = 81500.0, min = 1000.0, max = 200000.0, what = "shear modulus G of the wire, for the rate (81500 for spring steel wire)" },
+]
+
+[[generator]]
+id = "torsion_spring"
+name = "Torsion spring"
+standard = "EN 13906-3"
+group = "Springs"
+aliases = ["helical spring", "leg spring"]
+source = ["en13906-3"]
+licence = "facts"
+verified = "unverified"
+note = "Round wire, close wound, with two straight legs along the coil's tangents; the rate by EN 13906-3."
+params = [
+  { name = "wire_diameter", unit = "mm", kind = "number", default = 2.0, min = 0.1, max = 60.0, what = "wire diameter d" },
+  { name = "mean_diameter", unit = "mm", kind = "number", default = 16.0, min = 0.5, max = 1000.0, what = "mean coil diameter D (outside diameter minus d)" },
+  { name = "body_coils", unit = "", kind = "number", default = 6.0, min = 1.0, max = 150.0, what = "coils of the body" },
+  { name = "leg1", unit = "mm", kind = "number", default = 20.0, min = 0.0, max = 2000.0, what = "length of the straight leg at the bottom end" },
+  { name = "leg2", unit = "mm", kind = "number", default = 20.0, min = 0.0, max = 2000.0, what = "length of the straight leg at the top end" },
+  { name = "youngs_modulus", unit = "MPa", kind = "number", default = 206000.0, min = 1000.0, max = 500000.0, what = "Young's modulus E of the wire, for the rate (206000 for spring steel wire)" },
+]
+
+# ---------------------------------------------------------------- drives
+
+[[generator]]
+id = "sprocket"
+name = "Roller chain sprocket"
+standard = "ISO 606"
+group = "Drives"
+aliases = ["chain wheel", "chain"]
+source = ["iso606"]
+licence = "facts"
+verified = "unverified"
+note = "The tooth form between the minimum and maximum forms of the ISO 606 annex, for a simple chain."
+params = [
+  { name = "chain_pitch", unit = "mm", kind = "number", default = 12.7, min = 3.0, max = 120.0, what = "chain pitch p (12.7 for a chain of half an inch)" },
+  { name = "roller_diameter", unit = "mm", kind = "number", default = 7.92, min = 1.0, max = 80.0, what = "roller diameter d1 of the chain (take it from the chain's data)" },
+  { name = "teeth", unit = "", kind = "whole", default = 18.0, min = 6.0, max = 150.0, what = "number of teeth z" },
+  { name = "tooth_width", unit = "mm", kind = "number", default = 7.0, min = 0.5, max = 200.0, what = "width of the teeth (a little less than the chain's inner width)" },
+  { name = "tip_diameter", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 5000.0, what = "tip diameter; 0 for the middle of the ISO 606 range" },
+  { name = "bore", unit = "mm", kind = "number", default = 15.0, min = 0.0, max = 2000.0, what = "bore diameter; 0 for no bore" },
+  { name = "hub_diameter", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 2000.0, what = "diameter of a hub on one side; 0 for no hub" },
+  { name = "hub_length", unit = "mm", kind = "number", default = 0.0, min = 0.0, max = 2000.0, what = "how far the hub stands out from the face" },
+  { name = "keyway", unit = "", kind = "choice", default = "none", choices = ["none", "din6885"], what = "a keyway in the bore for a parallel key of DIN 6885-1 sized by the bore" },
+]

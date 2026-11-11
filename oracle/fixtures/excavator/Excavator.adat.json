@@ -1,0 +1,44 @@
+{
+  "constraints": 0,
+  "dof": 0,
+  "errors": [],
+  "kind": "assembly",
+  "manifest": {
+    "format": "DATUM",
+    "type": "assembly",
+    "units": "mm",
+    "version": 1
+  },
+  "missing": [],
+  "occurrences": 48,
+  "parameters": [],
+  "placed": 48,
+  "properties": {
+    "area_mm2": 66795559.5163,
+    "bbox": [
+      4283.60753777,
+      2063.13541354,
+      3179.95656436
+    ],
+    "bbox_max": [
+      3233.54307429,
+      1167.17794058,
+      3179.81668268
+    ],
+    "bbox_min": [
+      -1050.06446349,
+      -895.957472957,
+      -0.139881675567
+    ],
+    "centre": [
+      434.703061138,
+      146.19392457,
+      972.139291621
+    ],
+    "edges": 2908,
+    "faces": 1123,
+    "volume_mm3": 1731906100.34
+  },
+  "rebuild_ok": true,
+  "source": "examples/excavator/Excavator.adat"
+}

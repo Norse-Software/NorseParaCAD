@@ -1,0 +1,30 @@
+# Thin hex nut (chamfered): m is the maximum height. The hexagon (s, e) is that of ISO 4032.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso4035"
+name = "Hex nut, thin"
+standard = "ISO 4035"
+group = "Nuts"
+lengths = "none"
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter" },
+  { name = "s", unit = "mm", what = "across flats" },
+  { name = "m", unit = "mm", what = "nut height (maximum)" },
+  { name = "e", unit = "mm", what = "across corners (minimum)" },
+]
+
+rows = [
+  { size = "M3", d = 3.0, s = 5.5, m = 1.8, e = 6.01, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M4", d = 4.0, s = 7.0, m = 2.2, e = 7.66, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M5", d = 5.0, s = 8.0, m = 2.7, e = 8.79, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M6", d = 6.0, s = 10.0, m = 3.2, e = 11.05, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M8", d = 8.0, s = 13.0, m = 4.0, e = 14.38, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M10", d = 10.0, s = 16.0, m = 5.0, e = 17.77, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M12", d = 12.0, s = 18.0, m = 6.0, e = 20.03, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M16", d = 16.0, s = 24.0, m = 8.0, e = 26.75, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M20", d = 20.0, s = 30.0, m = 10.0, e = 32.95, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M24", d = 24.0, s = 36.0, m = 12.0, e = 39.55, source = ["iso4035"], licence = "facts", verified = "unverified" },
+  { size = "M30", d = 30.0, s = 46.0, m = 15.0, e = 50.85, source = ["iso4035"], licence = "facts", verified = "unverified" },
+]

@@ -1,0 +1,116 @@
+# Continuous integration: build, test, clippy and format check on Linux (Ubuntu 22.04, the same
+# system the release AppImage is built on).
+# It runs on a push to main and on request (Actions tab, "Run workflow"). OpenCASCADE is built by
+# tools/occt.sh and the result is cached, keyed on that script, so only the first run (and a run
+# after the pin changes) pays for the long build.
+#
+# The second job, "appimage", runs only on request (choose it in the "Run workflow" form). It builds
+# the release AppImage in the Ubuntu 22.04 container (tools/container-build.sh, see
+# docs/BUILDING-RELEASES.md) and keeps the file as a workflow artefact. Nothing is published.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      appimage:
+        description: "Also build the release AppImage (slow: builds OpenCASCADE and Netgen unless cached)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libvulkan1 mesa-vulkan-drivers \
+            libudev-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libfontconfig1-dev fonts-dejavu-core
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache OpenCASCADE (tools/occt.sh)
+        id: occt
+        uses: actions/cache@v4
+        with:
+          path: third_party/occt/install
+          key: occt-${{ runner.os }}-${{ hashFiles('tools/occt.sh') }}
+
+      - name: Build OpenCASCADE
+        if: steps.occt.outputs.cache-hit != 'true'
+        run: bash tools/occt.sh
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      # A library path from the runner must not shadow the bundled libraries.
+      - name: Format
+        run: unset LD_LIBRARY_PATH && cargo fmt --all -- --check
+
+      - name: Clippy
+        run: unset LD_LIBRARY_PATH && cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build
+        run: unset LD_LIBRARY_PATH && cargo build --workspace --all-targets
+
+      - name: Test
+        run: unset LD_LIBRARY_PATH && timeout --kill-after=10 3000 cargo test --workspace
+
+  # Only on request. Ubuntu 22.04 (glibc 2.35) container, so the file runs on old and new systems.
+  appimage:
+    if: github.event_name == 'workflow_dispatch' && inputs.appimage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends podman
+
+      - name: Cache of the container build (OpenCASCADE, Netgen, cargo, target)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/rf-cache
+          key: container-${{ runner.os }}-${{ hashFiles('tools/occt.sh', 'tools/netgen.sh', 'tools/container/Containerfile', 'Cargo.lock') }}
+          restore-keys: container-${{ runner.os }}-
+
+      # the cache folder is outside the source tree, as in a local build
+      - name: Build the AppImage and test it in clean containers
+        env:
+          RF_CACHE: ${{ runner.temp }}/rf-cache
+        run: bash tools/container-build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NorseParaCAD-AppImage
+          path: dist/NorseParaCAD-*-x86_64.AppImage
+          if-no-files-found: error

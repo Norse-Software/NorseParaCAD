@@ -1,0 +1,37 @@
+/target
+*.log
+# the old Python app is its own repository (with its own history and
+# uncommitted work), kept in a folder whose name ends in ".old"; it is the
+# reference the oracle runs, not part of this one
+/*.old/
+**/__pycache__/
+
+/third_party/occt/
+/third_party/netgen/
+/spikes/netgen/out/
+/spikes/*/target
+/oracle/cube_geometry.json
+/dist
+
+# packaged programs and downloads (tools/fetch-appimagetool.sh gets appimagetool)
+*.AppImage
+/third_party/appimagetool/
+# the cache of tools/container-build.sh, should it be pointed inside the repository
+/.container-cache*/
+# screen recordings and other large media made while working (the README pictures are GIF/PNG)
+*.mp4
+*.mkv
+*.webm
+# local environment, secrets and agent state
+.env
+.env.*
+.claude/
+CLAUDE.md
+AGENTS.md
+# scratch and editor files
+/scratch/
+*.tmp
+*.swp
+*~
+.DS_Store
+node_modules/

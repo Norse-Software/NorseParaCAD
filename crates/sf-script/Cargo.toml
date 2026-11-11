@@ -1,0 +1,26 @@
+[package]
+name = "sf-script"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sf-core = { path = "../sf-core" }
+sf-sketch = { path = "../sf-sketch" }
+sf-assembly = { path = "../sf-assembly" }
+sf-kernel = { path = "../sf-kernel" }
+sf-part = { path = "../sf-part" }
+indexmap.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Nothing is turned on that reads the clock or loads files; `unchecked` stays off so integer
+# overflow and the limits on size, depth and operations are enforced.
+rhai = { version = "1.26", default-features = false, features = ["std", "no_time", "no_module"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+sf-io = { path = "../sf-io" }
+
+[lints]
+workspace = true

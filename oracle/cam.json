@@ -1,0 +1,3813 @@
+{
+ "documents": {
+  "example_tote_nest": {
+   "input": {
+    "units": "mm",
+    "next_id": 6,
+    "parameters": [],
+    "sheet": {
+     "width": "1220",
+     "height": "610",
+     "thickness": "12.0",
+     "margin": "20"
+    },
+    "tool": {
+     "diameter": "6",
+     "name": "6 mm straight, 2 flute",
+     "plunge": true,
+     "lead_length": "0"
+    },
+    "parts": [
+     {
+      "id": 1,
+      "name": "Base:1",
+      "ref": {
+       "path": "Base.pdat",
+       "name": "Base.pdat",
+       "label": "Base",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       173.0000001,
+       83.0000001
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 2,
+      "name": "Side Panel:1",
+      "ref": {
+       "path": "Side Panel.pdat",
+       "name": "Side Panel.pdat",
+       "label": "Side Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       482.0000003,
+       73.0000001
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 4,
+        "centre": [
+         138.0,
+         52.024963,
+         12.0
+        ],
+        "size": 27483.664626,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 3,
+      "name": "Side Panel:2",
+      "ref": {
+       "path": "Side Panel.pdat",
+       "name": "Side Panel.pdat",
+       "label": "Side Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       791.0000004999999,
+       73.0000001
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 4,
+        "centre": [
+         138.0,
+         52.024963,
+         12.0
+        ],
+        "size": 27483.664626,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 4,
+      "name": "End Panel:1",
+      "ref": {
+       "path": "End Panel.pdat",
+       "name": "End Panel.pdat",
+       "label": "End Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       1030.0000007,
+       123.0000001
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 4,
+        "centre": [
+         80.0,
+         98.642378,
+         12.0
+        ],
+        "size": 27958.232406,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 5,
+      "name": "End Panel:2",
+      "ref": {
+       "path": "End Panel.pdat",
+       "name": "End Panel.pdat",
+       "label": "End Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       103.0000001,
+       332.0000003
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 4,
+        "centre": [
+         80.0,
+         98.642378,
+         12.0
+        ],
+        "size": 27958.232406,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ],
+    "material": "Generic",
+    "components": [
+     {
+      "path": "Base.pdat",
+      "name": "Base.pdat",
+      "label": "Base",
+      "transform": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "suppressed": false
+     },
+     {
+      "path": "Side Panel.pdat",
+      "name": "Side Panel.pdat",
+      "label": "Side Panel",
+      "transform": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "suppressed": false
+     },
+     {
+      "path": "Side Panel.pdat",
+      "name": "Side Panel.pdat",
+      "label": "Side Panel",
+      "transform": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "suppressed": false
+     },
+     {
+      "path": "End Panel.pdat",
+      "name": "End Panel.pdat",
+      "label": "End Panel",
+      "transform": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "suppressed": false
+     },
+     {
+      "path": "End Panel.pdat",
+      "name": "End Panel.pdat",
+      "label": "End Panel",
+      "transform": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "suppressed": false
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 6,
+     "sheet": {
+      "width": "1220",
+      "height": "610",
+      "thickness": "12.0",
+      "margin": "20"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "6 mm straight, 2 flute",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Base:1",
+       "ref": {
+        "path": "Base.pdat",
+        "name": "Base.pdat",
+        "label": "Base",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        173.0000001,
+        83.0000001
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 2,
+       "name": "Side Panel:1",
+       "ref": {
+        "path": "Side Panel.pdat",
+        "name": "Side Panel.pdat",
+        "label": "Side Panel",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        482.0000003,
+        73.0000001
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 4,
+         "centre": [
+          138.0,
+          52.024963,
+          12.0
+         ],
+         "size": 27483.664626,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 3,
+       "name": "Side Panel:2",
+       "ref": {
+        "path": "Side Panel.pdat",
+        "name": "Side Panel.pdat",
+        "label": "Side Panel",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        791.0000004999999,
+        73.0000001
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 4,
+         "centre": [
+          138.0,
+          52.024963,
+          12.0
+         ],
+         "size": 27483.664626,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 4,
+       "name": "End Panel:1",
+       "ref": {
+        "path": "End Panel.pdat",
+        "name": "End Panel.pdat",
+        "label": "End Panel",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        1030.0000007,
+        123.0000001
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 4,
+         "centre": [
+          80.0,
+          98.642378,
+          12.0
+         ],
+         "size": 27958.232406,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 5,
+       "name": "End Panel:2",
+       "ref": {
+        "path": "End Panel.pdat",
+        "name": "End Panel.pdat",
+        "label": "End Panel",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        103.0000001,
+        332.0000003
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 4,
+         "centre": [
+          80.0,
+          98.642378,
+          12.0
+         ],
+         "size": 27958.232406,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Base.pdat",
+       "name": "Base.pdat",
+       "label": "Base",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "Side Panel.pdat",
+       "name": "Side Panel.pdat",
+       "label": "Side Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "Side Panel.pdat",
+       "name": "Side Panel.pdat",
+       "label": "Side Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "End Panel.pdat",
+       "name": "End Panel.pdat",
+       "label": "End Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "End Panel.pdat",
+       "name": "End Panel.pdat",
+       "label": "End Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1220.0,
+     "height": 610.0,
+     "thickness": 12.0,
+     "margin": 20.0,
+     "inner": [
+      20.0,
+      20.0,
+      1200.0,
+      590.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "6 mm straight, 2 flute",
+     "label": "6 mm straight, 2 flute"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Base:1",
+     "Side Panel:1",
+     "Side Panel:2",
+     "End Panel:1",
+     "End Panel:2"
+    ],
+    "active": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  "empty": {
+   "input": {},
+   "read_back": {
+    "model": {
+     "next_id": 1,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [],
+     "components": []
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [],
+    "active": []
+   }
+  },
+  "sheet_and_tool_numbers_as_numbers": {
+   "input": {
+    "sheet": {
+     "width": 1220,
+     "height": 610.5,
+     "thickness": 12,
+     "margin": 20
+    },
+    "tool": {
+     "diameter": 6.35,
+     "name": 5,
+     "plunge": 0,
+     "lead_length": 1.5
+    }
+   },
+   "read_back": {
+    "model": {
+     "next_id": 1,
+     "sheet": {
+      "width": "1220",
+      "height": "610.5",
+      "thickness": "12",
+      "margin": "20"
+     },
+     "tool": {
+      "diameter": "6.35",
+      "name": "5",
+      "plunge": false,
+      "lead_length": "1.5"
+     },
+     "parts": [],
+     "components": []
+    },
+    "stock": {
+     "width": 1220.0,
+     "height": 610.5,
+     "thickness": 12.0,
+     "margin": 20.0,
+     "inner": [
+      20.0,
+      20.0,
+      1200.0,
+      590.5
+     ]
+    },
+    "tool": {
+     "diameter": 6.35,
+     "radius": 3.175,
+     "plunge": false,
+     "name": "5",
+     "label": "5"
+    },
+    "leads": 1.5,
+    "labels": [],
+    "active": []
+   }
+  },
+  "sheet_and_tool_as_text": {
+   "input": {
+    "sheet": {
+     "width": "1220",
+     "height": "610",
+     "thickness": "12.0",
+     "margin": "20"
+    },
+    "tool": {
+     "diameter": "6",
+     "name": "6 mm straight",
+     "plunge": true,
+     "lead_length": "3"
+    }
+   },
+   "read_back": {
+    "model": {
+     "next_id": 1,
+     "sheet": {
+      "width": "1220",
+      "height": "610",
+      "thickness": "12.0",
+      "margin": "20"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "6 mm straight",
+      "plunge": true,
+      "lead_length": "3"
+     },
+     "parts": [],
+     "components": []
+    },
+    "stock": {
+     "width": 1220.0,
+     "height": 610.0,
+     "thickness": 12.0,
+     "margin": 20.0,
+     "inner": [
+      20.0,
+      20.0,
+      1200.0,
+      590.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "6 mm straight",
+     "label": "6 mm straight"
+    },
+    "leads": 3.0,
+    "labels": [],
+    "active": []
+   }
+  },
+  "expressions_over_parameters": {
+   "input": {
+    "parameters": [
+     {
+      "name": "w",
+      "expression": "20 * 2",
+      "unit": "mm",
+      "comment": ""
+     },
+     {
+      "name": "t",
+      "expression": "w / 4",
+      "unit": "mm",
+      "comment": ""
+     }
+    ],
+    "sheet": {
+     "width": "w * 30",
+     "height": "w * 15",
+     "thickness": "t + 2",
+     "margin": "w / 2"
+    },
+    "tool": {
+     "diameter": "t / 2",
+     "lead_length": "t"
+    }
+   },
+   "read_back": {
+    "model": {
+     "next_id": 1,
+     "sheet": {
+      "width": "w * 30",
+      "height": "w * 15",
+      "thickness": "t + 2",
+      "margin": "w / 2"
+     },
+     "tool": {
+      "diameter": "t / 2",
+      "name": "",
+      "plunge": true,
+      "lead_length": "t"
+     },
+     "parts": [],
+     "components": []
+    },
+    "stock": {
+     "width": 1200.0,
+     "height": 600.0,
+     "thickness": 12.0,
+     "margin": 20.0,
+     "inner": [
+      20.0,
+      20.0,
+      1180.0,
+      580.0
+     ]
+    },
+    "tool": {
+     "diameter": 5.0,
+     "radius": 2.5,
+     "plunge": true,
+     "name": "",
+     "label": "5 mm cutter"
+    },
+    "leads": 10.0,
+    "labels": [],
+    "active": []
+   }
+  },
+  "expressions_that_do_not_evaluate": {
+   "input": {
+    "sheet": {
+     "width": "nope",
+     "height": "1 +",
+     "thickness": "",
+     "margin": "x * 2"
+    },
+    "tool": {
+     "diameter": "??",
+     "lead_length": "-5"
+    }
+   },
+   "read_back": {
+    "model": {
+     "next_id": 1,
+     "sheet": {
+      "width": "nope",
+      "height": "1 +",
+      "thickness": "",
+      "margin": "x * 2"
+     },
+     "tool": {
+      "diameter": "??",
+      "name": "",
+      "plunge": true,
+      "lead_length": "-5"
+     },
+     "parts": [],
+     "components": []
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [],
+    "active": []
+   }
+  },
+  "negative_lead_is_nothing": {
+   "input": {
+    "tool": {
+     "lead_length": "-4"
+    }
+   },
+   "read_back": {
+    "model": {
+     "next_id": 1,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "-4"
+     },
+     "parts": [],
+     "components": []
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [],
+    "active": []
+   }
+  },
+  "parts_with_names_and_ids": {
+   "input": {
+    "next_id": 1,
+    "parts": [
+     {
+      "id": 0,
+      "name": "",
+      "ref": {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 7,
+      "name": "",
+      "ref": {
+       "path": "sub/B.v2.pdat",
+       "name": "B.v2.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 0,
+      "name": "",
+      "ref": {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 3,
+      "name": "Mine",
+      "ref": {
+       "path": "C.pdat",
+       "name": "C.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 10,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 8,
+       "name": "A:1",
+       "ref": {
+        "path": "A.pdat",
+        "name": "A.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 7,
+       "name": "B.v2:1",
+       "ref": {
+        "path": "sub/B.v2.pdat",
+        "name": "B.v2.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 9,
+       "name": "A:2",
+       "ref": {
+        "path": "A.pdat",
+        "name": "A.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 3,
+       "name": "Mine",
+       "ref": {
+        "path": "C.pdat",
+        "name": "C.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "sub/B.v2.pdat",
+       "name": "B.v2.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "C.pdat",
+       "name": "C.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "A:1",
+     "B.v2:1",
+     "A:2",
+     "Mine"
+    ],
+    "active": [
+     8,
+     7,
+     9,
+     3
+    ]
+   }
+  },
+  "name_from_the_label": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "Panel",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 2,
+      "name": "",
+      "ref": {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "Panel",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 3,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Panel:1",
+       "ref": {
+        "path": "A.pdat",
+        "name": "A.pdat",
+        "label": "Panel",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 2,
+       "name": "Panel:2",
+       "ref": {
+        "path": "A.pdat",
+        "name": "A.pdat",
+        "label": "Panel",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "Panel",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Panel:1",
+     "Panel:2"
+    ],
+    "active": [
+     1,
+     2
+    ]
+   }
+  },
+  "no_label_no_name": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "x.pdat"
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "x.pdat",
+        "name": "",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "x.pdat",
+       "name": "",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "next_id_too_small_is_raised": {
+   "input": {
+    "next_id": 2,
+    "parts": [
+     {
+      "id": 9,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 10,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 9,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     9
+    ]
+   }
+  },
+  "next_id_bigger_is_kept": {
+   "input": {
+    "next_id": 40,
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 40,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "laid_out_missing_means_laid_out": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "ref": {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      }
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "A:1",
+       "ref": {
+        "path": "A.pdat",
+        "name": "A.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        0.0,
+        0.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": null,
+        "thickness": 0.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "A:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "flags_in_odd_forms": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": "45",
+      "mirror": 1,
+      "manual": "yes",
+      "laid_out": 0,
+      "suppressed": 0,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 45.0,
+       "mirror": true,
+       "manual": true,
+       "laid_out": false,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "position_given_with_three_numbers": {
+   "input": {
+    "parts": [
+     {
+      "id": 2,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       1.0,
+       2.0,
+       3.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 3,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 2,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        1.0,
+        2.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     2
+    ]
+   }
+  },
+  "sides_of_every_sort": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {
+       "outer": "outside",
+       "hole@5,5": "inside",
+       "n": 3
+      }
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {
+        "outer": "outside",
+        "hole@5,5": "inside",
+        "n": "3"
+       }
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "cut_face_without_a_reference": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "thickness": "6.5",
+       "flip": true,
+       "manual": 1
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": null,
+        "thickness": 6.5,
+        "flip": true,
+        "manual": true
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "cut_face_with_an_empty_or_null_reference": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {}
+      },
+      "sides": {}
+     },
+     {
+      "id": 2,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": null
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 3,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": null,
+        "thickness": 0.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 2,
+       "name": "Part:2",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": null,
+        "thickness": 0.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1",
+     "Part:2"
+    ],
+    "active": [
+     1,
+     2
+    ]
+   }
+  },
+  "suppressed_part": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": true,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     },
+     {
+      "id": 2,
+      "name": "",
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 3,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "Part:1",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": true,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      },
+      {
+       "id": 2,
+       "name": "Part:2",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      },
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "Part:1",
+     "Part:2"
+    ],
+    "active": [
+     2
+    ]
+   }
+  },
+  "older_part_with_a_transform_list": {
+   "input": {
+    "parts": [
+     {
+      "id": 1,
+      "name": "",
+      "ref": {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        1,
+        2,
+        3,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1500",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "A:1",
+       "ref": {
+        "path": "A.pdat",
+        "name": "A.pdat",
+        "label": "",
+        "transform": [
+         1.0,
+         2.0,
+         3.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "A.pdat",
+       "name": "A.pdat",
+       "label": "",
+       "transform": [
+        1.0,
+        2.0,
+        3.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1500.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      1485.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "A:1"
+    ],
+    "active": [
+     1
+    ]
+   }
+  },
+  "numbers_where_text_goes": {
+   "input": {
+    "sheet": {
+     "width": 1000.0
+    },
+    "parts": [
+     {
+      "id": 1.0,
+      "name": 5,
+      "ref": {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "suppressed": false
+      },
+      "position": [
+       10.0,
+       20.0
+      ],
+      "rotation": 0.0,
+      "mirror": false,
+      "manual": false,
+      "laid_out": true,
+      "suppressed": false,
+      "cut_face": {
+       "ref": {
+        "kind": "face",
+        "index": 29,
+        "centre": [
+         138.0,
+         48.0,
+         12.0
+        ],
+        "size": 30336.0,
+        "geom": "GeomAbs_SurfaceType.GeomAbs_Plane"
+       },
+       "thickness": 12.0,
+       "flip": false,
+       "manual": false
+      },
+      "sides": {}
+     }
+    ]
+   },
+   "read_back": {
+    "model": {
+     "next_id": 2,
+     "sheet": {
+      "width": "1000.0",
+      "height": "3000",
+      "thickness": "3",
+      "margin": "15"
+     },
+     "tool": {
+      "diameter": "6",
+      "name": "",
+      "plunge": true,
+      "lead_length": "0"
+     },
+     "parts": [
+      {
+       "id": 1,
+       "name": "5",
+       "ref": {
+        "path": "Part.pdat",
+        "name": "Part.pdat",
+        "label": "",
+        "transform": [
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0,
+         0.0
+        ],
+        "suppressed": false
+       },
+       "position": [
+        10.0,
+        20.0
+       ],
+       "rotation": 0.0,
+       "mirror": false,
+       "manual": false,
+       "laid_out": true,
+       "suppressed": false,
+       "cut_face": {
+        "ref": {
+         "kind": "face",
+         "index": 29,
+         "centre": [
+          138.0,
+          48.0,
+          12.0
+         ],
+         "size": 30336.0,
+         "geom": "GeomAbs_SurfaceType.GeomAbs_Plane",
+         "local": null
+        },
+        "thickness": 12.0,
+        "flip": false,
+        "manual": false
+       },
+       "sides": {}
+      }
+     ],
+     "components": [
+      {
+       "path": "Part.pdat",
+       "name": "Part.pdat",
+       "label": "",
+       "transform": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "suppressed": false
+      }
+     ]
+    },
+    "stock": {
+     "width": 1000.0,
+     "height": 3000.0,
+     "thickness": 3.0,
+     "margin": 15.0,
+     "inner": [
+      15.0,
+      15.0,
+      985.0,
+      2985.0
+     ]
+    },
+    "tool": {
+     "diameter": 6.0,
+     "radius": 3.0,
+     "plunge": true,
+     "name": "",
+     "label": "6 mm cutter"
+    },
+    "leads": 0.0,
+    "labels": [
+     "5"
+    ],
+    "active": [
+     1
+    ]
+   }
+  }
+ },
+ "g3": [
+  {
+   "x": 0,
+   "text": "0"
+  },
+  {
+   "x": 6,
+   "text": "6"
+  },
+  {
+   "x": 6.35,
+   "text": "6.35"
+  },
+  {
+   "x": 0.5,
+   "text": "0.5"
+  },
+  {
+   "x": 12.7,
+   "text": "12.7"
+  },
+  {
+   "x": 1234,
+   "text": "1.23e+03"
+  },
+  {
+   "x": 1234.5,
+   "text": "1.23e+03"
+  },
+  {
+   "x": 0.0001,
+   "text": "0.0001"
+  },
+  {
+   "x": 1e-05,
+   "text": "1e-05"
+  },
+  {
+   "x": 1e-07,
+   "text": "1e-07"
+  },
+  {
+   "x": 100,
+   "text": "100"
+  },
+  {
+   "x": 999,
+   "text": "999"
+  },
+  {
+   "x": 999.5,
+   "text": "1e+03"
+  },
+  {
+   "x": 1000,
+   "text": "1e+03"
+  },
+  {
+   "x": 0.1234,
+   "text": "0.123"
+  },
+  {
+   "x": 3.14159,
+   "text": "3.14"
+  },
+  {
+   "x": 2.5,
+   "text": "2.5"
+  },
+  {
+   "x": 25.4,
+   "text": "25.4"
+  },
+  {
+   "x": 0.125,
+   "text": "0.125"
+  },
+  {
+   "x": 1000000.0,
+   "text": "1e+06"
+  },
+  {
+   "x": 12345678,
+   "text": "1.23e+07"
+  },
+  {
+   "x": -6,
+   "text": "-6"
+  },
+  {
+   "x": -0.25,
+   "text": "-0.25"
+  },
+  {
+   "x": 6.0,
+   "text": "6"
+  },
+  {
+   "x": 20.0,
+   "text": "20"
+  },
+  {
+   "x": 0.3,
+   "text": "0.3"
+  }
+ ]
+}

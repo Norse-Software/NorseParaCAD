@@ -1,0 +1,28 @@
+# Regular type. b is approximate in the standards. The lugs with their holes are not here.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "din471"
+name = "Retaining ring for shafts (circlip)"
+standard = "DIN 471"
+group = "Rings"
+lengths = "none"
+
+columns = [
+  { name = "d1", unit = "mm", what = "nominal diameter of the shaft or bore" },
+  { name = "s", unit = "mm", what = "thickness" },
+  { name = "d3", unit = "mm", what = "diameter in the free state" },
+  { name = "b", unit = "mm", what = "radial width opposite the gap" },
+  { name = "d2", unit = "mm", what = "groove diameter" },
+]
+
+rows = [
+  { size = "10", d1 = 10.0, s = 1.0, d3 = 9.3, b = 1.8, d2 = 9.6, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "12", d1 = 12.0, s = 1.0, d3 = 11.0, b = 1.8, d2 = 11.5, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "15", d1 = 15.0, s = 1.0, d3 = 13.8, b = 2.2, d2 = 14.3, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "20", d1 = 20.0, s = 1.2, d3 = 18.5, b = 2.6, d2 = 19.0, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "25", d1 = 25.0, s = 1.2, d3 = 23.2, b = 3.0, d2 = 23.9, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "30", d1 = 30.0, s = 1.5, d3 = 27.9, b = 3.5, d2 = 28.6, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "35", d1 = 35.0, s = 1.5, d3 = 32.2, b = 3.9, d2 = 33.0, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "40", d1 = 40.0, s = 1.75, d3 = 36.5, b = 4.4, d2 = 37.5, source = ["din471"], licence = "facts", verified = "unverified" },
+]

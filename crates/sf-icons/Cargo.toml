@@ -1,0 +1,15 @@
+[package]
+name = "sf-icons"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+
+[dev-dependencies]
+png = "0.18"
+
+[lints]
+workspace = true

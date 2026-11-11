@@ -1,0 +1,1763 @@
+fastener FastenerKind { id: "iso4017", name: "Hex head bolt, full thread", standard: "ISO 4017", group: "Bolts" } has_length=true
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: Some(5.5), e: Some(6.01), k: Some(2.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M3 lengths [6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0]
+  M3 x 6.0 thread Some(6.0)
+  M3 x 8.0 thread Some(8.0)
+  M3 x 10.0 thread Some(10.0)
+  M3 x 12.0 thread Some(12.0)
+  M3 x 16.0 thread Some(16.0)
+  M3 x 20.0 thread Some(20.0)
+  M3 x 25.0 thread Some(25.0)
+  M3 x 30.0 thread Some(30.0)
+  M3 x 1.0 thread Some(1.0)
+  M3 x 125.0 thread Some(125.0)
+  M3 x 126.0 thread Some(126.0)
+  M3 x 200.0 thread Some(200.0)
+  M3 x 201.0 thread Some(201.0)
+  M3 x 1000.0 thread Some(1000.0)
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: Some(7.0), e: Some(7.66), k: Some(2.8), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M4 lengths [8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+  M4 x 8.0 thread Some(8.0)
+  M4 x 10.0 thread Some(10.0)
+  M4 x 12.0 thread Some(12.0)
+  M4 x 16.0 thread Some(16.0)
+  M4 x 20.0 thread Some(20.0)
+  M4 x 25.0 thread Some(25.0)
+  M4 x 30.0 thread Some(30.0)
+  M4 x 35.0 thread Some(35.0)
+  M4 x 40.0 thread Some(40.0)
+  M4 x 1.0 thread Some(1.0)
+  M4 x 125.0 thread Some(125.0)
+  M4 x 126.0 thread Some(126.0)
+  M4 x 200.0 thread Some(200.0)
+  M4 x 201.0 thread Some(201.0)
+  M4 x 1000.0 thread Some(1000.0)
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: Some(8.0), e: Some(8.79), k: Some(3.5), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M5 lengths [10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0]
+  M5 x 10.0 thread Some(10.0)
+  M5 x 12.0 thread Some(12.0)
+  M5 x 16.0 thread Some(16.0)
+  M5 x 20.0 thread Some(20.0)
+  M5 x 25.0 thread Some(25.0)
+  M5 x 30.0 thread Some(30.0)
+  M5 x 35.0 thread Some(35.0)
+  M5 x 40.0 thread Some(40.0)
+  M5 x 45.0 thread Some(45.0)
+  M5 x 50.0 thread Some(50.0)
+  M5 x 1.0 thread Some(1.0)
+  M5 x 125.0 thread Some(125.0)
+  M5 x 126.0 thread Some(126.0)
+  M5 x 200.0 thread Some(200.0)
+  M5 x 201.0 thread Some(201.0)
+  M5 x 1000.0 thread Some(1000.0)
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: Some(10.0), e: Some(11.05), k: Some(4.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M6 lengths [12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  M6 x 12.0 thread Some(12.0)
+  M6 x 16.0 thread Some(16.0)
+  M6 x 20.0 thread Some(20.0)
+  M6 x 25.0 thread Some(25.0)
+  M6 x 30.0 thread Some(30.0)
+  M6 x 35.0 thread Some(35.0)
+  M6 x 40.0 thread Some(40.0)
+  M6 x 45.0 thread Some(45.0)
+  M6 x 50.0 thread Some(50.0)
+  M6 x 55.0 thread Some(55.0)
+  M6 x 60.0 thread Some(60.0)
+  M6 x 1.0 thread Some(1.0)
+  M6 x 125.0 thread Some(125.0)
+  M6 x 126.0 thread Some(126.0)
+  M6 x 200.0 thread Some(200.0)
+  M6 x 201.0 thread Some(201.0)
+  M6 x 1000.0 thread Some(1000.0)
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: Some(5.3), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M8 lengths [16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  M8 x 16.0 thread Some(16.0)
+  M8 x 20.0 thread Some(20.0)
+  M8 x 25.0 thread Some(25.0)
+  M8 x 30.0 thread Some(30.0)
+  M8 x 35.0 thread Some(35.0)
+  M8 x 40.0 thread Some(40.0)
+  M8 x 45.0 thread Some(45.0)
+  M8 x 50.0 thread Some(50.0)
+  M8 x 55.0 thread Some(55.0)
+  M8 x 60.0 thread Some(60.0)
+  M8 x 65.0 thread Some(65.0)
+  M8 x 70.0 thread Some(70.0)
+  M8 x 80.0 thread Some(80.0)
+  M8 x 1.0 thread Some(1.0)
+  M8 x 125.0 thread Some(125.0)
+  M8 x 126.0 thread Some(126.0)
+  M8 x 200.0 thread Some(200.0)
+  M8 x 201.0 thread Some(201.0)
+  M8 x 1000.0 thread Some(1000.0)
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: Some(16.0), e: Some(17.77), k: Some(6.4), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M10 lengths [20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M10 x 20.0 thread Some(20.0)
+  M10 x 25.0 thread Some(25.0)
+  M10 x 30.0 thread Some(30.0)
+  M10 x 35.0 thread Some(35.0)
+  M10 x 40.0 thread Some(40.0)
+  M10 x 45.0 thread Some(45.0)
+  M10 x 50.0 thread Some(50.0)
+  M10 x 55.0 thread Some(55.0)
+  M10 x 60.0 thread Some(60.0)
+  M10 x 65.0 thread Some(65.0)
+  M10 x 70.0 thread Some(70.0)
+  M10 x 80.0 thread Some(80.0)
+  M10 x 90.0 thread Some(90.0)
+  M10 x 100.0 thread Some(100.0)
+  M10 x 1.0 thread Some(1.0)
+  M10 x 125.0 thread Some(125.0)
+  M10 x 126.0 thread Some(126.0)
+  M10 x 200.0 thread Some(200.0)
+  M10 x 201.0 thread Some(201.0)
+  M10 x 1000.0 thread Some(1000.0)
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: Some(18.0), e: Some(20.03), k: Some(7.5), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M12 lengths [25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0]
+  M12 x 25.0 thread Some(25.0)
+  M12 x 30.0 thread Some(30.0)
+  M12 x 35.0 thread Some(35.0)
+  M12 x 40.0 thread Some(40.0)
+  M12 x 45.0 thread Some(45.0)
+  M12 x 50.0 thread Some(50.0)
+  M12 x 55.0 thread Some(55.0)
+  M12 x 60.0 thread Some(60.0)
+  M12 x 65.0 thread Some(65.0)
+  M12 x 70.0 thread Some(70.0)
+  M12 x 80.0 thread Some(80.0)
+  M12 x 90.0 thread Some(90.0)
+  M12 x 100.0 thread Some(100.0)
+  M12 x 110.0 thread Some(110.0)
+  M12 x 120.0 thread Some(120.0)
+  M12 x 1.0 thread Some(1.0)
+  M12 x 125.0 thread Some(125.0)
+  M12 x 126.0 thread Some(126.0)
+  M12 x 200.0 thread Some(200.0)
+  M12 x 201.0 thread Some(201.0)
+  M12 x 1000.0 thread Some(1000.0)
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: Some(24.0), e: Some(26.75), k: Some(10.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M16 lengths [30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0]
+  M16 x 30.0 thread Some(30.0)
+  M16 x 35.0 thread Some(35.0)
+  M16 x 40.0 thread Some(40.0)
+  M16 x 45.0 thread Some(45.0)
+  M16 x 50.0 thread Some(50.0)
+  M16 x 55.0 thread Some(55.0)
+  M16 x 60.0 thread Some(60.0)
+  M16 x 65.0 thread Some(65.0)
+  M16 x 70.0 thread Some(70.0)
+  M16 x 80.0 thread Some(80.0)
+  M16 x 90.0 thread Some(90.0)
+  M16 x 100.0 thread Some(100.0)
+  M16 x 110.0 thread Some(110.0)
+  M16 x 120.0 thread Some(120.0)
+  M16 x 130.0 thread Some(130.0)
+  M16 x 140.0 thread Some(140.0)
+  M16 x 150.0 thread Some(150.0)
+  M16 x 1.0 thread Some(1.0)
+  M16 x 125.0 thread Some(125.0)
+  M16 x 126.0 thread Some(126.0)
+  M16 x 200.0 thread Some(200.0)
+  M16 x 201.0 thread Some(201.0)
+  M16 x 1000.0 thread Some(1000.0)
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: Some(30.0), e: Some(33.53), k: Some(12.5), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M20 lengths [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0]
+  M20 x 40.0 thread Some(40.0)
+  M20 x 45.0 thread Some(45.0)
+  M20 x 50.0 thread Some(50.0)
+  M20 x 55.0 thread Some(55.0)
+  M20 x 60.0 thread Some(60.0)
+  M20 x 65.0 thread Some(65.0)
+  M20 x 70.0 thread Some(70.0)
+  M20 x 80.0 thread Some(80.0)
+  M20 x 90.0 thread Some(90.0)
+  M20 x 100.0 thread Some(100.0)
+  M20 x 110.0 thread Some(110.0)
+  M20 x 120.0 thread Some(120.0)
+  M20 x 130.0 thread Some(130.0)
+  M20 x 140.0 thread Some(140.0)
+  M20 x 150.0 thread Some(150.0)
+  M20 x 1.0 thread Some(1.0)
+  M20 x 125.0 thread Some(125.0)
+  M20 x 126.0 thread Some(126.0)
+  M20 x 200.0 thread Some(200.0)
+  M20 x 201.0 thread Some(201.0)
+  M20 x 1000.0 thread Some(1000.0)
+  M24 Some(Dimensions { d: 24.0, pitch: 3.0, s: Some(36.0), e: Some(39.98), k: Some(15.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M24 lengths [50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0]
+  M24 x 50.0 thread Some(50.0)
+  M24 x 55.0 thread Some(55.0)
+  M24 x 60.0 thread Some(60.0)
+  M24 x 65.0 thread Some(65.0)
+  M24 x 70.0 thread Some(70.0)
+  M24 x 80.0 thread Some(80.0)
+  M24 x 90.0 thread Some(90.0)
+  M24 x 100.0 thread Some(100.0)
+  M24 x 110.0 thread Some(110.0)
+  M24 x 120.0 thread Some(120.0)
+  M24 x 130.0 thread Some(130.0)
+  M24 x 140.0 thread Some(140.0)
+  M24 x 150.0 thread Some(150.0)
+  M24 x 1.0 thread Some(1.0)
+  M24 x 125.0 thread Some(125.0)
+  M24 x 126.0 thread Some(126.0)
+  M24 x 200.0 thread Some(200.0)
+  M24 x 201.0 thread Some(201.0)
+  M24 x 1000.0 thread Some(1000.0)
+  M30 Some(Dimensions { d: 30.0, pitch: 3.5, s: Some(46.0), e: Some(50.85), k: Some(18.7), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M30 lengths [60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0]
+  M30 x 60.0 thread Some(60.0)
+  M30 x 65.0 thread Some(65.0)
+  M30 x 70.0 thread Some(70.0)
+  M30 x 80.0 thread Some(80.0)
+  M30 x 90.0 thread Some(90.0)
+  M30 x 100.0 thread Some(100.0)
+  M30 x 110.0 thread Some(110.0)
+  M30 x 120.0 thread Some(120.0)
+  M30 x 130.0 thread Some(130.0)
+  M30 x 140.0 thread Some(140.0)
+  M30 x 150.0 thread Some(150.0)
+  M30 x 160.0 thread Some(160.0)
+  M30 x 180.0 thread Some(180.0)
+  M30 x 200.0 thread Some(200.0)
+  M30 x 1.0 thread Some(1.0)
+  M30 x 125.0 thread Some(125.0)
+  M30 x 126.0 thread Some(126.0)
+  M30 x 200.0 thread Some(200.0)
+  M30 x 201.0 thread Some(201.0)
+  M30 x 1000.0 thread Some(1000.0)
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: Some(5.3), dk: None, t: None, m: None, d1: None, d2: None, h: None }) [16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: Some(5.3), dk: None, t: None, m: None, d1: None, d2: None, h: None }) [16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+fastener FastenerKind { id: "iso4014", name: "Hex head bolt, partial thread", standard: "ISO 4014", group: "Bolts" } has_length=true
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: Some(5.5), e: Some(6.01), k: Some(2.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M3 lengths [20.0, 25.0, 30.0]
+  M3 x 20.0 thread Some(12.0)
+  M3 x 25.0 thread Some(12.0)
+  M3 x 30.0 thread Some(12.0)
+  M3 x 1.0 thread Some(1.0)
+  M3 x 125.0 thread Some(12.0)
+  M3 x 126.0 thread Some(18.0)
+  M3 x 200.0 thread Some(18.0)
+  M3 x 201.0 thread Some(31.0)
+  M3 x 1000.0 thread Some(31.0)
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: Some(7.0), e: Some(7.66), k: Some(2.8), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M4 lengths [25.0, 30.0, 35.0, 40.0]
+  M4 x 25.0 thread Some(14.0)
+  M4 x 30.0 thread Some(14.0)
+  M4 x 35.0 thread Some(14.0)
+  M4 x 40.0 thread Some(14.0)
+  M4 x 1.0 thread Some(1.0)
+  M4 x 125.0 thread Some(14.0)
+  M4 x 126.0 thread Some(20.0)
+  M4 x 200.0 thread Some(20.0)
+  M4 x 201.0 thread Some(33.0)
+  M4 x 1000.0 thread Some(33.0)
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: Some(8.0), e: Some(8.79), k: Some(3.5), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M5 lengths [25.0, 30.0, 35.0, 40.0, 45.0, 50.0]
+  M5 x 25.0 thread Some(16.0)
+  M5 x 30.0 thread Some(16.0)
+  M5 x 35.0 thread Some(16.0)
+  M5 x 40.0 thread Some(16.0)
+  M5 x 45.0 thread Some(16.0)
+  M5 x 50.0 thread Some(16.0)
+  M5 x 1.0 thread Some(1.0)
+  M5 x 125.0 thread Some(16.0)
+  M5 x 126.0 thread Some(22.0)
+  M5 x 200.0 thread Some(22.0)
+  M5 x 201.0 thread Some(35.0)
+  M5 x 1000.0 thread Some(35.0)
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: Some(10.0), e: Some(11.05), k: Some(4.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M6 lengths [30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  M6 x 30.0 thread Some(18.0)
+  M6 x 35.0 thread Some(18.0)
+  M6 x 40.0 thread Some(18.0)
+  M6 x 45.0 thread Some(18.0)
+  M6 x 50.0 thread Some(18.0)
+  M6 x 55.0 thread Some(18.0)
+  M6 x 60.0 thread Some(18.0)
+  M6 x 1.0 thread Some(1.0)
+  M6 x 125.0 thread Some(18.0)
+  M6 x 126.0 thread Some(24.0)
+  M6 x 200.0 thread Some(24.0)
+  M6 x 201.0 thread Some(37.0)
+  M6 x 1000.0 thread Some(37.0)
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: Some(5.3), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M8 lengths [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  M8 x 40.0 thread Some(22.0)
+  M8 x 45.0 thread Some(22.0)
+  M8 x 50.0 thread Some(22.0)
+  M8 x 55.0 thread Some(22.0)
+  M8 x 60.0 thread Some(22.0)
+  M8 x 65.0 thread Some(22.0)
+  M8 x 70.0 thread Some(22.0)
+  M8 x 80.0 thread Some(22.0)
+  M8 x 1.0 thread Some(1.0)
+  M8 x 125.0 thread Some(22.0)
+  M8 x 126.0 thread Some(28.0)
+  M8 x 200.0 thread Some(28.0)
+  M8 x 201.0 thread Some(41.0)
+  M8 x 1000.0 thread Some(41.0)
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: Some(16.0), e: Some(17.77), k: Some(6.4), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M10 lengths [45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M10 x 45.0 thread Some(26.0)
+  M10 x 50.0 thread Some(26.0)
+  M10 x 55.0 thread Some(26.0)
+  M10 x 60.0 thread Some(26.0)
+  M10 x 65.0 thread Some(26.0)
+  M10 x 70.0 thread Some(26.0)
+  M10 x 80.0 thread Some(26.0)
+  M10 x 90.0 thread Some(26.0)
+  M10 x 100.0 thread Some(26.0)
+  M10 x 1.0 thread Some(1.0)
+  M10 x 125.0 thread Some(26.0)
+  M10 x 126.0 thread Some(32.0)
+  M10 x 200.0 thread Some(32.0)
+  M10 x 201.0 thread Some(45.0)
+  M10 x 1000.0 thread Some(45.0)
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: Some(18.0), e: Some(20.03), k: Some(7.5), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M12 lengths [50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0]
+  M12 x 50.0 thread Some(30.0)
+  M12 x 55.0 thread Some(30.0)
+  M12 x 60.0 thread Some(30.0)
+  M12 x 65.0 thread Some(30.0)
+  M12 x 70.0 thread Some(30.0)
+  M12 x 80.0 thread Some(30.0)
+  M12 x 90.0 thread Some(30.0)
+  M12 x 100.0 thread Some(30.0)
+  M12 x 110.0 thread Some(30.0)
+  M12 x 120.0 thread Some(30.0)
+  M12 x 1.0 thread Some(1.0)
+  M12 x 125.0 thread Some(30.0)
+  M12 x 126.0 thread Some(36.0)
+  M12 x 200.0 thread Some(36.0)
+  M12 x 201.0 thread Some(49.0)
+  M12 x 1000.0 thread Some(49.0)
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: Some(24.0), e: Some(26.75), k: Some(10.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M16 lengths [65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0]
+  M16 x 65.0 thread Some(38.0)
+  M16 x 70.0 thread Some(38.0)
+  M16 x 80.0 thread Some(38.0)
+  M16 x 90.0 thread Some(38.0)
+  M16 x 100.0 thread Some(38.0)
+  M16 x 110.0 thread Some(38.0)
+  M16 x 120.0 thread Some(38.0)
+  M16 x 130.0 thread Some(44.0)
+  M16 x 140.0 thread Some(44.0)
+  M16 x 150.0 thread Some(44.0)
+  M16 x 160.0 thread Some(44.0)
+  M16 x 1.0 thread Some(1.0)
+  M16 x 125.0 thread Some(38.0)
+  M16 x 126.0 thread Some(44.0)
+  M16 x 200.0 thread Some(44.0)
+  M16 x 201.0 thread Some(57.0)
+  M16 x 1000.0 thread Some(57.0)
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: Some(30.0), e: Some(33.53), k: Some(12.5), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M20 lengths [80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0]
+  M20 x 80.0 thread Some(46.0)
+  M20 x 90.0 thread Some(46.0)
+  M20 x 100.0 thread Some(46.0)
+  M20 x 110.0 thread Some(46.0)
+  M20 x 120.0 thread Some(46.0)
+  M20 x 130.0 thread Some(52.0)
+  M20 x 140.0 thread Some(52.0)
+  M20 x 150.0 thread Some(52.0)
+  M20 x 160.0 thread Some(52.0)
+  M20 x 180.0 thread Some(52.0)
+  M20 x 200.0 thread Some(52.0)
+  M20 x 1.0 thread Some(1.0)
+  M20 x 125.0 thread Some(46.0)
+  M20 x 126.0 thread Some(52.0)
+  M20 x 200.0 thread Some(52.0)
+  M20 x 201.0 thread Some(65.0)
+  M20 x 1000.0 thread Some(65.0)
+  M24 Some(Dimensions { d: 24.0, pitch: 3.0, s: Some(36.0), e: Some(39.98), k: Some(15.0), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M24 lengths [90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0, 220.0, 240.0]
+  M24 x 90.0 thread Some(54.0)
+  M24 x 100.0 thread Some(54.0)
+  M24 x 110.0 thread Some(54.0)
+  M24 x 120.0 thread Some(54.0)
+  M24 x 130.0 thread Some(60.0)
+  M24 x 140.0 thread Some(60.0)
+  M24 x 150.0 thread Some(60.0)
+  M24 x 160.0 thread Some(60.0)
+  M24 x 180.0 thread Some(60.0)
+  M24 x 200.0 thread Some(60.0)
+  M24 x 220.0 thread Some(73.0)
+  M24 x 240.0 thread Some(73.0)
+  M24 x 1.0 thread Some(1.0)
+  M24 x 125.0 thread Some(54.0)
+  M24 x 126.0 thread Some(60.0)
+  M24 x 200.0 thread Some(60.0)
+  M24 x 201.0 thread Some(73.0)
+  M24 x 1000.0 thread Some(73.0)
+  M30 Some(Dimensions { d: 30.0, pitch: 3.5, s: Some(46.0), e: Some(50.85), k: Some(18.7), dk: None, t: None, m: None, d1: None, d2: None, h: None })
+  M30 lengths [110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0, 220.0, 240.0, 260.0, 280.0, 300.0]
+  M30 x 110.0 thread Some(66.0)
+  M30 x 120.0 thread Some(66.0)
+  M30 x 130.0 thread Some(72.0)
+  M30 x 140.0 thread Some(72.0)
+  M30 x 150.0 thread Some(72.0)
+  M30 x 160.0 thread Some(72.0)
+  M30 x 180.0 thread Some(72.0)
+  M30 x 200.0 thread Some(72.0)
+  M30 x 220.0 thread Some(85.0)
+  M30 x 240.0 thread Some(85.0)
+  M30 x 260.0 thread Some(85.0)
+  M30 x 280.0 thread Some(85.0)
+  M30 x 300.0 thread Some(85.0)
+  M30 x 1.0 thread Some(1.0)
+  M30 x 125.0 thread Some(66.0)
+  M30 x 126.0 thread Some(72.0)
+  M30 x 200.0 thread Some(72.0)
+  M30 x 201.0 thread Some(85.0)
+  M30 x 1000.0 thread Some(85.0)
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: Some(5.3), dk: None, t: None, m: None, d1: None, d2: None, h: None }) [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: Some(5.3), dk: None, t: None, m: None, d1: None, d2: None, h: None }) [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+fastener FastenerKind { id: "iso4762", name: "Socket head cap screw", standard: "ISO 4762", group: "Screws" } has_length=true
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: Some(2.5), e: None, k: Some(3.0), dk: Some(5.5), t: Some(1.3), m: None, d1: None, d2: None, h: None })
+  M3 lengths [5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0]
+  M3 x 5.0 thread Some(5.0)
+  M3 x 6.0 thread Some(6.0)
+  M3 x 8.0 thread Some(8.0)
+  M3 x 10.0 thread Some(10.0)
+  M3 x 12.0 thread Some(12.0)
+  M3 x 16.0 thread Some(16.0)
+  M3 x 20.0 thread Some(18.0)
+  M3 x 25.0 thread Some(18.0)
+  M3 x 30.0 thread Some(18.0)
+  M3 x 1.0 thread Some(1.0)
+  M3 x 125.0 thread Some(18.0)
+  M3 x 126.0 thread Some(18.0)
+  M3 x 200.0 thread Some(18.0)
+  M3 x 201.0 thread Some(18.0)
+  M3 x 1000.0 thread Some(18.0)
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: Some(3.0), e: None, k: Some(4.0), dk: Some(7.0), t: Some(2.0), m: None, d1: None, d2: None, h: None })
+  M4 lengths [6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+  M4 x 6.0 thread Some(6.0)
+  M4 x 8.0 thread Some(8.0)
+  M4 x 10.0 thread Some(10.0)
+  M4 x 12.0 thread Some(12.0)
+  M4 x 16.0 thread Some(16.0)
+  M4 x 20.0 thread Some(20.0)
+  M4 x 25.0 thread Some(20.0)
+  M4 x 30.0 thread Some(20.0)
+  M4 x 35.0 thread Some(20.0)
+  M4 x 40.0 thread Some(20.0)
+  M4 x 1.0 thread Some(1.0)
+  M4 x 125.0 thread Some(20.0)
+  M4 x 126.0 thread Some(20.0)
+  M4 x 200.0 thread Some(20.0)
+  M4 x 201.0 thread Some(20.0)
+  M4 x 1000.0 thread Some(20.0)
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: Some(4.0), e: None, k: Some(5.0), dk: Some(8.5), t: Some(2.5), m: None, d1: None, d2: None, h: None })
+  M5 lengths [8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0]
+  M5 x 8.0 thread Some(8.0)
+  M5 x 10.0 thread Some(10.0)
+  M5 x 12.0 thread Some(12.0)
+  M5 x 16.0 thread Some(16.0)
+  M5 x 20.0 thread Some(20.0)
+  M5 x 25.0 thread Some(22.0)
+  M5 x 30.0 thread Some(22.0)
+  M5 x 35.0 thread Some(22.0)
+  M5 x 40.0 thread Some(22.0)
+  M5 x 45.0 thread Some(22.0)
+  M5 x 50.0 thread Some(22.0)
+  M5 x 1.0 thread Some(1.0)
+  M5 x 125.0 thread Some(22.0)
+  M5 x 126.0 thread Some(22.0)
+  M5 x 200.0 thread Some(22.0)
+  M5 x 201.0 thread Some(22.0)
+  M5 x 1000.0 thread Some(22.0)
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: Some(5.0), e: None, k: Some(6.0), dk: Some(10.0), t: Some(3.0), m: None, d1: None, d2: None, h: None })
+  M6 lengths [10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  M6 x 10.0 thread Some(10.0)
+  M6 x 12.0 thread Some(12.0)
+  M6 x 16.0 thread Some(16.0)
+  M6 x 20.0 thread Some(20.0)
+  M6 x 25.0 thread Some(24.0)
+  M6 x 30.0 thread Some(24.0)
+  M6 x 35.0 thread Some(24.0)
+  M6 x 40.0 thread Some(24.0)
+  M6 x 45.0 thread Some(24.0)
+  M6 x 50.0 thread Some(24.0)
+  M6 x 55.0 thread Some(24.0)
+  M6 x 60.0 thread Some(24.0)
+  M6 x 1.0 thread Some(1.0)
+  M6 x 125.0 thread Some(24.0)
+  M6 x 126.0 thread Some(24.0)
+  M6 x 200.0 thread Some(24.0)
+  M6 x 201.0 thread Some(24.0)
+  M6 x 1000.0 thread Some(24.0)
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(6.0), e: None, k: Some(8.0), dk: Some(13.0), t: Some(4.0), m: None, d1: None, d2: None, h: None })
+  M8 lengths [12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  M8 x 12.0 thread Some(12.0)
+  M8 x 16.0 thread Some(16.0)
+  M8 x 20.0 thread Some(20.0)
+  M8 x 25.0 thread Some(25.0)
+  M8 x 30.0 thread Some(28.0)
+  M8 x 35.0 thread Some(28.0)
+  M8 x 40.0 thread Some(28.0)
+  M8 x 45.0 thread Some(28.0)
+  M8 x 50.0 thread Some(28.0)
+  M8 x 55.0 thread Some(28.0)
+  M8 x 60.0 thread Some(28.0)
+  M8 x 65.0 thread Some(28.0)
+  M8 x 70.0 thread Some(28.0)
+  M8 x 80.0 thread Some(28.0)
+  M8 x 1.0 thread Some(1.0)
+  M8 x 125.0 thread Some(28.0)
+  M8 x 126.0 thread Some(28.0)
+  M8 x 200.0 thread Some(28.0)
+  M8 x 201.0 thread Some(28.0)
+  M8 x 1000.0 thread Some(28.0)
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: Some(8.0), e: None, k: Some(10.0), dk: Some(16.0), t: Some(5.0), m: None, d1: None, d2: None, h: None })
+  M10 lengths [16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M10 x 16.0 thread Some(16.0)
+  M10 x 20.0 thread Some(20.0)
+  M10 x 25.0 thread Some(25.0)
+  M10 x 30.0 thread Some(30.0)
+  M10 x 35.0 thread Some(32.0)
+  M10 x 40.0 thread Some(32.0)
+  M10 x 45.0 thread Some(32.0)
+  M10 x 50.0 thread Some(32.0)
+  M10 x 55.0 thread Some(32.0)
+  M10 x 60.0 thread Some(32.0)
+  M10 x 65.0 thread Some(32.0)
+  M10 x 70.0 thread Some(32.0)
+  M10 x 80.0 thread Some(32.0)
+  M10 x 90.0 thread Some(32.0)
+  M10 x 100.0 thread Some(32.0)
+  M10 x 1.0 thread Some(1.0)
+  M10 x 125.0 thread Some(32.0)
+  M10 x 126.0 thread Some(32.0)
+  M10 x 200.0 thread Some(32.0)
+  M10 x 201.0 thread Some(32.0)
+  M10 x 1000.0 thread Some(32.0)
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: Some(10.0), e: None, k: Some(12.0), dk: Some(18.0), t: Some(6.0), m: None, d1: None, d2: None, h: None })
+  M12 lengths [20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0]
+  M12 x 20.0 thread Some(20.0)
+  M12 x 25.0 thread Some(25.0)
+  M12 x 30.0 thread Some(30.0)
+  M12 x 35.0 thread Some(35.0)
+  M12 x 40.0 thread Some(36.0)
+  M12 x 45.0 thread Some(36.0)
+  M12 x 50.0 thread Some(36.0)
+  M12 x 55.0 thread Some(36.0)
+  M12 x 60.0 thread Some(36.0)
+  M12 x 65.0 thread Some(36.0)
+  M12 x 70.0 thread Some(36.0)
+  M12 x 80.0 thread Some(36.0)
+  M12 x 90.0 thread Some(36.0)
+  M12 x 100.0 thread Some(36.0)
+  M12 x 110.0 thread Some(36.0)
+  M12 x 120.0 thread Some(36.0)
+  M12 x 1.0 thread Some(1.0)
+  M12 x 125.0 thread Some(36.0)
+  M12 x 126.0 thread Some(36.0)
+  M12 x 200.0 thread Some(36.0)
+  M12 x 201.0 thread Some(36.0)
+  M12 x 1000.0 thread Some(36.0)
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: Some(14.0), e: None, k: Some(16.0), dk: Some(24.0), t: Some(8.0), m: None, d1: None, d2: None, h: None })
+  M16 lengths [25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0]
+  M16 x 25.0 thread Some(25.0)
+  M16 x 30.0 thread Some(30.0)
+  M16 x 35.0 thread Some(35.0)
+  M16 x 40.0 thread Some(40.0)
+  M16 x 45.0 thread Some(44.0)
+  M16 x 50.0 thread Some(44.0)
+  M16 x 55.0 thread Some(44.0)
+  M16 x 60.0 thread Some(44.0)
+  M16 x 65.0 thread Some(44.0)
+  M16 x 70.0 thread Some(44.0)
+  M16 x 80.0 thread Some(44.0)
+  M16 x 90.0 thread Some(44.0)
+  M16 x 100.0 thread Some(44.0)
+  M16 x 110.0 thread Some(44.0)
+  M16 x 120.0 thread Some(44.0)
+  M16 x 130.0 thread Some(44.0)
+  M16 x 140.0 thread Some(44.0)
+  M16 x 150.0 thread Some(44.0)
+  M16 x 160.0 thread Some(44.0)
+  M16 x 1.0 thread Some(1.0)
+  M16 x 125.0 thread Some(44.0)
+  M16 x 126.0 thread Some(44.0)
+  M16 x 200.0 thread Some(44.0)
+  M16 x 201.0 thread Some(44.0)
+  M16 x 1000.0 thread Some(44.0)
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: Some(17.0), e: None, k: Some(20.0), dk: Some(30.0), t: Some(10.0), m: None, d1: None, d2: None, h: None })
+  M20 lengths [30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0]
+  M20 x 30.0 thread Some(30.0)
+  M20 x 35.0 thread Some(35.0)
+  M20 x 40.0 thread Some(40.0)
+  M20 x 45.0 thread Some(45.0)
+  M20 x 50.0 thread Some(50.0)
+  M20 x 55.0 thread Some(52.0)
+  M20 x 60.0 thread Some(52.0)
+  M20 x 65.0 thread Some(52.0)
+  M20 x 70.0 thread Some(52.0)
+  M20 x 80.0 thread Some(52.0)
+  M20 x 90.0 thread Some(52.0)
+  M20 x 100.0 thread Some(52.0)
+  M20 x 110.0 thread Some(52.0)
+  M20 x 120.0 thread Some(52.0)
+  M20 x 130.0 thread Some(52.0)
+  M20 x 140.0 thread Some(52.0)
+  M20 x 150.0 thread Some(52.0)
+  M20 x 160.0 thread Some(52.0)
+  M20 x 180.0 thread Some(52.0)
+  M20 x 200.0 thread Some(52.0)
+  M20 x 1.0 thread Some(1.0)
+  M20 x 125.0 thread Some(52.0)
+  M20 x 126.0 thread Some(52.0)
+  M20 x 200.0 thread Some(52.0)
+  M20 x 201.0 thread Some(52.0)
+  M20 x 1000.0 thread Some(52.0)
+  M24 Some(Dimensions { d: 24.0, pitch: 3.0, s: Some(19.0), e: None, k: Some(24.0), dk: Some(36.0), t: Some(12.0), m: None, d1: None, d2: None, h: None })
+  M24 lengths [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0]
+  M24 x 40.0 thread Some(40.0)
+  M24 x 45.0 thread Some(45.0)
+  M24 x 50.0 thread Some(50.0)
+  M24 x 55.0 thread Some(55.0)
+  M24 x 60.0 thread Some(60.0)
+  M24 x 65.0 thread Some(60.0)
+  M24 x 70.0 thread Some(60.0)
+  M24 x 80.0 thread Some(60.0)
+  M24 x 90.0 thread Some(60.0)
+  M24 x 100.0 thread Some(60.0)
+  M24 x 110.0 thread Some(60.0)
+  M24 x 120.0 thread Some(60.0)
+  M24 x 130.0 thread Some(60.0)
+  M24 x 140.0 thread Some(60.0)
+  M24 x 150.0 thread Some(60.0)
+  M24 x 160.0 thread Some(60.0)
+  M24 x 180.0 thread Some(60.0)
+  M24 x 200.0 thread Some(60.0)
+  M24 x 1.0 thread Some(1.0)
+  M24 x 125.0 thread Some(60.0)
+  M24 x 126.0 thread Some(60.0)
+  M24 x 200.0 thread Some(60.0)
+  M24 x 201.0 thread Some(60.0)
+  M24 x 1000.0 thread Some(60.0)
+  M30 Some(Dimensions { d: 30.0, pitch: 3.5, s: Some(22.0), e: None, k: Some(30.0), dk: Some(45.0), t: Some(15.5), m: None, d1: None, d2: None, h: None })
+  M30 lengths [45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0]
+  M30 x 45.0 thread Some(45.0)
+  M30 x 50.0 thread Some(50.0)
+  M30 x 55.0 thread Some(55.0)
+  M30 x 60.0 thread Some(60.0)
+  M30 x 65.0 thread Some(65.0)
+  M30 x 70.0 thread Some(70.0)
+  M30 x 80.0 thread Some(72.0)
+  M30 x 90.0 thread Some(72.0)
+  M30 x 100.0 thread Some(72.0)
+  M30 x 110.0 thread Some(72.0)
+  M30 x 120.0 thread Some(72.0)
+  M30 x 130.0 thread Some(72.0)
+  M30 x 140.0 thread Some(72.0)
+  M30 x 150.0 thread Some(72.0)
+  M30 x 160.0 thread Some(72.0)
+  M30 x 180.0 thread Some(72.0)
+  M30 x 200.0 thread Some(72.0)
+  M30 x 1.0 thread Some(1.0)
+  M30 x 125.0 thread Some(72.0)
+  M30 x 126.0 thread Some(72.0)
+  M30 x 200.0 thread Some(72.0)
+  M30 x 201.0 thread Some(72.0)
+  M30 x 1000.0 thread Some(72.0)
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(6.0), e: None, k: Some(8.0), dk: Some(13.0), t: Some(4.0), m: None, d1: None, d2: None, h: None }) [12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(6.0), e: None, k: Some(8.0), dk: Some(13.0), t: Some(4.0), m: None, d1: None, d2: None, h: None }) [12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+fastener FastenerKind { id: "iso10642", name: "Countersunk socket head screw", standard: "ISO 10642", group: "Screws" } has_length=true
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: Some(2.0), e: None, k: Some(1.86), dk: Some(6.72), t: Some(1.1), m: None, d1: None, d2: None, h: None })
+  M3 lengths [8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0]
+  M3 x 8.0 thread Some(8.0)
+  M3 x 10.0 thread Some(10.0)
+  M3 x 12.0 thread Some(12.0)
+  M3 x 16.0 thread Some(16.0)
+  M3 x 20.0 thread Some(20.0)
+  M3 x 25.0 thread Some(25.0)
+  M3 x 30.0 thread Some(30.0)
+  M3 x 1.0 thread Some(1.0)
+  M3 x 125.0 thread Some(125.0)
+  M3 x 126.0 thread Some(126.0)
+  M3 x 200.0 thread Some(200.0)
+  M3 x 201.0 thread Some(201.0)
+  M3 x 1000.0 thread Some(1000.0)
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: Some(2.5), e: None, k: Some(2.48), dk: Some(8.96), t: Some(1.5), m: None, d1: None, d2: None, h: None })
+  M4 lengths [8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+  M4 x 8.0 thread Some(8.0)
+  M4 x 10.0 thread Some(10.0)
+  M4 x 12.0 thread Some(12.0)
+  M4 x 16.0 thread Some(16.0)
+  M4 x 20.0 thread Some(20.0)
+  M4 x 25.0 thread Some(25.0)
+  M4 x 30.0 thread Some(30.0)
+  M4 x 35.0 thread Some(35.0)
+  M4 x 40.0 thread Some(40.0)
+  M4 x 1.0 thread Some(1.0)
+  M4 x 125.0 thread Some(125.0)
+  M4 x 126.0 thread Some(126.0)
+  M4 x 200.0 thread Some(200.0)
+  M4 x 201.0 thread Some(201.0)
+  M4 x 1000.0 thread Some(1000.0)
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: Some(3.0), e: None, k: Some(3.1), dk: Some(11.2), t: Some(1.9), m: None, d1: None, d2: None, h: None })
+  M5 lengths [8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0]
+  M5 x 8.0 thread Some(8.0)
+  M5 x 10.0 thread Some(10.0)
+  M5 x 12.0 thread Some(12.0)
+  M5 x 16.0 thread Some(16.0)
+  M5 x 20.0 thread Some(20.0)
+  M5 x 25.0 thread Some(25.0)
+  M5 x 30.0 thread Some(30.0)
+  M5 x 35.0 thread Some(35.0)
+  M5 x 40.0 thread Some(40.0)
+  M5 x 45.0 thread Some(45.0)
+  M5 x 50.0 thread Some(50.0)
+  M5 x 1.0 thread Some(1.0)
+  M5 x 125.0 thread Some(125.0)
+  M5 x 126.0 thread Some(126.0)
+  M5 x 200.0 thread Some(200.0)
+  M5 x 201.0 thread Some(201.0)
+  M5 x 1000.0 thread Some(1000.0)
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: Some(4.0), e: None, k: Some(3.72), dk: Some(13.44), t: Some(2.2), m: None, d1: None, d2: None, h: None })
+  M6 lengths [8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  M6 x 8.0 thread Some(8.0)
+  M6 x 10.0 thread Some(10.0)
+  M6 x 12.0 thread Some(12.0)
+  M6 x 16.0 thread Some(16.0)
+  M6 x 20.0 thread Some(20.0)
+  M6 x 25.0 thread Some(25.0)
+  M6 x 30.0 thread Some(30.0)
+  M6 x 35.0 thread Some(35.0)
+  M6 x 40.0 thread Some(40.0)
+  M6 x 45.0 thread Some(45.0)
+  M6 x 50.0 thread Some(50.0)
+  M6 x 55.0 thread Some(55.0)
+  M6 x 60.0 thread Some(60.0)
+  M6 x 1.0 thread Some(1.0)
+  M6 x 125.0 thread Some(125.0)
+  M6 x 126.0 thread Some(126.0)
+  M6 x 200.0 thread Some(200.0)
+  M6 x 201.0 thread Some(201.0)
+  M6 x 1000.0 thread Some(1000.0)
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(5.0), e: None, k: Some(4.96), dk: Some(17.92), t: Some(3.0), m: None, d1: None, d2: None, h: None })
+  M8 lengths [10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  M8 x 10.0 thread Some(10.0)
+  M8 x 12.0 thread Some(12.0)
+  M8 x 16.0 thread Some(16.0)
+  M8 x 20.0 thread Some(20.0)
+  M8 x 25.0 thread Some(25.0)
+  M8 x 30.0 thread Some(30.0)
+  M8 x 35.0 thread Some(35.0)
+  M8 x 40.0 thread Some(40.0)
+  M8 x 45.0 thread Some(45.0)
+  M8 x 50.0 thread Some(50.0)
+  M8 x 55.0 thread Some(55.0)
+  M8 x 60.0 thread Some(60.0)
+  M8 x 65.0 thread Some(65.0)
+  M8 x 70.0 thread Some(70.0)
+  M8 x 80.0 thread Some(80.0)
+  M8 x 1.0 thread Some(1.0)
+  M8 x 125.0 thread Some(125.0)
+  M8 x 126.0 thread Some(126.0)
+  M8 x 200.0 thread Some(200.0)
+  M8 x 201.0 thread Some(201.0)
+  M8 x 1000.0 thread Some(1000.0)
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: Some(6.0), e: None, k: Some(6.2), dk: Some(22.4), t: Some(3.6), m: None, d1: None, d2: None, h: None })
+  M10 lengths [12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M10 x 12.0 thread Some(12.0)
+  M10 x 16.0 thread Some(16.0)
+  M10 x 20.0 thread Some(20.0)
+  M10 x 25.0 thread Some(25.0)
+  M10 x 30.0 thread Some(30.0)
+  M10 x 35.0 thread Some(35.0)
+  M10 x 40.0 thread Some(40.0)
+  M10 x 45.0 thread Some(45.0)
+  M10 x 50.0 thread Some(50.0)
+  M10 x 55.0 thread Some(55.0)
+  M10 x 60.0 thread Some(60.0)
+  M10 x 65.0 thread Some(65.0)
+  M10 x 70.0 thread Some(70.0)
+  M10 x 80.0 thread Some(80.0)
+  M10 x 90.0 thread Some(90.0)
+  M10 x 100.0 thread Some(100.0)
+  M10 x 1.0 thread Some(1.0)
+  M10 x 125.0 thread Some(125.0)
+  M10 x 126.0 thread Some(126.0)
+  M10 x 200.0 thread Some(200.0)
+  M10 x 201.0 thread Some(201.0)
+  M10 x 1000.0 thread Some(1000.0)
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: Some(8.0), e: None, k: Some(7.44), dk: Some(26.88), t: Some(4.3), m: None, d1: None, d2: None, h: None })
+  M12 lengths [20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M12 x 20.0 thread Some(20.0)
+  M12 x 25.0 thread Some(25.0)
+  M12 x 30.0 thread Some(30.0)
+  M12 x 35.0 thread Some(35.0)
+  M12 x 40.0 thread Some(40.0)
+  M12 x 45.0 thread Some(45.0)
+  M12 x 50.0 thread Some(50.0)
+  M12 x 55.0 thread Some(55.0)
+  M12 x 60.0 thread Some(60.0)
+  M12 x 65.0 thread Some(65.0)
+  M12 x 70.0 thread Some(70.0)
+  M12 x 80.0 thread Some(80.0)
+  M12 x 90.0 thread Some(90.0)
+  M12 x 100.0 thread Some(100.0)
+  M12 x 1.0 thread Some(1.0)
+  M12 x 125.0 thread Some(125.0)
+  M12 x 126.0 thread Some(126.0)
+  M12 x 200.0 thread Some(200.0)
+  M12 x 201.0 thread Some(201.0)
+  M12 x 1000.0 thread Some(1000.0)
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: Some(10.0), e: None, k: Some(8.8), dk: Some(33.6), t: Some(5.5), m: None, d1: None, d2: None, h: None })
+  M16 lengths [30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M16 x 30.0 thread Some(30.0)
+  M16 x 35.0 thread Some(35.0)
+  M16 x 40.0 thread Some(40.0)
+  M16 x 45.0 thread Some(45.0)
+  M16 x 50.0 thread Some(50.0)
+  M16 x 55.0 thread Some(55.0)
+  M16 x 60.0 thread Some(60.0)
+  M16 x 65.0 thread Some(65.0)
+  M16 x 70.0 thread Some(70.0)
+  M16 x 80.0 thread Some(80.0)
+  M16 x 90.0 thread Some(90.0)
+  M16 x 100.0 thread Some(100.0)
+  M16 x 1.0 thread Some(1.0)
+  M16 x 125.0 thread Some(125.0)
+  M16 x 126.0 thread Some(126.0)
+  M16 x 200.0 thread Some(200.0)
+  M16 x 201.0 thread Some(201.0)
+  M16 x 1000.0 thread Some(1000.0)
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: Some(12.0), e: None, k: Some(10.16), dk: Some(40.32), t: Some(7.5), m: None, d1: None, d2: None, h: None })
+  M20 lengths [35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0]
+  M20 x 35.0 thread Some(35.0)
+  M20 x 40.0 thread Some(40.0)
+  M20 x 45.0 thread Some(45.0)
+  M20 x 50.0 thread Some(50.0)
+  M20 x 55.0 thread Some(55.0)
+  M20 x 60.0 thread Some(60.0)
+  M20 x 65.0 thread Some(65.0)
+  M20 x 70.0 thread Some(70.0)
+  M20 x 80.0 thread Some(80.0)
+  M20 x 90.0 thread Some(90.0)
+  M20 x 100.0 thread Some(100.0)
+  M20 x 1.0 thread Some(1.0)
+  M20 x 125.0 thread Some(125.0)
+  M20 x 126.0 thread Some(126.0)
+  M20 x 200.0 thread Some(200.0)
+  M20 x 201.0 thread Some(201.0)
+  M20 x 1000.0 thread Some(1000.0)
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(5.0), e: None, k: Some(4.96), dk: Some(17.92), t: Some(3.0), m: None, d1: None, d2: None, h: None }) [10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(5.0), e: None, k: Some(4.96), dk: Some(17.92), t: Some(3.0), m: None, d1: None, d2: None, h: None }) [10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0]
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+fastener FastenerKind { id: "iso4032", name: "Hex nut", standard: "ISO 4032", group: "Nuts" } has_length=false
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: Some(5.5), e: Some(6.01), k: None, dk: None, t: None, m: Some(2.4), d1: None, d2: None, h: None })
+  M3 lengths []
+  M3 x 1.0 thread None
+  M3 x 125.0 thread None
+  M3 x 126.0 thread None
+  M3 x 200.0 thread None
+  M3 x 201.0 thread None
+  M3 x 1000.0 thread None
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: Some(7.0), e: Some(7.66), k: None, dk: None, t: None, m: Some(3.2), d1: None, d2: None, h: None })
+  M4 lengths []
+  M4 x 1.0 thread None
+  M4 x 125.0 thread None
+  M4 x 126.0 thread None
+  M4 x 200.0 thread None
+  M4 x 201.0 thread None
+  M4 x 1000.0 thread None
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: Some(8.0), e: Some(8.79), k: None, dk: None, t: None, m: Some(4.7), d1: None, d2: None, h: None })
+  M5 lengths []
+  M5 x 1.0 thread None
+  M5 x 125.0 thread None
+  M5 x 126.0 thread None
+  M5 x 200.0 thread None
+  M5 x 201.0 thread None
+  M5 x 1000.0 thread None
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: Some(10.0), e: Some(11.05), k: None, dk: None, t: None, m: Some(5.2), d1: None, d2: None, h: None })
+  M6 lengths []
+  M6 x 1.0 thread None
+  M6 x 125.0 thread None
+  M6 x 126.0 thread None
+  M6 x 200.0 thread None
+  M6 x 201.0 thread None
+  M6 x 1000.0 thread None
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: None, dk: None, t: None, m: Some(6.8), d1: None, d2: None, h: None })
+  M8 lengths []
+  M8 x 1.0 thread None
+  M8 x 125.0 thread None
+  M8 x 126.0 thread None
+  M8 x 200.0 thread None
+  M8 x 201.0 thread None
+  M8 x 1000.0 thread None
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: Some(16.0), e: Some(17.77), k: None, dk: None, t: None, m: Some(8.4), d1: None, d2: None, h: None })
+  M10 lengths []
+  M10 x 1.0 thread None
+  M10 x 125.0 thread None
+  M10 x 126.0 thread None
+  M10 x 200.0 thread None
+  M10 x 201.0 thread None
+  M10 x 1000.0 thread None
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: Some(18.0), e: Some(20.03), k: None, dk: None, t: None, m: Some(10.8), d1: None, d2: None, h: None })
+  M12 lengths []
+  M12 x 1.0 thread None
+  M12 x 125.0 thread None
+  M12 x 126.0 thread None
+  M12 x 200.0 thread None
+  M12 x 201.0 thread None
+  M12 x 1000.0 thread None
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: Some(24.0), e: Some(26.75), k: None, dk: None, t: None, m: Some(14.8), d1: None, d2: None, h: None })
+  M16 lengths []
+  M16 x 1.0 thread None
+  M16 x 125.0 thread None
+  M16 x 126.0 thread None
+  M16 x 200.0 thread None
+  M16 x 201.0 thread None
+  M16 x 1000.0 thread None
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: Some(30.0), e: Some(32.95), k: None, dk: None, t: None, m: Some(18.0), d1: None, d2: None, h: None })
+  M20 lengths []
+  M20 x 1.0 thread None
+  M20 x 125.0 thread None
+  M20 x 126.0 thread None
+  M20 x 200.0 thread None
+  M20 x 201.0 thread None
+  M20 x 1000.0 thread None
+  M24 Some(Dimensions { d: 24.0, pitch: 3.0, s: Some(36.0), e: Some(39.55), k: None, dk: None, t: None, m: Some(21.5), d1: None, d2: None, h: None })
+  M24 lengths []
+  M24 x 1.0 thread None
+  M24 x 125.0 thread None
+  M24 x 126.0 thread None
+  M24 x 200.0 thread None
+  M24 x 201.0 thread None
+  M24 x 1000.0 thread None
+  M30 Some(Dimensions { d: 30.0, pitch: 3.5, s: Some(46.0), e: Some(50.85), k: None, dk: None, t: None, m: Some(25.6), d1: None, d2: None, h: None })
+  M30 lengths []
+  M30 x 1.0 thread None
+  M30 x 125.0 thread None
+  M30 x 126.0 thread None
+  M30 x 200.0 thread None
+  M30 x 201.0 thread None
+  M30 x 1000.0 thread None
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: None, dk: None, t: None, m: Some(6.8), d1: None, d2: None, h: None }) []
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: None, dk: None, t: None, m: Some(6.8), d1: None, d2: None, h: None }) []
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+fastener FastenerKind { id: "iso4035", name: "Hex nut, thin", standard: "ISO 4035", group: "Nuts" } has_length=false
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: Some(5.5), e: Some(6.01), k: None, dk: None, t: None, m: Some(1.8), d1: None, d2: None, h: None })
+  M3 lengths []
+  M3 x 1.0 thread None
+  M3 x 125.0 thread None
+  M3 x 126.0 thread None
+  M3 x 200.0 thread None
+  M3 x 201.0 thread None
+  M3 x 1000.0 thread None
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: Some(7.0), e: Some(7.66), k: None, dk: None, t: None, m: Some(2.2), d1: None, d2: None, h: None })
+  M4 lengths []
+  M4 x 1.0 thread None
+  M4 x 125.0 thread None
+  M4 x 126.0 thread None
+  M4 x 200.0 thread None
+  M4 x 201.0 thread None
+  M4 x 1000.0 thread None
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: Some(8.0), e: Some(8.79), k: None, dk: None, t: None, m: Some(2.7), d1: None, d2: None, h: None })
+  M5 lengths []
+  M5 x 1.0 thread None
+  M5 x 125.0 thread None
+  M5 x 126.0 thread None
+  M5 x 200.0 thread None
+  M5 x 201.0 thread None
+  M5 x 1000.0 thread None
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: Some(10.0), e: Some(11.05), k: None, dk: None, t: None, m: Some(3.2), d1: None, d2: None, h: None })
+  M6 lengths []
+  M6 x 1.0 thread None
+  M6 x 125.0 thread None
+  M6 x 126.0 thread None
+  M6 x 200.0 thread None
+  M6 x 201.0 thread None
+  M6 x 1000.0 thread None
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: None, dk: None, t: None, m: Some(4.0), d1: None, d2: None, h: None })
+  M8 lengths []
+  M8 x 1.0 thread None
+  M8 x 125.0 thread None
+  M8 x 126.0 thread None
+  M8 x 200.0 thread None
+  M8 x 201.0 thread None
+  M8 x 1000.0 thread None
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: Some(16.0), e: Some(17.77), k: None, dk: None, t: None, m: Some(5.0), d1: None, d2: None, h: None })
+  M10 lengths []
+  M10 x 1.0 thread None
+  M10 x 125.0 thread None
+  M10 x 126.0 thread None
+  M10 x 200.0 thread None
+  M10 x 201.0 thread None
+  M10 x 1000.0 thread None
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: Some(18.0), e: Some(20.03), k: None, dk: None, t: None, m: Some(6.0), d1: None, d2: None, h: None })
+  M12 lengths []
+  M12 x 1.0 thread None
+  M12 x 125.0 thread None
+  M12 x 126.0 thread None
+  M12 x 200.0 thread None
+  M12 x 201.0 thread None
+  M12 x 1000.0 thread None
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: Some(24.0), e: Some(26.75), k: None, dk: None, t: None, m: Some(8.0), d1: None, d2: None, h: None })
+  M16 lengths []
+  M16 x 1.0 thread None
+  M16 x 125.0 thread None
+  M16 x 126.0 thread None
+  M16 x 200.0 thread None
+  M16 x 201.0 thread None
+  M16 x 1000.0 thread None
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: Some(30.0), e: Some(32.95), k: None, dk: None, t: None, m: Some(10.0), d1: None, d2: None, h: None })
+  M20 lengths []
+  M20 x 1.0 thread None
+  M20 x 125.0 thread None
+  M20 x 126.0 thread None
+  M20 x 200.0 thread None
+  M20 x 201.0 thread None
+  M20 x 1000.0 thread None
+  M24 Some(Dimensions { d: 24.0, pitch: 3.0, s: Some(36.0), e: Some(39.55), k: None, dk: None, t: None, m: Some(12.0), d1: None, d2: None, h: None })
+  M24 lengths []
+  M24 x 1.0 thread None
+  M24 x 125.0 thread None
+  M24 x 126.0 thread None
+  M24 x 200.0 thread None
+  M24 x 201.0 thread None
+  M24 x 1000.0 thread None
+  M30 Some(Dimensions { d: 30.0, pitch: 3.5, s: Some(46.0), e: Some(50.85), k: None, dk: None, t: None, m: Some(15.0), d1: None, d2: None, h: None })
+  M30 lengths []
+  M30 x 1.0 thread None
+  M30 x 125.0 thread None
+  M30 x 126.0 thread None
+  M30 x 200.0 thread None
+  M30 x 201.0 thread None
+  M30 x 1000.0 thread None
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: None, dk: None, t: None, m: Some(4.0), d1: None, d2: None, h: None }) []
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: Some(13.0), e: Some(14.38), k: None, dk: None, t: None, m: Some(4.0), d1: None, d2: None, h: None }) []
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+fastener FastenerKind { id: "iso7089", name: "Flat washer", standard: "ISO 7089", group: "Washers" } has_length=false
+  M3 Some(Dimensions { d: 3.0, pitch: 0.5, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(3.2), d2: Some(7.0), h: Some(0.5) })
+  M3 lengths []
+  M3 x 1.0 thread None
+  M3 x 125.0 thread None
+  M3 x 126.0 thread None
+  M3 x 200.0 thread None
+  M3 x 201.0 thread None
+  M3 x 1000.0 thread None
+  M4 Some(Dimensions { d: 4.0, pitch: 0.7, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(4.3), d2: Some(9.0), h: Some(0.8) })
+  M4 lengths []
+  M4 x 1.0 thread None
+  M4 x 125.0 thread None
+  M4 x 126.0 thread None
+  M4 x 200.0 thread None
+  M4 x 201.0 thread None
+  M4 x 1000.0 thread None
+  M5 Some(Dimensions { d: 5.0, pitch: 0.8, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(5.3), d2: Some(10.0), h: Some(1.0) })
+  M5 lengths []
+  M5 x 1.0 thread None
+  M5 x 125.0 thread None
+  M5 x 126.0 thread None
+  M5 x 200.0 thread None
+  M5 x 201.0 thread None
+  M5 x 1000.0 thread None
+  M6 Some(Dimensions { d: 6.0, pitch: 1.0, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(6.4), d2: Some(12.0), h: Some(1.6) })
+  M6 lengths []
+  M6 x 1.0 thread None
+  M6 x 125.0 thread None
+  M6 x 126.0 thread None
+  M6 x 200.0 thread None
+  M6 x 201.0 thread None
+  M6 x 1000.0 thread None
+  M8 Some(Dimensions { d: 8.0, pitch: 1.25, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(8.4), d2: Some(16.0), h: Some(1.6) })
+  M8 lengths []
+  M8 x 1.0 thread None
+  M8 x 125.0 thread None
+  M8 x 126.0 thread None
+  M8 x 200.0 thread None
+  M8 x 201.0 thread None
+  M8 x 1000.0 thread None
+  M10 Some(Dimensions { d: 10.0, pitch: 1.5, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(10.5), d2: Some(20.0), h: Some(2.0) })
+  M10 lengths []
+  M10 x 1.0 thread None
+  M10 x 125.0 thread None
+  M10 x 126.0 thread None
+  M10 x 200.0 thread None
+  M10 x 201.0 thread None
+  M10 x 1000.0 thread None
+  M12 Some(Dimensions { d: 12.0, pitch: 1.75, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(13.0), d2: Some(24.0), h: Some(2.5) })
+  M12 lengths []
+  M12 x 1.0 thread None
+  M12 x 125.0 thread None
+  M12 x 126.0 thread None
+  M12 x 200.0 thread None
+  M12 x 201.0 thread None
+  M12 x 1000.0 thread None
+  M16 Some(Dimensions { d: 16.0, pitch: 2.0, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(17.0), d2: Some(30.0), h: Some(3.0) })
+  M16 lengths []
+  M16 x 1.0 thread None
+  M16 x 125.0 thread None
+  M16 x 126.0 thread None
+  M16 x 200.0 thread None
+  M16 x 201.0 thread None
+  M16 x 1000.0 thread None
+  M20 Some(Dimensions { d: 20.0, pitch: 2.5, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(21.0), d2: Some(37.0), h: Some(3.0) })
+  M20 lengths []
+  M20 x 1.0 thread None
+  M20 x 125.0 thread None
+  M20 x 126.0 thread None
+  M20 x 200.0 thread None
+  M20 x 201.0 thread None
+  M20 x 1000.0 thread None
+  M24 Some(Dimensions { d: 24.0, pitch: 3.0, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(25.0), d2: Some(44.0), h: Some(4.0) })
+  M24 lengths []
+  M24 x 1.0 thread None
+  M24 x 125.0 thread None
+  M24 x 126.0 thread None
+  M24 x 200.0 thread None
+  M24 x 201.0 thread None
+  M24 x 1000.0 thread None
+  M30 Some(Dimensions { d: 30.0, pitch: 3.5, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(31.0), d2: Some(56.0), h: Some(4.0) })
+  M30 lengths []
+  M30 x 1.0 thread None
+  M30 x 125.0 thread None
+  M30 x 126.0 thread None
+  M30 x 200.0 thread None
+  M30 x 201.0 thread None
+  M30 x 1000.0 thread None
+  ask "m8" Some(Dimensions { d: 8.0, pitch: 1.25, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(8.4), d2: Some(16.0), h: Some(1.6) }) []
+  ask " M 8 " Some(Dimensions { d: 8.0, pitch: 1.25, s: None, e: None, k: None, dk: None, t: None, m: None, d1: Some(8.4), d2: Some(16.0), h: Some(1.6) }) []
+  ask "M8x1" None []
+  ask "M14" None []
+  ask "M36" None []
+  ask "8" None []
+part PartKind { id: "iso2338", name: "Parallel pin, unhardened (dowel pin)", standard: "ISO 2338", group: "Pins", lengths: Series } has_length=true free=false
+  Row { size: "2", values: [("d", 2.0), ("l_min", 6.0), ("l_max", 20.0)] }
+  2 designation Some("ISO 2338 2 m6") lengths [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0]
+  ask " 2 " Some(Row { size: "2", values: [("d", 2.0), ("l_min", 6.0), ("l_max", 20.0)] })
+  Row { size: "2.5", values: [("d", 2.5), ("l_min", 6.0), ("l_max", 24.0)] }
+  2.5 designation Some("ISO 2338 2.5 m6") lengths [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0]
+  ask " 2.5 " Some(Row { size: "2.5", values: [("d", 2.5), ("l_min", 6.0), ("l_max", 24.0)] })
+  Row { size: "3", values: [("d", 3.0), ("l_min", 8.0), ("l_max", 30.0)] }
+  3 designation Some("ISO 2338 3 m6") lengths [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0]
+  ask " 3 " Some(Row { size: "3", values: [("d", 3.0), ("l_min", 8.0), ("l_max", 30.0)] })
+  Row { size: "4", values: [("d", 4.0), ("l_min", 8.0), ("l_max", 40.0)] }
+  4 designation Some("ISO 2338 4 m6") lengths [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0]
+  ask " 4 " Some(Row { size: "4", values: [("d", 4.0), ("l_min", 8.0), ("l_max", 40.0)] })
+  Row { size: "5", values: [("d", 5.0), ("l_min", 10.0), ("l_max", 50.0)] }
+  5 designation Some("ISO 2338 5 m6") lengths [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0]
+  ask " 5 " Some(Row { size: "5", values: [("d", 5.0), ("l_min", 10.0), ("l_max", 50.0)] })
+  Row { size: "6", values: [("d", 6.0), ("l_min", 12.0), ("l_max", 60.0)] }
+  6 designation Some("ISO 2338 6 m6") lengths [12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  ask " 6 " Some(Row { size: "6", values: [("d", 6.0), ("l_min", 12.0), ("l_max", 60.0)] })
+  Row { size: "8", values: [("d", 8.0), ("l_min", 14.0), ("l_max", 80.0)] }
+  8 designation Some("ISO 2338 8 m6") lengths [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0]
+  ask " 8 " Some(Row { size: "8", values: [("d", 8.0), ("l_min", 14.0), ("l_max", 80.0)] })
+  Row { size: "10", values: [("d", 10.0), ("l_min", 18.0), ("l_max", 95.0)] }
+  10 designation Some("ISO 2338 10 m6") lengths [18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0]
+  ask " 10 " Some(Row { size: "10", values: [("d", 10.0), ("l_min", 18.0), ("l_max", 95.0)] })
+  Row { size: "12", values: [("d", 12.0), ("l_min", 22.0), ("l_max", 140.0)] }
+  12 designation Some("ISO 2338 12 m6") lengths [22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0]
+  ask " 12 " Some(Row { size: "12", values: [("d", 12.0), ("l_min", 22.0), ("l_max", 140.0)] })
+  Row { size: "16", values: [("d", 16.0), ("l_min", 26.0), ("l_max", 180.0)] }
+  16 designation Some("ISO 2338 16 m6") lengths [26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0]
+  ask " 16 " Some(Row { size: "16", values: [("d", 16.0), ("l_min", 26.0), ("l_max", 180.0)] })
+  Row { size: "20", values: [("d", 20.0), ("l_min", 35.0), ("l_max", 200.0)] }
+  20 designation Some("ISO 2338 20 m6") lengths [35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0]
+  ask " 20 " Some(Row { size: "20", values: [("d", 20.0), ("l_min", 35.0), ("l_max", 200.0)] })
+  sizes ["2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16", "20"]
+part PartKind { id: "iso8734", name: "Parallel pin, hardened (dowel pin)", standard: "ISO 8734", group: "Pins", lengths: Series } has_length=true free=false
+  Row { size: "2", values: [("d", 2.0), ("l_min", 5.0), ("l_max", 20.0)] }
+  2 designation Some("ISO 8734 2") lengths [5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0]
+  ask " 2 " Some(Row { size: "2", values: [("d", 2.0), ("l_min", 5.0), ("l_max", 20.0)] })
+  Row { size: "2.5", values: [("d", 2.5), ("l_min", 6.0), ("l_max", 24.0)] }
+  2.5 designation Some("ISO 8734 2.5") lengths [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0]
+  ask " 2.5 " Some(Row { size: "2.5", values: [("d", 2.5), ("l_min", 6.0), ("l_max", 24.0)] })
+  Row { size: "3", values: [("d", 3.0), ("l_min", 8.0), ("l_max", 30.0)] }
+  3 designation Some("ISO 8734 3") lengths [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0]
+  ask " 3 " Some(Row { size: "3", values: [("d", 3.0), ("l_min", 8.0), ("l_max", 30.0)] })
+  Row { size: "4", values: [("d", 4.0), ("l_min", 10.0), ("l_max", 40.0)] }
+  4 designation Some("ISO 8734 4") lengths [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0]
+  ask " 4 " Some(Row { size: "4", values: [("d", 4.0), ("l_min", 10.0), ("l_max", 40.0)] })
+  Row { size: "5", values: [("d", 5.0), ("l_min", 12.0), ("l_max", 50.0)] }
+  5 designation Some("ISO 8734 5") lengths [12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0]
+  ask " 5 " Some(Row { size: "5", values: [("d", 5.0), ("l_min", 12.0), ("l_max", 50.0)] })
+  Row { size: "6", values: [("d", 6.0), ("l_min", 14.0), ("l_max", 60.0)] }
+  6 designation Some("ISO 8734 6") lengths [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  ask " 6 " Some(Row { size: "6", values: [("d", 6.0), ("l_min", 14.0), ("l_max", 60.0)] })
+  Row { size: "8", values: [("d", 8.0), ("l_min", 18.0), ("l_max", 80.0)] }
+  8 designation Some("ISO 8734 8") lengths [18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0]
+  ask " 8 " Some(Row { size: "8", values: [("d", 8.0), ("l_min", 18.0), ("l_max", 80.0)] })
+  Row { size: "10", values: [("d", 10.0), ("l_min", 22.0), ("l_max", 100.0)] }
+  10 designation Some("ISO 8734 10") lengths [22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0]
+  ask " 10 " Some(Row { size: "10", values: [("d", 10.0), ("l_min", 22.0), ("l_max", 100.0)] })
+  Row { size: "12", values: [("d", 12.0), ("l_min", 26.0), ("l_max", 100.0)] }
+  12 designation Some("ISO 8734 12") lengths [26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0]
+  ask " 12 " Some(Row { size: "12", values: [("d", 12.0), ("l_min", 26.0), ("l_max", 100.0)] })
+  Row { size: "16", values: [("d", 16.0), ("l_min", 40.0), ("l_max", 100.0)] }
+  16 designation Some("ISO 8734 16") lengths [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0]
+  ask " 16 " Some(Row { size: "16", values: [("d", 16.0), ("l_min", 40.0), ("l_max", 100.0)] })
+  Row { size: "20", values: [("d", 20.0), ("l_min", 50.0), ("l_max", 100.0)] }
+  20 designation Some("ISO 8734 20") lengths [50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0]
+  ask " 20 " Some(Row { size: "20", values: [("d", 20.0), ("l_min", 50.0), ("l_max", 100.0)] })
+  sizes ["2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16", "20"]
+part PartKind { id: "iso2339", name: "Taper pin, 1:50", standard: "ISO 2339", group: "Pins", lengths: Series } has_length=true free=false
+  Row { size: "2", values: [("d", 2.0), ("l_min", 10.0), ("l_max", 35.0)] }
+  2 designation Some("ISO 2339 2") lengths [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0]
+  ask " 2 " Some(Row { size: "2", values: [("d", 2.0), ("l_min", 10.0), ("l_max", 35.0)] })
+  Row { size: "2.5", values: [("d", 2.5), ("l_min", 10.0), ("l_max", 35.0)] }
+  2.5 designation Some("ISO 2339 2.5") lengths [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0]
+  ask " 2.5 " Some(Row { size: "2.5", values: [("d", 2.5), ("l_min", 10.0), ("l_max", 35.0)] })
+  Row { size: "3", values: [("d", 3.0), ("l_min", 12.0), ("l_max", 45.0)] }
+  3 designation Some("ISO 2339 3") lengths [12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0]
+  ask " 3 " Some(Row { size: "3", values: [("d", 3.0), ("l_min", 12.0), ("l_max", 45.0)] })
+  Row { size: "4", values: [("d", 4.0), ("l_min", 14.0), ("l_max", 55.0)] }
+  4 designation Some("ISO 2339 4") lengths [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0]
+  ask " 4 " Some(Row { size: "4", values: [("d", 4.0), ("l_min", 14.0), ("l_max", 55.0)] })
+  Row { size: "5", values: [("d", 5.0), ("l_min", 18.0), ("l_max", 60.0)] }
+  5 designation Some("ISO 2339 5") lengths [18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+  ask " 5 " Some(Row { size: "5", values: [("d", 5.0), ("l_min", 18.0), ("l_max", 60.0)] })
+  Row { size: "6", values: [("d", 6.0), ("l_min", 22.0), ("l_max", 90.0)] }
+  6 designation Some("ISO 2339 6") lengths [22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0]
+  ask " 6 " Some(Row { size: "6", values: [("d", 6.0), ("l_min", 22.0), ("l_max", 90.0)] })
+  Row { size: "8", values: [("d", 8.0), ("l_min", 22.0), ("l_max", 120.0)] }
+  8 designation Some("ISO 2339 8") lengths [22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0]
+  ask " 8 " Some(Row { size: "8", values: [("d", 8.0), ("l_min", 22.0), ("l_max", 120.0)] })
+  Row { size: "10", values: [("d", 10.0), ("l_min", 26.0), ("l_max", 160.0)] }
+  10 designation Some("ISO 2339 10") lengths [26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0]
+  ask " 10 " Some(Row { size: "10", values: [("d", 10.0), ("l_min", 26.0), ("l_max", 160.0)] })
+  Row { size: "12", values: [("d", 12.0), ("l_min", 32.0), ("l_max", 180.0)] }
+  12 designation Some("ISO 2339 12") lengths [32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0]
+  ask " 12 " Some(Row { size: "12", values: [("d", 12.0), ("l_min", 32.0), ("l_max", 180.0)] })
+  Row { size: "16", values: [("d", 16.0), ("l_min", 40.0), ("l_max", 200.0)] }
+  16 designation Some("ISO 2339 16") lengths [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0]
+  ask " 16 " Some(Row { size: "16", values: [("d", 16.0), ("l_min", 40.0), ("l_max", 200.0)] })
+  Row { size: "20", values: [("d", 20.0), ("l_min", 45.0), ("l_max", 200.0)] }
+  20 designation Some("ISO 2339 20") lengths [45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0]
+  ask " 20 " Some(Row { size: "20", values: [("d", 20.0), ("l_min", 45.0), ("l_max", 200.0)] })
+  sizes ["2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16", "20"]
+part PartKind { id: "iso15", name: "Deep groove ball bearing", standard: "ISO 15", group: "Bearings", lengths: None } has_length=false free=false
+  Row { size: "6000", values: [("d", 10.0), ("D", 26.0), ("B", 8.0)] }
+  6000 designation Some("ISO 15 6000") lengths []
+  ask " 6000 " Some(Row { size: "6000", values: [("d", 10.0), ("D", 26.0), ("B", 8.0)] })
+  Row { size: "6001", values: [("d", 12.0), ("D", 28.0), ("B", 8.0)] }
+  6001 designation Some("ISO 15 6001") lengths []
+  ask " 6001 " Some(Row { size: "6001", values: [("d", 12.0), ("D", 28.0), ("B", 8.0)] })
+  Row { size: "6002", values: [("d", 15.0), ("D", 32.0), ("B", 9.0)] }
+  6002 designation Some("ISO 15 6002") lengths []
+  ask " 6002 " Some(Row { size: "6002", values: [("d", 15.0), ("D", 32.0), ("B", 9.0)] })
+  Row { size: "6003", values: [("d", 17.0), ("D", 35.0), ("B", 10.0)] }
+  6003 designation Some("ISO 15 6003") lengths []
+  ask " 6003 " Some(Row { size: "6003", values: [("d", 17.0), ("D", 35.0), ("B", 10.0)] })
+  Row { size: "6004", values: [("d", 20.0), ("D", 42.0), ("B", 12.0)] }
+  6004 designation Some("ISO 15 6004") lengths []
+  ask " 6004 " Some(Row { size: "6004", values: [("d", 20.0), ("D", 42.0), ("B", 12.0)] })
+  Row { size: "6005", values: [("d", 25.0), ("D", 47.0), ("B", 12.0)] }
+  6005 designation Some("ISO 15 6005") lengths []
+  ask " 6005 " Some(Row { size: "6005", values: [("d", 25.0), ("D", 47.0), ("B", 12.0)] })
+  Row { size: "6006", values: [("d", 30.0), ("D", 55.0), ("B", 13.0)] }
+  6006 designation Some("ISO 15 6006") lengths []
+  ask " 6006 " Some(Row { size: "6006", values: [("d", 30.0), ("D", 55.0), ("B", 13.0)] })
+  Row { size: "6007", values: [("d", 35.0), ("D", 62.0), ("B", 14.0)] }
+  6007 designation Some("ISO 15 6007") lengths []
+  ask " 6007 " Some(Row { size: "6007", values: [("d", 35.0), ("D", 62.0), ("B", 14.0)] })
+  Row { size: "6008", values: [("d", 40.0), ("D", 68.0), ("B", 15.0)] }
+  6008 designation Some("ISO 15 6008") lengths []
+  ask " 6008 " Some(Row { size: "6008", values: [("d", 40.0), ("D", 68.0), ("B", 15.0)] })
+  Row { size: "6009", values: [("d", 45.0), ("D", 75.0), ("B", 16.0)] }
+  6009 designation Some("ISO 15 6009") lengths []
+  ask " 6009 " Some(Row { size: "6009", values: [("d", 45.0), ("D", 75.0), ("B", 16.0)] })
+  Row { size: "6010", values: [("d", 50.0), ("D", 80.0), ("B", 16.0)] }
+  6010 designation Some("ISO 15 6010") lengths []
+  ask " 6010 " Some(Row { size: "6010", values: [("d", 50.0), ("D", 80.0), ("B", 16.0)] })
+  Row { size: "6011", values: [("d", 55.0), ("D", 90.0), ("B", 18.0)] }
+  6011 designation Some("ISO 15 6011") lengths []
+  ask " 6011 " Some(Row { size: "6011", values: [("d", 55.0), ("D", 90.0), ("B", 18.0)] })
+  Row { size: "6012", values: [("d", 60.0), ("D", 95.0), ("B", 18.0)] }
+  6012 designation Some("ISO 15 6012") lengths []
+  ask " 6012 " Some(Row { size: "6012", values: [("d", 60.0), ("D", 95.0), ("B", 18.0)] })
+  Row { size: "6200", values: [("d", 10.0), ("D", 30.0), ("B", 9.0)] }
+  6200 designation Some("ISO 15 6200") lengths []
+  ask " 6200 " Some(Row { size: "6200", values: [("d", 10.0), ("D", 30.0), ("B", 9.0)] })
+  Row { size: "6201", values: [("d", 12.0), ("D", 32.0), ("B", 10.0)] }
+  6201 designation Some("ISO 15 6201") lengths []
+  ask " 6201 " Some(Row { size: "6201", values: [("d", 12.0), ("D", 32.0), ("B", 10.0)] })
+  Row { size: "6202", values: [("d", 15.0), ("D", 35.0), ("B", 11.0)] }
+  6202 designation Some("ISO 15 6202") lengths []
+  ask " 6202 " Some(Row { size: "6202", values: [("d", 15.0), ("D", 35.0), ("B", 11.0)] })
+  Row { size: "6203", values: [("d", 17.0), ("D", 40.0), ("B", 12.0)] }
+  6203 designation Some("ISO 15 6203") lengths []
+  ask " 6203 " Some(Row { size: "6203", values: [("d", 17.0), ("D", 40.0), ("B", 12.0)] })
+  Row { size: "6204", values: [("d", 20.0), ("D", 47.0), ("B", 14.0)] }
+  6204 designation Some("ISO 15 6204") lengths []
+  ask " 6204 " Some(Row { size: "6204", values: [("d", 20.0), ("D", 47.0), ("B", 14.0)] })
+  Row { size: "6205", values: [("d", 25.0), ("D", 52.0), ("B", 15.0)] }
+  6205 designation Some("ISO 15 6205") lengths []
+  ask " 6205 " Some(Row { size: "6205", values: [("d", 25.0), ("D", 52.0), ("B", 15.0)] })
+  Row { size: "6206", values: [("d", 30.0), ("D", 62.0), ("B", 16.0)] }
+  6206 designation Some("ISO 15 6206") lengths []
+  ask " 6206 " Some(Row { size: "6206", values: [("d", 30.0), ("D", 62.0), ("B", 16.0)] })
+  Row { size: "6207", values: [("d", 35.0), ("D", 72.0), ("B", 17.0)] }
+  6207 designation Some("ISO 15 6207") lengths []
+  ask " 6207 " Some(Row { size: "6207", values: [("d", 35.0), ("D", 72.0), ("B", 17.0)] })
+  Row { size: "6208", values: [("d", 40.0), ("D", 80.0), ("B", 18.0)] }
+  6208 designation Some("ISO 15 6208") lengths []
+  ask " 6208 " Some(Row { size: "6208", values: [("d", 40.0), ("D", 80.0), ("B", 18.0)] })
+  Row { size: "6209", values: [("d", 45.0), ("D", 85.0), ("B", 19.0)] }
+  6209 designation Some("ISO 15 6209") lengths []
+  ask " 6209 " Some(Row { size: "6209", values: [("d", 45.0), ("D", 85.0), ("B", 19.0)] })
+  Row { size: "6210", values: [("d", 50.0), ("D", 90.0), ("B", 20.0)] }
+  6210 designation Some("ISO 15 6210") lengths []
+  ask " 6210 " Some(Row { size: "6210", values: [("d", 50.0), ("D", 90.0), ("B", 20.0)] })
+  Row { size: "6211", values: [("d", 55.0), ("D", 100.0), ("B", 21.0)] }
+  6211 designation Some("ISO 15 6211") lengths []
+  ask " 6211 " Some(Row { size: "6211", values: [("d", 55.0), ("D", 100.0), ("B", 21.0)] })
+  Row { size: "6212", values: [("d", 60.0), ("D", 110.0), ("B", 22.0)] }
+  6212 designation Some("ISO 15 6212") lengths []
+  ask " 6212 " Some(Row { size: "6212", values: [("d", 60.0), ("D", 110.0), ("B", 22.0)] })
+  Row { size: "6300", values: [("d", 10.0), ("D", 35.0), ("B", 11.0)] }
+  6300 designation Some("ISO 15 6300") lengths []
+  ask " 6300 " Some(Row { size: "6300", values: [("d", 10.0), ("D", 35.0), ("B", 11.0)] })
+  Row { size: "6301", values: [("d", 12.0), ("D", 37.0), ("B", 12.0)] }
+  6301 designation Some("ISO 15 6301") lengths []
+  ask " 6301 " Some(Row { size: "6301", values: [("d", 12.0), ("D", 37.0), ("B", 12.0)] })
+  Row { size: "6302", values: [("d", 15.0), ("D", 42.0), ("B", 13.0)] }
+  6302 designation Some("ISO 15 6302") lengths []
+  ask " 6302 " Some(Row { size: "6302", values: [("d", 15.0), ("D", 42.0), ("B", 13.0)] })
+  Row { size: "6303", values: [("d", 17.0), ("D", 47.0), ("B", 14.0)] }
+  6303 designation Some("ISO 15 6303") lengths []
+  ask " 6303 " Some(Row { size: "6303", values: [("d", 17.0), ("D", 47.0), ("B", 14.0)] })
+  Row { size: "6304", values: [("d", 20.0), ("D", 52.0), ("B", 15.0)] }
+  6304 designation Some("ISO 15 6304") lengths []
+  ask " 6304 " Some(Row { size: "6304", values: [("d", 20.0), ("D", 52.0), ("B", 15.0)] })
+  Row { size: "6305", values: [("d", 25.0), ("D", 62.0), ("B", 17.0)] }
+  6305 designation Some("ISO 15 6305") lengths []
+  ask " 6305 " Some(Row { size: "6305", values: [("d", 25.0), ("D", 62.0), ("B", 17.0)] })
+  Row { size: "6306", values: [("d", 30.0), ("D", 72.0), ("B", 19.0)] }
+  6306 designation Some("ISO 15 6306") lengths []
+  ask " 6306 " Some(Row { size: "6306", values: [("d", 30.0), ("D", 72.0), ("B", 19.0)] })
+  Row { size: "6307", values: [("d", 35.0), ("D", 80.0), ("B", 21.0)] }
+  6307 designation Some("ISO 15 6307") lengths []
+  ask " 6307 " Some(Row { size: "6307", values: [("d", 35.0), ("D", 80.0), ("B", 21.0)] })
+  Row { size: "6308", values: [("d", 40.0), ("D", 90.0), ("B", 23.0)] }
+  6308 designation Some("ISO 15 6308") lengths []
+  ask " 6308 " Some(Row { size: "6308", values: [("d", 40.0), ("D", 90.0), ("B", 23.0)] })
+  Row { size: "6309", values: [("d", 45.0), ("D", 100.0), ("B", 25.0)] }
+  6309 designation Some("ISO 15 6309") lengths []
+  ask " 6309 " Some(Row { size: "6309", values: [("d", 45.0), ("D", 100.0), ("B", 25.0)] })
+  Row { size: "6310", values: [("d", 50.0), ("D", 110.0), ("B", 27.0)] }
+  6310 designation Some("ISO 15 6310") lengths []
+  ask " 6310 " Some(Row { size: "6310", values: [("d", 50.0), ("D", 110.0), ("B", 27.0)] })
+  Row { size: "6311", values: [("d", 55.0), ("D", 120.0), ("B", 29.0)] }
+  6311 designation Some("ISO 15 6311") lengths []
+  ask " 6311 " Some(Row { size: "6311", values: [("d", 55.0), ("D", 120.0), ("B", 29.0)] })
+  Row { size: "6312", values: [("d", 60.0), ("D", 130.0), ("B", 31.0)] }
+  6312 designation Some("ISO 15 6312") lengths []
+  ask " 6312 " Some(Row { size: "6312", values: [("d", 60.0), ("D", 130.0), ("B", 31.0)] })
+  sizes ["6000", "6001", "6002", "6003", "6004", "6005", "6006", "6007", "6008", "6009", "6010", "6011", "6012", "6200", "6201", "6202", "6203", "6204", "6205", "6206", "6207", "6208", "6209", "6210", "6211", "6212", "6300", "6301", "6302", "6303", "6304", "6305", "6306", "6307", "6308", "6309", "6310", "6311", "6312"]
+part PartKind { id: "din471", name: "Retaining ring for shafts (circlip)", standard: "DIN 471", group: "Rings", lengths: None } has_length=false free=false
+  Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 9.3), ("b", 1.8), ("d2", 9.6)] }
+  10 designation Some("DIN 471 10x1") lengths []
+  ask " 10 " Some(Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 9.3), ("b", 1.8), ("d2", 9.6)] })
+  Row { size: "12", values: [("d1", 12.0), ("s", 1.0), ("d3", 11.0), ("b", 1.8), ("d2", 11.5)] }
+  12 designation Some("DIN 471 12x1") lengths []
+  ask " 12 " Some(Row { size: "12", values: [("d1", 12.0), ("s", 1.0), ("d3", 11.0), ("b", 1.8), ("d2", 11.5)] })
+  Row { size: "15", values: [("d1", 15.0), ("s", 1.0), ("d3", 13.8), ("b", 2.2), ("d2", 14.3)] }
+  15 designation Some("DIN 471 15x1") lengths []
+  ask " 15 " Some(Row { size: "15", values: [("d1", 15.0), ("s", 1.0), ("d3", 13.8), ("b", 2.2), ("d2", 14.3)] })
+  Row { size: "20", values: [("d1", 20.0), ("s", 1.2), ("d3", 18.5), ("b", 2.6), ("d2", 19.0)] }
+  20 designation Some("DIN 471 20x1.2") lengths []
+  ask " 20 " Some(Row { size: "20", values: [("d1", 20.0), ("s", 1.2), ("d3", 18.5), ("b", 2.6), ("d2", 19.0)] })
+  Row { size: "25", values: [("d1", 25.0), ("s", 1.2), ("d3", 23.2), ("b", 3.0), ("d2", 23.9)] }
+  25 designation Some("DIN 471 25x1.2") lengths []
+  ask " 25 " Some(Row { size: "25", values: [("d1", 25.0), ("s", 1.2), ("d3", 23.2), ("b", 3.0), ("d2", 23.9)] })
+  Row { size: "30", values: [("d1", 30.0), ("s", 1.5), ("d3", 27.9), ("b", 3.5), ("d2", 28.6)] }
+  30 designation Some("DIN 471 30x1.5") lengths []
+  ask " 30 " Some(Row { size: "30", values: [("d1", 30.0), ("s", 1.5), ("d3", 27.9), ("b", 3.5), ("d2", 28.6)] })
+  Row { size: "35", values: [("d1", 35.0), ("s", 1.5), ("d3", 32.2), ("b", 3.9), ("d2", 33.0)] }
+  35 designation Some("DIN 471 35x1.5") lengths []
+  ask " 35 " Some(Row { size: "35", values: [("d1", 35.0), ("s", 1.5), ("d3", 32.2), ("b", 3.9), ("d2", 33.0)] })
+  Row { size: "40", values: [("d1", 40.0), ("s", 1.75), ("d3", 36.5), ("b", 4.4), ("d2", 37.5)] }
+  40 designation Some("DIN 471 40x1.75") lengths []
+  ask " 40 " Some(Row { size: "40", values: [("d1", 40.0), ("s", 1.75), ("d3", 36.5), ("b", 4.4), ("d2", 37.5)] })
+  sizes ["10", "12", "15", "20", "25", "30", "35", "40"]
+part PartKind { id: "din472", name: "Retaining ring for bores (circlip)", standard: "DIN 472", group: "Rings", lengths: None } has_length=false free=false
+  Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 10.8), ("b", 1.4), ("d2", 10.4)] }
+  10 designation Some("DIN 472 10x1") lengths []
+  ask " 10 " Some(Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 10.8), ("b", 1.4), ("d2", 10.4)] })
+  Row { size: "12", values: [("d1", 12.0), ("s", 1.0), ("d3", 13.0), ("b", 1.7), ("d2", 12.5)] }
+  12 designation Some("DIN 472 12x1") lengths []
+  ask " 12 " Some(Row { size: "12", values: [("d1", 12.0), ("s", 1.0), ("d3", 13.0), ("b", 1.7), ("d2", 12.5)] })
+  Row { size: "15", values: [("d1", 15.0), ("s", 1.0), ("d3", 16.2), ("b", 2.0), ("d2", 15.7)] }
+  15 designation Some("DIN 472 15x1") lengths []
+  ask " 15 " Some(Row { size: "15", values: [("d1", 15.0), ("s", 1.0), ("d3", 16.2), ("b", 2.0), ("d2", 15.7)] })
+  Row { size: "20", values: [("d1", 20.0), ("s", 1.0), ("d3", 21.5), ("b", 2.3), ("d2", 21.0)] }
+  20 designation Some("DIN 472 20x1") lengths []
+  ask " 20 " Some(Row { size: "20", values: [("d1", 20.0), ("s", 1.0), ("d3", 21.5), ("b", 2.3), ("d2", 21.0)] })
+  Row { size: "25", values: [("d1", 25.0), ("s", 1.2), ("d3", 26.9), ("b", 2.7), ("d2", 26.2)] }
+  25 designation Some("DIN 472 25x1.2") lengths []
+  ask " 25 " Some(Row { size: "25", values: [("d1", 25.0), ("s", 1.2), ("d3", 26.9), ("b", 2.7), ("d2", 26.2)] })
+  Row { size: "30", values: [("d1", 30.0), ("s", 1.2), ("d3", 32.1), ("b", 3.0), ("d2", 31.4)] }
+  30 designation Some("DIN 472 30x1.2") lengths []
+  ask " 30 " Some(Row { size: "30", values: [("d1", 30.0), ("s", 1.2), ("d3", 32.1), ("b", 3.0), ("d2", 31.4)] })
+  Row { size: "35", values: [("d1", 35.0), ("s", 1.5), ("d3", 37.8), ("b", 3.4), ("d2", 37.0)] }
+  35 designation Some("DIN 472 35x1.5") lengths []
+  ask " 35 " Some(Row { size: "35", values: [("d1", 35.0), ("s", 1.5), ("d3", 37.8), ("b", 3.4), ("d2", 37.0)] })
+  Row { size: "40", values: [("d1", 40.0), ("s", 1.75), ("d3", 43.5), ("b", 3.9), ("d2", 42.5)] }
+  40 designation Some("DIN 472 40x1.75") lengths []
+  ask " 40 " Some(Row { size: "40", values: [("d1", 40.0), ("s", 1.75), ("d3", 43.5), ("b", 3.9), ("d2", 42.5)] })
+  sizes ["10", "12", "15", "20", "25", "30", "35", "40"]
+part PartKind { id: "din6885", name: "Parallel key, form A (round ends)", standard: "DIN 6885-1", group: "Keys", lengths: Series } has_length=true free=false
+  Row { size: "2x2", values: [("b", 2.0), ("h", 2.0), ("shaft_from", 6.0), ("shaft_to", 8.0), ("l_min", 6.0), ("l_max", 20.0)] }
+  2x2 designation Some("DIN 6885-1 A 2x2") lengths [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0]
+  ask " 2X2 " Some(Row { size: "2x2", values: [("b", 2.0), ("h", 2.0), ("shaft_from", 6.0), ("shaft_to", 8.0), ("l_min", 6.0), ("l_max", 20.0)] })
+  Row { size: "3x3", values: [("b", 3.0), ("h", 3.0), ("shaft_from", 8.0), ("shaft_to", 10.0), ("l_min", 6.0), ("l_max", 36.0)] }
+  3x3 designation Some("DIN 6885-1 A 3x3") lengths [6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 36.0]
+  ask " 3X3 " Some(Row { size: "3x3", values: [("b", 3.0), ("h", 3.0), ("shaft_from", 8.0), ("shaft_to", 10.0), ("l_min", 6.0), ("l_max", 36.0)] })
+  Row { size: "4x4", values: [("b", 4.0), ("h", 4.0), ("shaft_from", 10.0), ("shaft_to", 12.0), ("l_min", 8.0), ("l_max", 45.0)] }
+  4x4 designation Some("DIN 6885-1 A 4x4") lengths [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 36.0, 40.0, 45.0]
+  ask " 4X4 " Some(Row { size: "4x4", values: [("b", 4.0), ("h", 4.0), ("shaft_from", 10.0), ("shaft_to", 12.0), ("l_min", 8.0), ("l_max", 45.0)] })
+  Row { size: "5x5", values: [("b", 5.0), ("h", 5.0), ("shaft_from", 12.0), ("shaft_to", 17.0), ("l_min", 10.0), ("l_max", 56.0)] }
+  5x5 designation Some("DIN 6885-1 A 5x5") lengths [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 36.0, 40.0, 45.0, 50.0, 56.0]
+  ask " 5X5 " Some(Row { size: "5x5", values: [("b", 5.0), ("h", 5.0), ("shaft_from", 12.0), ("shaft_to", 17.0), ("l_min", 10.0), ("l_max", 56.0)] })
+  Row { size: "6x6", values: [("b", 6.0), ("h", 6.0), ("shaft_from", 17.0), ("shaft_to", 22.0), ("l_min", 14.0), ("l_max", 70.0)] }
+  6x6 designation Some("DIN 6885-1 A 6x6") lengths [14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 36.0, 40.0, 45.0, 50.0, 56.0, 63.0, 70.0]
+  ask " 6X6 " Some(Row { size: "6x6", values: [("b", 6.0), ("h", 6.0), ("shaft_from", 17.0), ("shaft_to", 22.0), ("l_min", 14.0), ("l_max", 70.0)] })
+  Row { size: "8x7", values: [("b", 8.0), ("h", 7.0), ("shaft_from", 22.0), ("shaft_to", 30.0), ("l_min", 18.0), ("l_max", 90.0)] }
+  8x7 designation Some("DIN 6885-1 A 8x7") lengths [18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 36.0, 40.0, 45.0, 50.0, 56.0, 63.0, 70.0, 80.0, 90.0]
+  ask " 8X7 " Some(Row { size: "8x7", values: [("b", 8.0), ("h", 7.0), ("shaft_from", 22.0), ("shaft_to", 30.0), ("l_min", 18.0), ("l_max", 90.0)] })
+  Row { size: "10x8", values: [("b", 10.0), ("h", 8.0), ("shaft_from", 30.0), ("shaft_to", 38.0), ("l_min", 22.0), ("l_max", 110.0)] }
+  10x8 designation Some("DIN 6885-1 A 10x8") lengths [22.0, 25.0, 28.0, 32.0, 36.0, 40.0, 45.0, 50.0, 56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0]
+  ask " 10X8 " Some(Row { size: "10x8", values: [("b", 10.0), ("h", 8.0), ("shaft_from", 30.0), ("shaft_to", 38.0), ("l_min", 22.0), ("l_max", 110.0)] })
+  Row { size: "12x8", values: [("b", 12.0), ("h", 8.0), ("shaft_from", 38.0), ("shaft_to", 44.0), ("l_min", 28.0), ("l_max", 140.0)] }
+  12x8 designation Some("DIN 6885-1 A 12x8") lengths [28.0, 32.0, 36.0, 40.0, 45.0, 50.0, 56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0]
+  ask " 12X8 " Some(Row { size: "12x8", values: [("b", 12.0), ("h", 8.0), ("shaft_from", 38.0), ("shaft_to", 44.0), ("l_min", 28.0), ("l_max", 140.0)] })
+  Row { size: "14x9", values: [("b", 14.0), ("h", 9.0), ("shaft_from", 44.0), ("shaft_to", 50.0), ("l_min", 36.0), ("l_max", 160.0)] }
+  14x9 designation Some("DIN 6885-1 A 14x9") lengths [36.0, 40.0, 45.0, 50.0, 56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0, 160.0]
+  ask " 14X9 " Some(Row { size: "14x9", values: [("b", 14.0), ("h", 9.0), ("shaft_from", 44.0), ("shaft_to", 50.0), ("l_min", 36.0), ("l_max", 160.0)] })
+  Row { size: "16x10", values: [("b", 16.0), ("h", 10.0), ("shaft_from", 50.0), ("shaft_to", 58.0), ("l_min", 45.0), ("l_max", 180.0)] }
+  16x10 designation Some("DIN 6885-1 A 16x10") lengths [45.0, 50.0, 56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0, 160.0, 180.0]
+  ask " 16X10 " Some(Row { size: "16x10", values: [("b", 16.0), ("h", 10.0), ("shaft_from", 50.0), ("shaft_to", 58.0), ("l_min", 45.0), ("l_max", 180.0)] })
+  Row { size: "18x11", values: [("b", 18.0), ("h", 11.0), ("shaft_from", 58.0), ("shaft_to", 65.0), ("l_min", 50.0), ("l_max", 200.0)] }
+  18x11 designation Some("DIN 6885-1 A 18x11") lengths [50.0, 56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0, 160.0, 180.0, 200.0]
+  ask " 18X11 " Some(Row { size: "18x11", values: [("b", 18.0), ("h", 11.0), ("shaft_from", 58.0), ("shaft_to", 65.0), ("l_min", 50.0), ("l_max", 200.0)] })
+  Row { size: "20x12", values: [("b", 20.0), ("h", 12.0), ("shaft_from", 65.0), ("shaft_to", 75.0), ("l_min", 56.0), ("l_max", 220.0)] }
+  20x12 designation Some("DIN 6885-1 A 20x12") lengths [56.0, 63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0, 160.0, 180.0, 200.0, 220.0]
+  ask " 20X12 " Some(Row { size: "20x12", values: [("b", 20.0), ("h", 12.0), ("shaft_from", 65.0), ("shaft_to", 75.0), ("l_min", 56.0), ("l_max", 220.0)] })
+  Row { size: "22x14", values: [("b", 22.0), ("h", 14.0), ("shaft_from", 75.0), ("shaft_to", 85.0), ("l_min", 63.0), ("l_max", 250.0)] }
+  22x14 designation Some("DIN 6885-1 A 22x14") lengths [63.0, 70.0, 80.0, 90.0, 100.0, 110.0, 125.0, 140.0, 160.0, 180.0, 200.0, 220.0, 250.0]
+  ask " 22X14 " Some(Row { size: "22x14", values: [("b", 22.0), ("h", 14.0), ("shaft_from", 75.0), ("shaft_to", 85.0), ("l_min", 63.0), ("l_max", 250.0)] })
+  sizes ["2x2", "3x3", "4x4", "5x5", "6x6", "8x7", "10x8", "12x8", "14x9", "16x10", "18x11", "20x12", "22x14"]
+part PartKind { id: "iso3601", name: "O-ring", standard: "ISO 3601-1", group: "Seals", lengths: None } has_length=false free=false
+  Row { size: "6.07x1.78", values: [("d1", 6.07), ("d2", 1.78)] }
+  6.07x1.78 designation Some("ISO 3601-1 6.07x1.78") lengths []
+  ask " 6.07X1.78 " Some(Row { size: "6.07x1.78", values: [("d1", 6.07), ("d2", 1.78)] })
+  Row { size: "7.65x1.78", values: [("d1", 7.65), ("d2", 1.78)] }
+  7.65x1.78 designation Some("ISO 3601-1 7.65x1.78") lengths []
+  ask " 7.65X1.78 " Some(Row { size: "7.65x1.78", values: [("d1", 7.65), ("d2", 1.78)] })
+  Row { size: "9.25x1.78", values: [("d1", 9.25), ("d2", 1.78)] }
+  9.25x1.78 designation Some("ISO 3601-1 9.25x1.78") lengths []
+  ask " 9.25X1.78 " Some(Row { size: "9.25x1.78", values: [("d1", 9.25), ("d2", 1.78)] })
+  Row { size: "10.82x1.78", values: [("d1", 10.82), ("d2", 1.78)] }
+  10.82x1.78 designation Some("ISO 3601-1 10.82x1.78") lengths []
+  ask " 10.82X1.78 " Some(Row { size: "10.82x1.78", values: [("d1", 10.82), ("d2", 1.78)] })
+  Row { size: "12.42x1.78", values: [("d1", 12.42), ("d2", 1.78)] }
+  12.42x1.78 designation Some("ISO 3601-1 12.42x1.78") lengths []
+  ask " 12.42X1.78 " Some(Row { size: "12.42x1.78", values: [("d1", 12.42), ("d2", 1.78)] })
+  Row { size: "14x1.78", values: [("d1", 14.0), ("d2", 1.78)] }
+  14x1.78 designation Some("ISO 3601-1 14x1.78") lengths []
+  ask " 14X1.78 " Some(Row { size: "14x1.78", values: [("d1", 14.0), ("d2", 1.78)] })
+  Row { size: "15.6x1.78", values: [("d1", 15.6), ("d2", 1.78)] }
+  15.6x1.78 designation Some("ISO 3601-1 15.6x1.78") lengths []
+  ask " 15.6X1.78 " Some(Row { size: "15.6x1.78", values: [("d1", 15.6), ("d2", 1.78)] })
+  Row { size: "17.17x1.78", values: [("d1", 17.17), ("d2", 1.78)] }
+  17.17x1.78 designation Some("ISO 3601-1 17.17x1.78") lengths []
+  ask " 17.17X1.78 " Some(Row { size: "17.17x1.78", values: [("d1", 17.17), ("d2", 1.78)] })
+  Row { size: "18.77x1.78", values: [("d1", 18.77), ("d2", 1.78)] }
+  18.77x1.78 designation Some("ISO 3601-1 18.77x1.78") lengths []
+  ask " 18.77X1.78 " Some(Row { size: "18.77x1.78", values: [("d1", 18.77), ("d2", 1.78)] })
+  Row { size: "20.35x1.78", values: [("d1", 20.35), ("d2", 1.78)] }
+  20.35x1.78 designation Some("ISO 3601-1 20.35x1.78") lengths []
+  ask " 20.35X1.78 " Some(Row { size: "20.35x1.78", values: [("d1", 20.35), ("d2", 1.78)] })
+  Row { size: "21.95x1.78", values: [("d1", 21.95), ("d2", 1.78)] }
+  21.95x1.78 designation Some("ISO 3601-1 21.95x1.78") lengths []
+  ask " 21.95X1.78 " Some(Row { size: "21.95x1.78", values: [("d1", 21.95), ("d2", 1.78)] })
+  Row { size: "9.19x2.62", values: [("d1", 9.19), ("d2", 2.62)] }
+  9.19x2.62 designation Some("ISO 3601-1 9.19x2.62") lengths []
+  ask " 9.19X2.62 " Some(Row { size: "9.19x2.62", values: [("d1", 9.19), ("d2", 2.62)] })
+  Row { size: "10.77x2.62", values: [("d1", 10.77), ("d2", 2.62)] }
+  10.77x2.62 designation Some("ISO 3601-1 10.77x2.62") lengths []
+  ask " 10.77X2.62 " Some(Row { size: "10.77x2.62", values: [("d1", 10.77), ("d2", 2.62)] })
+  Row { size: "12.37x2.62", values: [("d1", 12.37), ("d2", 2.62)] }
+  12.37x2.62 designation Some("ISO 3601-1 12.37x2.62") lengths []
+  ask " 12.37X2.62 " Some(Row { size: "12.37x2.62", values: [("d1", 12.37), ("d2", 2.62)] })
+  Row { size: "13.94x2.62", values: [("d1", 13.94), ("d2", 2.62)] }
+  13.94x2.62 designation Some("ISO 3601-1 13.94x2.62") lengths []
+  ask " 13.94X2.62 " Some(Row { size: "13.94x2.62", values: [("d1", 13.94), ("d2", 2.62)] })
+  Row { size: "15.54x2.62", values: [("d1", 15.54), ("d2", 2.62)] }
+  15.54x2.62 designation Some("ISO 3601-1 15.54x2.62") lengths []
+  ask " 15.54X2.62 " Some(Row { size: "15.54x2.62", values: [("d1", 15.54), ("d2", 2.62)] })
+  Row { size: "17.12x2.62", values: [("d1", 17.12), ("d2", 2.62)] }
+  17.12x2.62 designation Some("ISO 3601-1 17.12x2.62") lengths []
+  ask " 17.12X2.62 " Some(Row { size: "17.12x2.62", values: [("d1", 17.12), ("d2", 2.62)] })
+  Row { size: "18.72x2.62", values: [("d1", 18.72), ("d2", 2.62)] }
+  18.72x2.62 designation Some("ISO 3601-1 18.72x2.62") lengths []
+  ask " 18.72X2.62 " Some(Row { size: "18.72x2.62", values: [("d1", 18.72), ("d2", 2.62)] })
+  Row { size: "20.29x2.62", values: [("d1", 20.29), ("d2", 2.62)] }
+  20.29x2.62 designation Some("ISO 3601-1 20.29x2.62") lengths []
+  ask " 20.29X2.62 " Some(Row { size: "20.29x2.62", values: [("d1", 20.29), ("d2", 2.62)] })
+  Row { size: "21.89x2.62", values: [("d1", 21.89), ("d2", 2.62)] }
+  21.89x2.62 designation Some("ISO 3601-1 21.89x2.62") lengths []
+  ask " 21.89X2.62 " Some(Row { size: "21.89x2.62", values: [("d1", 21.89), ("d2", 2.62)] })
+  Row { size: "23.47x2.62", values: [("d1", 23.47), ("d2", 2.62)] }
+  23.47x2.62 designation Some("ISO 3601-1 23.47x2.62") lengths []
+  ask " 23.47X2.62 " Some(Row { size: "23.47x2.62", values: [("d1", 23.47), ("d2", 2.62)] })
+  Row { size: "25.07x2.62", values: [("d1", 25.07), ("d2", 2.62)] }
+  25.07x2.62 designation Some("ISO 3601-1 25.07x2.62") lengths []
+  ask " 25.07X2.62 " Some(Row { size: "25.07x2.62", values: [("d1", 25.07), ("d2", 2.62)] })
+  Row { size: "18.64x3.53", values: [("d1", 18.64), ("d2", 3.53)] }
+  18.64x3.53 designation Some("ISO 3601-1 18.64x3.53") lengths []
+  ask " 18.64X3.53 " Some(Row { size: "18.64x3.53", values: [("d1", 18.64), ("d2", 3.53)] })
+  Row { size: "20.22x3.53", values: [("d1", 20.22), ("d2", 3.53)] }
+  20.22x3.53 designation Some("ISO 3601-1 20.22x3.53") lengths []
+  ask " 20.22X3.53 " Some(Row { size: "20.22x3.53", values: [("d1", 20.22), ("d2", 3.53)] })
+  Row { size: "21.82x3.53", values: [("d1", 21.82), ("d2", 3.53)] }
+  21.82x3.53 designation Some("ISO 3601-1 21.82x3.53") lengths []
+  ask " 21.82X3.53 " Some(Row { size: "21.82x3.53", values: [("d1", 21.82), ("d2", 3.53)] })
+  Row { size: "26.57x3.53", values: [("d1", 26.57), ("d2", 3.53)] }
+  26.57x3.53 designation Some("ISO 3601-1 26.57x3.53") lengths []
+  ask " 26.57X3.53 " Some(Row { size: "26.57x3.53", values: [("d1", 26.57), ("d2", 3.53)] })
+  Row { size: "28.17x3.53", values: [("d1", 28.17), ("d2", 3.53)] }
+  28.17x3.53 designation Some("ISO 3601-1 28.17x3.53") lengths []
+  ask " 28.17X3.53 " Some(Row { size: "28.17x3.53", values: [("d1", 28.17), ("d2", 3.53)] })
+  Row { size: "29.74x3.53", values: [("d1", 29.74), ("d2", 3.53)] }
+  29.74x3.53 designation Some("ISO 3601-1 29.74x3.53") lengths []
+  ask " 29.74X3.53 " Some(Row { size: "29.74x3.53", values: [("d1", 29.74), ("d2", 3.53)] })
+  Row { size: "31.34x3.53", values: [("d1", 31.34), ("d2", 3.53)] }
+  31.34x3.53 designation Some("ISO 3601-1 31.34x3.53") lengths []
+  ask " 31.34X3.53 " Some(Row { size: "31.34x3.53", values: [("d1", 31.34), ("d2", 3.53)] })
+  Row { size: "32.92x3.53", values: [("d1", 32.92), ("d2", 3.53)] }
+  32.92x3.53 designation Some("ISO 3601-1 32.92x3.53") lengths []
+  ask " 32.92X3.53 " Some(Row { size: "32.92x3.53", values: [("d1", 32.92), ("d2", 3.53)] })
+  Row { size: "34.52x3.53", values: [("d1", 34.52), ("d2", 3.53)] }
+  34.52x3.53 designation Some("ISO 3601-1 34.52x3.53") lengths []
+  ask " 34.52X3.53 " Some(Row { size: "34.52x3.53", values: [("d1", 34.52), ("d2", 3.53)] })
+  Row { size: "37.47x5.33", values: [("d1", 37.47), ("d2", 5.33)] }
+  37.47x5.33 designation Some("ISO 3601-1 37.47x5.33") lengths []
+  ask " 37.47X5.33 " Some(Row { size: "37.47x5.33", values: [("d1", 37.47), ("d2", 5.33)] })
+  Row { size: "40.64x5.33", values: [("d1", 40.64), ("d2", 5.33)] }
+  40.64x5.33 designation Some("ISO 3601-1 40.64x5.33") lengths []
+  ask " 40.64X5.33 " Some(Row { size: "40.64x5.33", values: [("d1", 40.64), ("d2", 5.33)] })
+  Row { size: "43.82x5.33", values: [("d1", 43.82), ("d2", 5.33)] }
+  43.82x5.33 designation Some("ISO 3601-1 43.82x5.33") lengths []
+  ask " 43.82X5.33 " Some(Row { size: "43.82x5.33", values: [("d1", 43.82), ("d2", 5.33)] })
+  Row { size: "46.99x5.33", values: [("d1", 46.99), ("d2", 5.33)] }
+  46.99x5.33 designation Some("ISO 3601-1 46.99x5.33") lengths []
+  ask " 46.99X5.33 " Some(Row { size: "46.99x5.33", values: [("d1", 46.99), ("d2", 5.33)] })
+  Row { size: "50.17x5.33", values: [("d1", 50.17), ("d2", 5.33)] }
+  50.17x5.33 designation Some("ISO 3601-1 50.17x5.33") lengths []
+  ask " 50.17X5.33 " Some(Row { size: "50.17x5.33", values: [("d1", 50.17), ("d2", 5.33)] })
+  Row { size: "53.34x5.33", values: [("d1", 53.34), ("d2", 5.33)] }
+  53.34x5.33 designation Some("ISO 3601-1 53.34x5.33") lengths []
+  ask " 53.34X5.33 " Some(Row { size: "53.34x5.33", values: [("d1", 53.34), ("d2", 5.33)] })
+  sizes ["6.07x1.78", "7.65x1.78", "9.25x1.78", "10.82x1.78", "12.42x1.78", "14x1.78", "15.6x1.78", "17.17x1.78", "18.77x1.78", "20.35x1.78", "21.95x1.78", "9.19x2.62", "10.77x2.62", "12.37x2.62", "13.94x2.62", "15.54x2.62", "17.12x2.62", "18.72x2.62", "20.29x2.62", "21.89x2.62", "23.47x2.62", "25.07x2.62", "18.64x3.53", "20.22x3.53", "21.82x3.53", "26.57x3.53", "28.17x3.53", "29.74x3.53", "31.34x3.53", "32.92x3.53", "34.52x3.53", "37.47x5.33", "40.64x5.33", "43.82x5.33", "46.99x5.33", "50.17x5.33", "53.34x5.33"]
+part PartKind { id: "rhs", name: "Hollow section, square or rectangular", standard: "EN 10219-2", group: "Profiles", lengths: Free } has_length=true free=true
+  Row { size: "20x20x2", values: [("h", 20.0), ("b", 20.0), ("t", 2.0)] }
+  20x20x2 designation Some("EN 10219-2 20x20x2") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 20X20X2 " Some(Row { size: "20x20x2", values: [("h", 20.0), ("b", 20.0), ("t", 2.0)] })
+  Row { size: "30x30x3", values: [("h", 30.0), ("b", 30.0), ("t", 3.0)] }
+  30x30x3 designation Some("EN 10219-2 30x30x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 30X30X3 " Some(Row { size: "30x30x3", values: [("h", 30.0), ("b", 30.0), ("t", 3.0)] })
+  Row { size: "40x40x3", values: [("h", 40.0), ("b", 40.0), ("t", 3.0)] }
+  40x40x3 designation Some("EN 10219-2 40x40x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 40X40X3 " Some(Row { size: "40x40x3", values: [("h", 40.0), ("b", 40.0), ("t", 3.0)] })
+  Row { size: "40x40x4", values: [("h", 40.0), ("b", 40.0), ("t", 4.0)] }
+  40x40x4 designation Some("EN 10219-2 40x40x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 40X40X4 " Some(Row { size: "40x40x4", values: [("h", 40.0), ("b", 40.0), ("t", 4.0)] })
+  Row { size: "50x50x3", values: [("h", 50.0), ("b", 50.0), ("t", 3.0)] }
+  50x50x3 designation Some("EN 10219-2 50x50x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 50X50X3 " Some(Row { size: "50x50x3", values: [("h", 50.0), ("b", 50.0), ("t", 3.0)] })
+  Row { size: "50x50x4", values: [("h", 50.0), ("b", 50.0), ("t", 4.0)] }
+  50x50x4 designation Some("EN 10219-2 50x50x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 50X50X4 " Some(Row { size: "50x50x4", values: [("h", 50.0), ("b", 50.0), ("t", 4.0)] })
+  Row { size: "60x60x4", values: [("h", 60.0), ("b", 60.0), ("t", 4.0)] }
+  60x60x4 designation Some("EN 10219-2 60x60x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 60X60X4 " Some(Row { size: "60x60x4", values: [("h", 60.0), ("b", 60.0), ("t", 4.0)] })
+  Row { size: "80x80x4", values: [("h", 80.0), ("b", 80.0), ("t", 4.0)] }
+  80x80x4 designation Some("EN 10219-2 80x80x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 80X80X4 " Some(Row { size: "80x80x4", values: [("h", 80.0), ("b", 80.0), ("t", 4.0)] })
+  Row { size: "100x100x5", values: [("h", 100.0), ("b", 100.0), ("t", 5.0)] }
+  100x100x5 designation Some("EN 10219-2 100x100x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 100X100X5 " Some(Row { size: "100x100x5", values: [("h", 100.0), ("b", 100.0), ("t", 5.0)] })
+  Row { size: "40x20x2", values: [("h", 40.0), ("b", 20.0), ("t", 2.0)] }
+  40x20x2 designation Some("EN 10219-2 40x20x2") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 40X20X2 " Some(Row { size: "40x20x2", values: [("h", 40.0), ("b", 20.0), ("t", 2.0)] })
+  Row { size: "50x30x3", values: [("h", 50.0), ("b", 30.0), ("t", 3.0)] }
+  50x30x3 designation Some("EN 10219-2 50x30x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 50X30X3 " Some(Row { size: "50x30x3", values: [("h", 50.0), ("b", 30.0), ("t", 3.0)] })
+  Row { size: "60x40x3", values: [("h", 60.0), ("b", 40.0), ("t", 3.0)] }
+  60x40x3 designation Some("EN 10219-2 60x40x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 60X40X3 " Some(Row { size: "60x40x3", values: [("h", 60.0), ("b", 40.0), ("t", 3.0)] })
+  Row { size: "60x40x4", values: [("h", 60.0), ("b", 40.0), ("t", 4.0)] }
+  60x40x4 designation Some("EN 10219-2 60x40x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 60X40X4 " Some(Row { size: "60x40x4", values: [("h", 60.0), ("b", 40.0), ("t", 4.0)] })
+  Row { size: "80x40x4", values: [("h", 80.0), ("b", 40.0), ("t", 4.0)] }
+  80x40x4 designation Some("EN 10219-2 80x40x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 80X40X4 " Some(Row { size: "80x40x4", values: [("h", 80.0), ("b", 40.0), ("t", 4.0)] })
+  Row { size: "100x50x4", values: [("h", 100.0), ("b", 50.0), ("t", 4.0)] }
+  100x50x4 designation Some("EN 10219-2 100x50x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 100X50X4 " Some(Row { size: "100x50x4", values: [("h", 100.0), ("b", 50.0), ("t", 4.0)] })
+  sizes ["20x20x2", "30x30x3", "40x40x3", "40x40x4", "50x50x3", "50x50x4", "60x60x4", "80x80x4", "100x100x5", "40x20x2", "50x30x3", "60x40x3", "60x40x4", "80x40x4", "100x50x4"]
+part PartKind { id: "chs", name: "Hollow section, round (tube)", standard: "EN 10219-2", group: "Profiles", lengths: Free } has_length=true free=true
+  Row { size: "33.7x3.2", values: [("D", 33.7), ("t", 3.2)] }
+  33.7x3.2 designation Some("EN 10219-2 33.7x3.2") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 33.7X3.2 " Some(Row { size: "33.7x3.2", values: [("D", 33.7), ("t", 3.2)] })
+  Row { size: "42.4x3.2", values: [("D", 42.4), ("t", 3.2)] }
+  42.4x3.2 designation Some("EN 10219-2 42.4x3.2") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 42.4X3.2 " Some(Row { size: "42.4x3.2", values: [("D", 42.4), ("t", 3.2)] })
+  Row { size: "48.3x3.2", values: [("D", 48.3), ("t", 3.2)] }
+  48.3x3.2 designation Some("EN 10219-2 48.3x3.2") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 48.3X3.2 " Some(Row { size: "48.3x3.2", values: [("D", 48.3), ("t", 3.2)] })
+  Row { size: "60.3x4", values: [("D", 60.3), ("t", 4.0)] }
+  60.3x4 designation Some("EN 10219-2 60.3x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 60.3X4 " Some(Row { size: "60.3x4", values: [("D", 60.3), ("t", 4.0)] })
+  Row { size: "76.1x4", values: [("D", 76.1), ("t", 4.0)] }
+  76.1x4 designation Some("EN 10219-2 76.1x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 76.1X4 " Some(Row { size: "76.1x4", values: [("D", 76.1), ("t", 4.0)] })
+  Row { size: "88.9x5", values: [("D", 88.9), ("t", 5.0)] }
+  88.9x5 designation Some("EN 10219-2 88.9x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 88.9X5 " Some(Row { size: "88.9x5", values: [("D", 88.9), ("t", 5.0)] })
+  sizes ["33.7x3.2", "42.4x3.2", "48.3x3.2", "60.3x4", "76.1x4", "88.9x5"]
+part PartKind { id: "en10056", name: "Equal angle", standard: "EN 10056-1", group: "Profiles", lengths: Free } has_length=true free=true
+  Row { size: "20x20x3", values: [("a", 20.0), ("t", 3.0)] }
+  20x20x3 designation Some("EN 10056-1 20x20x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 20X20X3 " Some(Row { size: "20x20x3", values: [("a", 20.0), ("t", 3.0)] })
+  Row { size: "25x25x3", values: [("a", 25.0), ("t", 3.0)] }
+  25x25x3 designation Some("EN 10056-1 25x25x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 25X25X3 " Some(Row { size: "25x25x3", values: [("a", 25.0), ("t", 3.0)] })
+  Row { size: "30x30x3", values: [("a", 30.0), ("t", 3.0)] }
+  30x30x3 designation Some("EN 10056-1 30x30x3") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 30X30X3 " Some(Row { size: "30x30x3", values: [("a", 30.0), ("t", 3.0)] })
+  Row { size: "40x40x4", values: [("a", 40.0), ("t", 4.0)] }
+  40x40x4 designation Some("EN 10056-1 40x40x4") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 40X40X4 " Some(Row { size: "40x40x4", values: [("a", 40.0), ("t", 4.0)] })
+  Row { size: "50x50x5", values: [("a", 50.0), ("t", 5.0)] }
+  50x50x5 designation Some("EN 10056-1 50x50x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 50X50X5 " Some(Row { size: "50x50x5", values: [("a", 50.0), ("t", 5.0)] })
+  Row { size: "60x60x6", values: [("a", 60.0), ("t", 6.0)] }
+  60x60x6 designation Some("EN 10056-1 60x60x6") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 60X60X6 " Some(Row { size: "60x60x6", values: [("a", 60.0), ("t", 6.0)] })
+  Row { size: "70x70x7", values: [("a", 70.0), ("t", 7.0)] }
+  70x70x7 designation Some("EN 10056-1 70x70x7") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 70X70X7 " Some(Row { size: "70x70x7", values: [("a", 70.0), ("t", 7.0)] })
+  Row { size: "80x80x8", values: [("a", 80.0), ("t", 8.0)] }
+  80x80x8 designation Some("EN 10056-1 80x80x8") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 80X80X8 " Some(Row { size: "80x80x8", values: [("a", 80.0), ("t", 8.0)] })
+  Row { size: "100x100x10", values: [("a", 100.0), ("t", 10.0)] }
+  100x100x10 designation Some("EN 10056-1 100x100x10") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 100X100X10 " Some(Row { size: "100x100x10", values: [("a", 100.0), ("t", 10.0)] })
+  sizes ["20x20x3", "25x25x3", "30x30x3", "40x40x4", "50x50x5", "60x60x6", "70x70x7", "80x80x8", "100x100x10"]
+part PartKind { id: "en10058", name: "Flat bar", standard: "EN 10058", group: "Profiles", lengths: Free } has_length=true free=true
+  Row { size: "20x5", values: [("b", 20.0), ("t", 5.0)] }
+  20x5 designation Some("EN 10058 20x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 20X5 " Some(Row { size: "20x5", values: [("b", 20.0), ("t", 5.0)] })
+  Row { size: "30x5", values: [("b", 30.0), ("t", 5.0)] }
+  30x5 designation Some("EN 10058 30x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 30X5 " Some(Row { size: "30x5", values: [("b", 30.0), ("t", 5.0)] })
+  Row { size: "40x5", values: [("b", 40.0), ("t", 5.0)] }
+  40x5 designation Some("EN 10058 40x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 40X5 " Some(Row { size: "40x5", values: [("b", 40.0), ("t", 5.0)] })
+  Row { size: "40x10", values: [("b", 40.0), ("t", 10.0)] }
+  40x10 designation Some("EN 10058 40x10") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 40X10 " Some(Row { size: "40x10", values: [("b", 40.0), ("t", 10.0)] })
+  Row { size: "50x5", values: [("b", 50.0), ("t", 5.0)] }
+  50x5 designation Some("EN 10058 50x5") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 50X5 " Some(Row { size: "50x5", values: [("b", 50.0), ("t", 5.0)] })
+  Row { size: "50x10", values: [("b", 50.0), ("t", 10.0)] }
+  50x10 designation Some("EN 10058 50x10") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 50X10 " Some(Row { size: "50x10", values: [("b", 50.0), ("t", 10.0)] })
+  Row { size: "60x10", values: [("b", 60.0), ("t", 10.0)] }
+  60x10 designation Some("EN 10058 60x10") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 60X10 " Some(Row { size: "60x10", values: [("b", 60.0), ("t", 10.0)] })
+  Row { size: "80x10", values: [("b", 80.0), ("t", 10.0)] }
+  80x10 designation Some("EN 10058 80x10") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 80X10 " Some(Row { size: "80x10", values: [("b", 80.0), ("t", 10.0)] })
+  Row { size: "100x10", values: [("b", 100.0), ("t", 10.0)] }
+  100x10 designation Some("EN 10058 100x10") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 100X10 " Some(Row { size: "100x10", values: [("b", 100.0), ("t", 10.0)] })
+  sizes ["20x5", "30x5", "40x5", "40x10", "50x5", "50x10", "60x10", "80x10", "100x10"]
+part PartKind { id: "ipe", name: "I-beam IPE (parallel flanges)", standard: "DIN 1025-5", group: "Profiles", lengths: Free } has_length=true free=true
+  Row { size: "80", values: [("h", 80.0), ("b", 46.0), ("tw", 3.8), ("tf", 5.2), ("r", 5.0)] }
+  80 designation Some("IPE 80") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 80 " Some(Row { size: "80", values: [("h", 80.0), ("b", 46.0), ("tw", 3.8), ("tf", 5.2), ("r", 5.0)] })
+  Row { size: "100", values: [("h", 100.0), ("b", 55.0), ("tw", 4.1), ("tf", 5.7), ("r", 7.0)] }
+  100 designation Some("IPE 100") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 100 " Some(Row { size: "100", values: [("h", 100.0), ("b", 55.0), ("tw", 4.1), ("tf", 5.7), ("r", 7.0)] })
+  Row { size: "120", values: [("h", 120.0), ("b", 64.0), ("tw", 4.4), ("tf", 6.3), ("r", 7.0)] }
+  120 designation Some("IPE 120") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 120 " Some(Row { size: "120", values: [("h", 120.0), ("b", 64.0), ("tw", 4.4), ("tf", 6.3), ("r", 7.0)] })
+  Row { size: "140", values: [("h", 140.0), ("b", 73.0), ("tw", 4.7), ("tf", 6.9), ("r", 7.0)] }
+  140 designation Some("IPE 140") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 140 " Some(Row { size: "140", values: [("h", 140.0), ("b", 73.0), ("tw", 4.7), ("tf", 6.9), ("r", 7.0)] })
+  Row { size: "160", values: [("h", 160.0), ("b", 82.0), ("tw", 5.0), ("tf", 7.4), ("r", 9.0)] }
+  160 designation Some("IPE 160") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 160 " Some(Row { size: "160", values: [("h", 160.0), ("b", 82.0), ("tw", 5.0), ("tf", 7.4), ("r", 9.0)] })
+  Row { size: "180", values: [("h", 180.0), ("b", 91.0), ("tw", 5.3), ("tf", 8.0), ("r", 9.0)] }
+  180 designation Some("IPE 180") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 180 " Some(Row { size: "180", values: [("h", 180.0), ("b", 91.0), ("tw", 5.3), ("tf", 8.0), ("r", 9.0)] })
+  Row { size: "200", values: [("h", 200.0), ("b", 100.0), ("tw", 5.6), ("tf", 8.5), ("r", 12.0)] }
+  200 designation Some("IPE 200") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 200 " Some(Row { size: "200", values: [("h", 200.0), ("b", 100.0), ("tw", 5.6), ("tf", 8.5), ("r", 12.0)] })
+  sizes ["80", "100", "120", "140", "160", "180", "200"]
+part PartKind { id: "upn", name: "Channel UPN (taper flanges)", standard: "DIN 1026-1", group: "Profiles", lengths: Free } has_length=true free=true
+  Row { size: "80", values: [("h", 80.0), ("b", 45.0), ("tw", 6.0), ("tf", 8.0)] }
+  80 designation Some("UPN 80") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 80 " Some(Row { size: "80", values: [("h", 80.0), ("b", 45.0), ("tw", 6.0), ("tf", 8.0)] })
+  Row { size: "100", values: [("h", 100.0), ("b", 50.0), ("tw", 6.0), ("tf", 8.5)] }
+  100 designation Some("UPN 100") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 100 " Some(Row { size: "100", values: [("h", 100.0), ("b", 50.0), ("tw", 6.0), ("tf", 8.5)] })
+  Row { size: "120", values: [("h", 120.0), ("b", 55.0), ("tw", 7.0), ("tf", 9.0)] }
+  120 designation Some("UPN 120") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 120 " Some(Row { size: "120", values: [("h", 120.0), ("b", 55.0), ("tw", 7.0), ("tf", 9.0)] })
+  Row { size: "140", values: [("h", 140.0), ("b", 60.0), ("tw", 7.0), ("tf", 10.0)] }
+  140 designation Some("UPN 140") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 140 " Some(Row { size: "140", values: [("h", 140.0), ("b", 60.0), ("tw", 7.0), ("tf", 10.0)] })
+  Row { size: "160", values: [("h", 160.0), ("b", 65.0), ("tw", 7.5), ("tf", 10.5)] }
+  160 designation Some("UPN 160") lengths [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+  ask " 160 " Some(Row { size: "160", values: [("h", 160.0), ("b", 65.0), ("tw", 7.5), ("tf", 10.5)] })
+  sizes ["80", "100", "120", "140", "160"]
+kind "iso4017" fastener Some("iso4017") part None
+kind "ISO 4017" fastener Some("iso4017") part None
+kind "iso 4017" fastener Some("iso4017") part None
+kind "ISO-4762" fastener Some("iso4762") part None
+kind "iso_10642" fastener Some("iso10642") part None
+kind "ISO 15" fastener None part Some("iso15")
+kind "EN 10219-2" fastener None part Some("rhs")
+kind "en10219-2" fastener None part Some("rhs")
+kind "DIN 6885-1" fastener None part Some("din6885")
+kind "din 471" fastener None part Some("din471")
+kind "IPE" fastener None part Some("ipe")
+kind "DIN 1025-5" fastener None part Some("ipe")
+kind "" fastener None part None
+kind "nonsense" fastener None part None
+groups ["Pins", "Bearings", "Rings", "Keys", "Seals", "Profiles"]
+max free length 12000.0
+taper 50.0

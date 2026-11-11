@@ -1,0 +1,25 @@
+{
+  "geometry_keys": [
+    "active_sheet",
+    "components",
+    "format_version",
+    "hashes",
+    "material",
+    "next_id",
+    "parameters",
+    "properties",
+    "resources",
+    "sheets",
+    "standard",
+    "styles",
+    "units"
+  ],
+  "kind": "drawing",
+  "manifest": {
+    "format": "DATUM",
+    "type": "drawing",
+    "units": "mm",
+    "version": 1
+  },
+  "source": "examples/drawings/Side Panel.ddat"
+}

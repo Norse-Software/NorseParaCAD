@@ -1,0 +1,51 @@
+{
+  "bodies": 1,
+  "feature_count": 6,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 98620.8765815,
+    "bbox": [
+      104.0000002,
+      284.0000002,
+      104.0000002
+    ],
+    "bbox_max": [
+      52.0000001,
+      142.0000001,
+      52.0000001
+    ],
+    "bbox_min": [
+      -52.0000001,
+      -142.0000001,
+      -52.0000001
+    ],
+    "centre": [
+      4.12573220011e-15,
+      4.71512251441e-15,
+      5.27211137282e-17
+    ],
+    "edges": 9,
+    "faces": 7,
+    "volume_mm3": 1580145.70653
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Ram Pin.pdat"
+}

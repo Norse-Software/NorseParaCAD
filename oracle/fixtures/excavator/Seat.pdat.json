@@ -1,0 +1,48 @@
+{
+  "bodies": 1,
+  "feature_count": 3,
+  "features": [
+    "primitive",
+    "primitive",
+    "primitive"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "ABS",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 1700400.0,
+    "bbox": [
+      520.0000002,
+      480.0000002,
+      930.0000002
+    ],
+    "bbox_max": [
+      460.0000001,
+      700.0000001,
+      1690.0000001
+    ],
+    "bbox_min": [
+      -60.0000001,
+      219.9999999,
+      759.9999999
+    ],
+    "centre": [
+      133.042479908,
+      460.0,
+      1171.33754305
+    ],
+    "edges": 36,
+    "faces": 15,
+    "volume_mm3": 83616000.0
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Seat.pdat"
+}

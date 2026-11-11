@@ -1,0 +1,55 @@
+# Class A (the inch-based sizes). Only the cross-sections 1.78, 2.62, 3.53 and 5.33 and a few
+# inside diameters of each are here.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso3601"
+name = "O-ring"
+standard = "ISO 3601-1"
+group = "Seals"
+lengths = "none"
+
+columns = [
+  { name = "d1", unit = "mm", what = "inside diameter" },
+  { name = "d2", unit = "mm", what = "cross-section" },
+]
+
+rows = [
+  { size = "6.07x1.78", d1 = 6.07, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "7.65x1.78", d1 = 7.65, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "9.25x1.78", d1 = 9.25, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "10.82x1.78", d1 = 10.82, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "12.42x1.78", d1 = 12.42, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "14x1.78", d1 = 14.0, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "15.6x1.78", d1 = 15.6, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "17.17x1.78", d1 = 17.17, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "18.77x1.78", d1 = 18.77, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "20.35x1.78", d1 = 20.35, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "21.95x1.78", d1 = 21.95, d2 = 1.78, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "9.19x2.62", d1 = 9.19, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "10.77x2.62", d1 = 10.77, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "12.37x2.62", d1 = 12.37, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "13.94x2.62", d1 = 13.94, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "15.54x2.62", d1 = 15.54, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "17.12x2.62", d1 = 17.12, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "18.72x2.62", d1 = 18.72, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "20.29x2.62", d1 = 20.29, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "21.89x2.62", d1 = 21.89, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "23.47x2.62", d1 = 23.47, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "25.07x2.62", d1 = 25.07, d2 = 2.62, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "18.64x3.53", d1 = 18.64, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "20.22x3.53", d1 = 20.22, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "21.82x3.53", d1 = 21.82, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "26.57x3.53", d1 = 26.57, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "28.17x3.53", d1 = 28.17, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "29.74x3.53", d1 = 29.74, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "31.34x3.53", d1 = 31.34, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "32.92x3.53", d1 = 32.92, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "34.52x3.53", d1 = 34.52, d2 = 3.53, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "37.47x5.33", d1 = 37.47, d2 = 5.33, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "40.64x5.33", d1 = 40.64, d2 = 5.33, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "43.82x5.33", d1 = 43.82, d2 = 5.33, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "46.99x5.33", d1 = 46.99, d2 = 5.33, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "50.17x5.33", d1 = 50.17, d2 = 5.33, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+  { size = "53.34x5.33", d1 = 53.34, d2 = 5.33, source = ["iso3601-1"], licence = "facts", verified = "unverified" },
+]

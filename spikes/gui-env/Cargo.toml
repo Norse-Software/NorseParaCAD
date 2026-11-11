@@ -1,0 +1,16 @@
+[package]
+name = "gui-env"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+# A spike: not part of the Norse ParaCAD workspace, thrown away when the toolkit is chosen.
+[workspace]
+
+[dependencies]
+wgpu = "30"
+winit = "0.30"
+pollster = "0.4"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }

@@ -1,0 +1,27 @@
+[package]
+name = "sf-drawing"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sf-core = { path = "../sf-core" }
+sf-assembly = { path = "../sf-assembly" }
+sf-naming = { path = "../sf-naming" }
+sf-part = { path = "../sf-part" }
+sf-standards = { path = "../sf-standards" }
+sf-kernel = { path = "../sf-kernel" }
+blake2 = "0.10"
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
+ttf-parser = "0.25"
+sf-dxf = { path = "../sf-dxf" }
+base64 = "0.22"
+indexmap.workspace = true
+schemars.workspace = true
+serde.workspace = true
+sf-io = { path = "../sf-io" }
+serde_json.workspace = true
+
+[lints]
+workspace = true
+

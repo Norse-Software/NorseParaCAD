@@ -1,0 +1,31 @@
+# Parallel pin of unhardened steel, tolerance m6.
+# The chamfers and rounded ends are not in the table. Only the sizes 2 to 20 are here.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso2338"
+name = "Parallel pin, unhardened (dowel pin)"
+standard = "ISO 2338"
+group = "Pins"
+lengths = "series"
+length_series = "pin_lengths"
+
+columns = [
+  { name = "d", unit = "mm", what = "nominal diameter" },
+  { name = "l_min", unit = "mm", what = "shortest nominal length" },
+  { name = "l_max", unit = "mm", what = "longest nominal length" },
+]
+
+rows = [
+  { size = "2", d = 2.0, l_min = 6.0, l_max = 20.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "2.5", d = 2.5, l_min = 6.0, l_max = 24.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "3", d = 3.0, l_min = 8.0, l_max = 30.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "4", d = 4.0, l_min = 8.0, l_max = 40.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "5", d = 5.0, l_min = 10.0, l_max = 50.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "6", d = 6.0, l_min = 12.0, l_max = 60.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "8", d = 8.0, l_min = 14.0, l_max = 80.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "10", d = 10.0, l_min = 18.0, l_max = 95.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "12", d = 12.0, l_min = 22.0, l_max = 140.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "16", d = 16.0, l_min = 26.0, l_max = 180.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+  { size = "20", d = 20.0, l_min = 35.0, l_max = 200.0, source = ["iso2338"], licence = "facts", verified = "unverified" },
+]

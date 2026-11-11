@@ -1,0 +1,46 @@
+# Vendored from the Norse Charts source (the same organisation's code), where it is the crate
+# `norse-update`; see LICENSE in this folder. Keep it the same as there: one updater, one key list
+# and one signature format for every Norse app. Local changes: the request counter in `net.rs` (a
+# test hook), the paths in the texts (and one word in a comment of sign.rs that the public-tree
+# check forbids), and the lints as crate attributes.
+[package]
+name = "norse-update"
+description = "Self-update for AppImage apps: asks GitHub Releases for the newest release when the person presses a button, verifies an Ed25519-signed SHA256SUMS, downloads, checks and swaps the AppImage atomically. No telemetry. Also the release signing tool (feature `sign`)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+# The original is "MIT OR Apache-2.0"; it is taken here under MIT, the licence of this repository.
+license = "MIT"
+
+[features]
+# The release signing tool `norse-release` (keygen, pubkey, sign, verify). The app never enables it.
+sign = ["dep:getrandom", "dep:zeroize"]
+
+[[bin]]
+name = "norse-release"
+path = "src/bin/norse-release.rs"
+required-features = ["sign"]
+
+[dependencies]
+# BSD-3-Clause. Verification only unless `sign` is on (signing needs no extra feature).
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+base64 = "0.22"
+sha2 = "0.10"
+serde.workspace = true
+serde_json.workspace = true
+# HTTPS client (MIT OR Apache-2.0). `rustls` = rustls with the ring provider and the Mozilla root certificates (webpki-roots,
+# CDLA-Permissive-2.0), so the AppImage does not depend on where a distribution keeps its certificates. No gzip, no cookies, no JSON helper.
+# This crate is the only one in the workspace allowed to make a network request (crates/sf-guards/tests/network.rs).
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+# Only the signing tool.
+getrandom = { version = "0.3", optional = true }
+zeroize = { version = "1", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+norse-update = { path = ".", features = ["sign"] }
+
+# The workspace's lints (unsafe code forbidden, crates/sf-guards/tests/no_unsafe.rs); the stricter clippy
+# lints of the original are crate attributes in src/lib.rs and src/bin/norse-release.rs.
+[lints]
+workspace = true

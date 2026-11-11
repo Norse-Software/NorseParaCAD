@@ -1,0 +1,49 @@
+{
+  "bodies": 1,
+  "feature_count": 4,
+  "features": [
+    "primitive",
+    "primitive",
+    "primitive",
+    "primitive"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Glass",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 5159680.0,
+    "bbox": [
+      812.0000002,
+      572.0000002,
+      960.0000002
+    ],
+    "bbox_max": [
+      636.0000001,
+      716.0000001,
+      2020.0000001
+    ],
+    "bbox_min": [
+      -176.0000001,
+      143.9999999,
+      1059.9999999
+    ],
+    "centre": [
+      218.307692308,
+      430.0,
+      1540.0
+    ],
+    "edges": 48,
+    "faces": 20,
+    "volume_mm3": 39936000.0
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Cab Glazing.pdat"
+}

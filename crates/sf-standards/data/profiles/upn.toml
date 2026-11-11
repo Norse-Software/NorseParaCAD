@@ -1,0 +1,27 @@
+# UPN channels (the same sizes are in EN 10365). The part makes the flanges parallel, as
+# thick as tf.
+# The radii are not modelled by the part (see sf_standards::parts).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "upn"
+name = "Channel UPN (taper flanges)"
+standard = "DIN 1026-1"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "h", unit = "mm", what = "height" },
+  { name = "b", unit = "mm", what = "flange width" },
+  { name = "tw", unit = "mm", what = "web thickness" },
+  { name = "tf", unit = "mm", what = "flange thickness (half way along the flange)" },
+]
+
+rows = [
+  { size = "80", h = 80.0, b = 45.0, tw = 6.0, tf = 8.0, source = ["din1026-1"], licence = "facts", verified = "unverified" },
+  { size = "100", h = 100.0, b = 50.0, tw = 6.0, tf = 8.5, source = ["din1026-1"], licence = "facts", verified = "unverified" },
+  { size = "120", h = 120.0, b = 55.0, tw = 7.0, tf = 9.0, source = ["din1026-1"], licence = "facts", verified = "unverified" },
+  { size = "140", h = 140.0, b = 60.0, tw = 7.0, tf = 10.0, source = ["din1026-1"], licence = "facts", verified = "unverified" },
+  { size = "160", h = 160.0, b = 65.0, tw = 7.5, tf = 10.5, source = ["din1026-1"], licence = "facts", verified = "unverified" },
+]

@@ -1,0 +1,36 @@
+# Hex head bolt, full thread. The heads of ISO 4014 and ISO 4017 are the same. e is the minimum of product
+# grade A up to M24 and of grade B for M30 (grade A is for d <= 24 only). l_min and l_max are
+# the range of nominal lengths; the lengths themselves are those of `bolt_lengths` in
+# series.toml.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso4017"
+name = "Hex head bolt, full thread"
+standard = "ISO 4017"
+group = "Bolts"
+lengths = "series"
+length_series = "bolt_lengths"
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter" },
+  { name = "s", unit = "mm", what = "across flats" },
+  { name = "k", unit = "mm", what = "head height" },
+  { name = "e", unit = "mm", what = "across corners (minimum)" },
+  { name = "l_min", unit = "mm", what = "shortest nominal length" },
+  { name = "l_max", unit = "mm", what = "longest nominal length" },
+]
+
+rows = [
+  { size = "M3", d = 3.0, s = 5.5, k = 2.0, e = 6.01, l_min = 6.0, l_max = 30.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M4", d = 4.0, s = 7.0, k = 2.8, e = 7.66, l_min = 8.0, l_max = 40.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M5", d = 5.0, s = 8.0, k = 3.5, e = 8.79, l_min = 10.0, l_max = 50.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M6", d = 6.0, s = 10.0, k = 4.0, e = 11.05, l_min = 12.0, l_max = 60.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M8", d = 8.0, s = 13.0, k = 5.3, e = 14.38, l_min = 16.0, l_max = 80.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M10", d = 10.0, s = 16.0, k = 6.4, e = 17.77, l_min = 20.0, l_max = 100.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M12", d = 12.0, s = 18.0, k = 7.5, e = 20.03, l_min = 25.0, l_max = 120.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M16", d = 16.0, s = 24.0, k = 10.0, e = 26.75, l_min = 30.0, l_max = 150.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M20", d = 20.0, s = 30.0, k = 12.5, e = 33.53, l_min = 40.0, l_max = 150.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M24", d = 24.0, s = 36.0, k = 15.0, e = 39.98, l_min = 50.0, l_max = 150.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+  { size = "M30", d = 30.0, s = 46.0, k = 18.7, e = 50.85, l_min = 60.0, l_max = 200.0, source = ["iso4017"], licence = "facts", verified = "unverified" },
+]

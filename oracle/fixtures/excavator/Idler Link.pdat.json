@@ -1,0 +1,49 @@
+{
+  "bodies": 1,
+  "feature_count": 4,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 250360.808406,
+    "bbox": [
+      533.547911158,
+      70.0000002,
+      150.0000002
+    ],
+    "bbox_max": [
+      458.547911058,
+      35.0000001,
+      75.0000001
+    ],
+    "bbox_min": [
+      -75.0000001,
+      -35.0000001,
+      -75.0000001
+    ],
+    "centre": [
+      191.773955479,
+      1.03059629787e-15,
+      3.45063869753e-15
+    ],
+    "edges": 18,
+    "faces": 8,
+    "volume_mm3": 4250903.04606
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Idler Link.pdat"
+}

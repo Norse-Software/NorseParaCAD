@@ -1,0 +1,57 @@
+[package]
+name = "sf-gui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "sf_gui"
+
+[[bin]]
+name = "norseparacad"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.36"
+egui_dock = "0.21"
+egui-file-dialog = "0.15"
+sf-viewport = { path = "../sf-viewport" }
+sf-nav = { path = "../sf-nav" }
+sf-spacemouse = { path = "../sf-spacemouse" }
+sf-kernel = { path = "../sf-kernel" }
+sf-sketch = { path = "../sf-sketch" }
+sf-render = { path = "../sf-render" }
+sf-core = { path = "../sf-core" }
+sf-io = { path = "../sf-io" }
+sf-part = { path = "../sf-part" }
+sf-assembly = { path = "../sf-assembly" }
+sf-cam = { path = "../sf-cam" }
+sf-bridge = { path = "../sf-bridge" }
+sf-sculpt = { path = "../sf-sculpt" }
+sf-icons = { path = "../sf-icons" }
+sf-mcp = { path = "../sf-mcp" }
+sf-script = { path = "../sf-script" }
+sf-standards = { path = "../sf-standards" }
+sf-netgen = { path = "../sf-netgen" }
+sf-analysis = { path = "../sf-analysis" }
+# Check for updates (only when the person presses the button); never with the feature `sign`
+sf-update = { path = "../sf-update" }
+norse-update = { path = "../norse-update" }
+serde_json.workspace = true
+raw-window-handle = "0.6"
+base64 = "0.22"
+
+[dev-dependencies]
+# test release keys for the update card (signing is never in the program itself)
+norse-update = { path = "../norse-update", features = ["sign"] }
+tempfile = "3"
+sf-print = { path = "../sf-print" }
+egui_kittest = { version = "0.36", features = ["snapshot"] }
+tokio = { version = "1", features = ["rt", "time"] }
+png = "0.18"
+image = { version = "0.25", default-features = false }
+# the advance widths of the bundled font, to check the width of a text
+ttf-parser = "0.25"
+
+[lints]
+workspace = true

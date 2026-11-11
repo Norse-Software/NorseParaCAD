@@ -1,0 +1,1527 @@
+{
+ "shapes": {
+  "box": {
+   "source": {
+    "volume": 6000.0,
+    "area": 2200.0,
+    "centre": [
+     5.0,
+     10.0,
+     15.0
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     10.0000001,
+     20.0000001,
+     30.0000001
+    ],
+    "faces": 6,
+    "edges": 12,
+    "vertices": 8,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 6000.0,
+     "area": 2200.0,
+     "centre": [
+      5.0,
+      10.0,
+      15.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      10.0000001,
+      20.0000001,
+      30.0000001
+     ],
+     "faces": 6,
+     "edges": 12,
+     "vertices": 8,
+     "solids": 1
+    },
+    "body_sha256": "0f9bfa6b99688a694f48f3bfd578306df1f9b4e5544aa6dcff8baf6b1b1ef934",
+    "bytes": 15416
+   },
+   "iges": {
+    "read_back": {
+     "volume": 6000.0,
+     "area": 2200.0,
+     "centre": [
+      5.0,
+      10.0,
+      15.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      10.0000001,
+      20.0000001,
+      30.0000001
+     ],
+     "faces": 6,
+     "edges": 24,
+     "vertices": 24,
+     "solids": 0
+    },
+    "body_sha256": "acbfda513438616f819eac792853d6074cf8419cc9b7493dbe4bad9eeaaabbc5",
+    "bytes": 12393
+   },
+   "brep": {
+    "read_back": {
+     "volume": 6000.0,
+     "area": 2200.0,
+     "centre": [
+      5.0,
+      10.0,
+      15.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      10.0000001,
+      20.0000001,
+      30.0000001
+     ],
+     "faces": 6,
+     "edges": 12,
+     "vertices": 8,
+     "solids": 1
+    },
+    "body_sha256": "1156c9306f8c1ca6e859f2254b8aa4f577a93045c5c651fd6575f8f3338d598f",
+    "bytes": 2565
+   },
+   "stl": {
+    "bytes": 684,
+    "triangles": 12,
+    "consistent": true,
+    "sha256": "199a683573665694fc48d8be3a7c0ff23439812e0efefa498bb62b8524e6e5fc"
+   },
+   "stl_ascii": {
+    "facets": 12,
+    "bytes": 3052
+   }
+  },
+  "cylinder": {
+   "source": {
+    "volume": 7068.58347058,
+    "area": 2238.38476568,
+    "centre": [
+     1.0,
+     2.0,
+     23.0
+    ],
+    "bbox_min": [
+     -6.5000001,
+     -5.5000001,
+     2.9999999
+    ],
+    "bbox_max": [
+     8.5000001,
+     9.5000001,
+     43.0000001
+    ],
+    "faces": 3,
+    "edges": 3,
+    "vertices": 2,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 7068.58347058,
+     "area": 2238.38476568,
+     "centre": [
+      1.0,
+      2.0,
+      23.0
+     ],
+     "bbox_min": [
+      -6.5000001,
+      -5.5000001,
+      2.9999999
+     ],
+     "bbox_max": [
+      8.5000001,
+      9.5000001,
+      43.0000001
+     ],
+     "faces": 3,
+     "edges": 3,
+     "vertices": 2,
+     "solids": 1
+    },
+    "body_sha256": "332325fffb331e9e7d9a7f849e85f23b8173062d6e331fa74545d9f079c246f9",
+    "bytes": 5613
+   },
+   "iges": {
+    "read_back": {
+     "volume": 4712.38898038,
+     "area": 2238.38476563,
+     "centre": [
+      0.0625,
+      1.99999999996,
+      23.0
+     ],
+     "bbox_min": [
+      -6.5000001,
+      -5.5000001,
+      2.9999999
+     ],
+     "bbox_max": [
+      8.5000001,
+      9.5000001,
+      43.0000001
+     ],
+     "faces": 3,
+     "edges": 6,
+     "vertices": 4,
+     "solids": 0
+    },
+    "body_sha256": "05093eb5522189c53239c2a6788e1dd8b259822c092215d161c3b7248bbf6187",
+    "bytes": 7533
+   },
+   "brep": {
+    "read_back": {
+     "volume": 7068.58347058,
+     "area": 2238.38476568,
+     "centre": [
+      1.0,
+      2.0,
+      23.0
+     ],
+     "bbox_min": [
+      -6.5000001,
+      -5.5000001,
+      2.9999999
+     ],
+     "bbox_max": [
+      8.5000001,
+      9.5000001,
+      43.0000001
+     ],
+     "faces": 3,
+     "edges": 3,
+     "vertices": 2,
+     "solids": 1
+    },
+    "body_sha256": "34dfce99cc31e85f4e2df9123442efdc02d5c07495acffa83dbe5c6ea7fe62af",
+    "bytes": 1069
+   },
+   "stl": {
+    "bytes": 8284,
+    "triangles": 164,
+    "consistent": true,
+    "sha256": "de8260dd12775aa84c0f4eb8dd9b66d9f42fdc89c513306f1ddcd2e5096a954a"
+   },
+   "stl_ascii": {
+    "facets": 164,
+    "bytes": 41508
+   }
+  },
+  "sphere": {
+   "source": {
+    "volume": 8181.23086872,
+    "area": 1963.49540849,
+    "centre": [
+     3.0,
+     4.0,
+     5.0
+    ],
+    "bbox_min": [
+     -9.5000001,
+     -8.5000001,
+     -7.5000001
+    ],
+    "bbox_max": [
+     15.5000001,
+     16.5000001,
+     17.5000001
+    ],
+    "faces": 1,
+    "edges": 3,
+    "vertices": 2,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 8181.23086872,
+     "area": 1963.49540849,
+     "centre": [
+      3.0,
+      4.0,
+      5.0
+     ],
+     "bbox_min": [
+      -9.5000001,
+      -8.5000001,
+      -7.5000001
+     ],
+     "bbox_max": [
+      15.5000001,
+      16.5000001,
+      17.5000001
+     ],
+     "faces": 1,
+     "edges": 3,
+     "vertices": 2,
+     "solids": 1
+    },
+    "body_sha256": "af67408dd832b14c280a075852a5bbd1a35d9a9620fa890c828608108d9b48be",
+    "bytes": 2091
+   },
+   "iges": {
+    "read_back": {
+     "volume": 8181.23086849,
+     "area": 1963.49540844,
+     "centre": [
+      2.99999999979,
+      4.0,
+      5.0
+     ],
+     "bbox_min": [
+      -9.5000001,
+      -8.5000001,
+      -7.5000001
+     ],
+     "bbox_max": [
+      15.5000001,
+      16.5000001,
+      17.5000001
+     ],
+     "faces": 1,
+     "edges": 4,
+     "vertices": 2,
+     "solids": 0
+    },
+    "body_sha256": "92366882bc0571053e71b436ee0668aa43a62e7ad09eafd971046d436c17e20b",
+    "bytes": 4374
+   },
+   "brep": {
+    "read_back": {
+     "volume": 8181.23086872,
+     "area": 1963.49540849,
+     "centre": [
+      3.0,
+      4.0,
+      5.0
+     ],
+     "bbox_min": [
+      -9.5000001,
+      -8.5000001,
+      -7.5000001
+     ],
+     "bbox_max": [
+      15.5000001,
+      16.5000001,
+      17.5000001
+     ],
+     "faces": 1,
+     "edges": 3,
+     "vertices": 2,
+     "solids": 1
+    },
+    "body_sha256": "5ee06da29195889d545946ad6c6251a720c5b727287ea17e776d522413250bb8",
+    "bytes": 846
+   },
+   "stl": {
+    "bytes": 127884,
+    "triangles": 2556,
+    "consistent": true,
+    "sha256": "e7497b0db427ba5a44a82ff60e0b3e6abe2290054133e1e14c04d71c38d7db3f"
+   },
+   "stl_ascii": {
+    "facets": 2556,
+    "bytes": 646684
+   }
+  },
+  "torus": {
+   "source": {
+    "volume": 6316.5468167,
+    "area": 3158.27340835,
+    "centre": [
+     -7.1054273576e-15,
+     1.8766031911e-15,
+     -5.27371884621e-16
+    ],
+    "bbox_min": [
+     -25.977412907,
+     -25.977412907,
+     -4.0000001
+    ],
+    "bbox_max": [
+     25.977412907,
+     25.977412907,
+     4.0000001
+    ],
+    "faces": 1,
+    "edges": 2,
+    "vertices": 1,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 6316.5468167,
+     "area": 3158.27340835,
+     "centre": [
+      7.709388683e-13,
+      9.32913620169e-16,
+      -2.16384315767e-16
+     ],
+     "bbox_min": [
+      -25.977412907,
+      -25.977412907,
+      -4.0000001
+     ],
+     "bbox_max": [
+      25.977412907,
+      25.977412907,
+      4.0000001
+     ],
+     "faces": 1,
+     "edges": 2,
+     "vertices": 1,
+     "solids": 1
+    },
+    "body_sha256": "b3505725adb012a04b100a985ec8a0ce08b61472126a95514d030a712fc73514",
+    "bytes": 4143
+   },
+   "iges": {
+    "read_back": {
+     "volume": 6316.54681572,
+     "area": 3158.27340815,
+     "centre": [
+      7.43192174468e-11,
+      -4.75692082731e-16,
+      -1.75419510726e-17
+     ],
+     "bbox_min": [
+      -24.0000001,
+      -24.0000001,
+      -4.0000001
+     ],
+     "bbox_max": [
+      24.0000001,
+      24.0000001,
+      4.0000001
+     ],
+     "faces": 1,
+     "edges": 4,
+     "vertices": 1,
+     "solids": 0
+    },
+    "body_sha256": "95d03725d4eaedabeb8b3bad29c6ea7a89f2647d03ab121bfb8ff5ef5ad827e8",
+    "bytes": 5346
+   },
+   "brep": {
+    "read_back": {
+     "volume": 6316.5468167,
+     "area": 3158.27340835,
+     "centre": [
+      -7.1054273576e-15,
+      2.35399909169e-15,
+      -3.86013898778e-16
+     ],
+     "bbox_min": [
+      -25.977412907,
+      -25.977412907,
+      -4.0000001
+     ],
+     "bbox_max": [
+      25.977412907,
+      25.977412907,
+      4.0000001
+     ],
+     "faces": 1,
+     "edges": 2,
+     "vertices": 1,
+     "solids": 1
+    },
+    "body_sha256": "36e9d410f065122a646e299493f00b5b1413ec460f7ee657f4090cc66aa17fe4",
+    "bytes": 803
+   },
+   "stl": {
+    "bytes": 289884,
+    "triangles": 5796,
+    "consistent": true,
+    "sha256": "e9b9f5226ba37200c42f95829ec898a5f910a61f53792912aa86b0fe869d9edb"
+   },
+   "stl_ascii": {
+    "facets": 5796,
+    "bytes": 1466404
+   }
+  },
+  "cone_point": {
+   "source": {
+    "volume": 1256.63706144,
+    "area": 804.89172545,
+    "centre": [
+     1.13533238313e-16,
+     3.0,
+     5.0
+    ],
+    "bbox_min": [
+     -10.0000001,
+     -1e-07,
+     -5.0000001
+    ],
+    "bbox_max": [
+     10.0000001,
+     12.0000001,
+     15.0000001
+    ],
+    "faces": 2,
+    "edges": 3,
+    "vertices": 2,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 1256.63706144,
+     "area": 804.891725449,
+     "centre": [
+      1.7369850403e-16,
+      3.0,
+      5.0
+     ],
+     "bbox_min": [
+      -10.0000001,
+      -1e-07,
+      -5.0000001
+     ],
+     "bbox_max": [
+      10.0000001,
+      12.0000001,
+      15.0000001
+     ],
+     "faces": 2,
+     "edges": 3,
+     "vertices": 2,
+     "solids": 1
+    },
+    "body_sha256": "e504a12cd0b6994bc2141ae0a827b1a55bd5435428c581410f8dfa66ef79ef7e",
+    "bytes": 4423
+   },
+   "iges": {
+    "read_back": {
+     "volume": 628.318530718,
+     "area": 804.891725436,
+     "centre": [
+      1.12238229489e-10,
+      4.5,
+      3.75
+     ],
+     "bbox_min": [
+      -10.0000001,
+      -1e-07,
+      -5.0000001
+     ],
+     "bbox_max": [
+      10.0000001,
+      12.0000001,
+      15.0000001
+     ],
+     "faces": 2,
+     "edges": 5,
+     "vertices": 3,
+     "solids": 0
+    },
+    "body_sha256": "d49fc1c964070afd9bf94003870ce9c119c3cea2d73f98b0e4a4d62683d95c78",
+    "bytes": 5589
+   },
+   "brep": {
+    "read_back": {
+     "volume": 1256.63706144,
+     "area": 804.89172545,
+     "centre": [
+      1.89053704517e-17,
+      3.0,
+      5.0
+     ],
+     "bbox_min": [
+      -10.0000001,
+      -1e-07,
+      -5.0000001
+     ],
+     "bbox_max": [
+      10.0000001,
+      12.0000001,
+      15.0000001
+     ],
+     "faces": 2,
+     "edges": 3,
+     "vertices": 2,
+     "solids": 1
+    },
+    "body_sha256": "9532f8873b0b6a0776f9ee5873e6a782689805995168f3ef131060beddaef3b9",
+    "bytes": 1012
+   },
+   "stl": {
+    "bytes": 17334,
+    "triangles": 345,
+    "consistent": true,
+    "sha256": "809eddde374820121c8aec727b5bc3722b21c9531c5f32160ce316ac6c994c06"
+   },
+   "stl_ascii": {
+    "facets": 345,
+    "bytes": 87301
+   }
+  },
+  "cut_hole": {
+   "source": {
+    "volume": 58869.0266447,
+    "area": 15350.7964474,
+    "centre": [
+     50.3842337541,
+     30.0,
+     5.0
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     100.0000001,
+     60.0000001,
+     10.0000001
+    ],
+    "faces": 7,
+    "edges": 15,
+    "vertices": 10,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 58869.0266447,
+     "area": 15350.7964474,
+     "centre": [
+      50.3842337541,
+      30.0,
+      5.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      100.0000001,
+      60.0000001,
+      10.0000001
+     ],
+     "faces": 7,
+     "edges": 15,
+     "vertices": 10,
+     "solids": 1
+    },
+    "body_sha256": "bf2059089588e904b0733a21cae9159d995d3890383aeeaa467538c951020456",
+    "bytes": 19043
+   },
+   "iges": {
+    "read_back": {
+     "volume": -753.982236862,
+     "area": 15350.7964474,
+     "centre": [
+      29.25,
+      30.0,
+      5.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1.00000015099e-07
+     ],
+     "bbox_max": [
+      100.0000001,
+      60.0000001,
+      10.0000001
+     ],
+     "faces": 7,
+     "edges": 30,
+     "vertices": 28,
+     "solids": 0
+    },
+    "body_sha256": "afbc493041af317be8c7042e26ce0fc5f6d2646c5d249ae083d3ad775cd3eac4",
+    "bytes": 18306
+   },
+   "brep": {
+    "read_back": {
+     "volume": 58869.0266447,
+     "area": 15350.7964474,
+     "centre": [
+      50.3842337541,
+      30.0,
+      5.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      100.0000001,
+      60.0000001,
+      10.0000001
+     ],
+     "faces": 7,
+     "edges": 15,
+     "vertices": 10,
+     "solids": 1
+    },
+    "body_sha256": "7459e9f12f1212ab65dacd27cf1cd602b92c080e905a681cb59940b24526c9ce",
+    "bytes": 3348
+   },
+   "stl": {
+    "bytes": 9284,
+    "triangles": 184,
+    "consistent": true,
+    "sha256": "a2bf385817f55d0a7508d26f8a61a7b0090aece7c0a7d7ebe2864d2d53983d14"
+   },
+   "stl_ascii": {
+    "facets": 184,
+    "bytes": 46568
+   }
+  },
+  "fillet_top_edges": {
+   "source": {
+    "volume": 23768.2300165,
+    "area": 5030.03534541,
+    "centre": [
+     20.0,
+     15.0,
+     10.0
+    ],
+    "bbox_min": [
+     -1.00000000444e-07,
+     -1e-07,
+     -1.00000000444e-07
+    ],
+    "bbox_max": [
+     40.0000001,
+     30.0000001,
+     20.0000001
+    ],
+    "faces": 10,
+    "edges": 24,
+    "vertices": 16,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 23768.2300165,
+     "area": 5030.03534541,
+     "centre": [
+      20.0,
+      15.0,
+      10.0
+     ],
+     "bbox_min": [
+      -1.00000000444e-07,
+      -1e-07,
+      -1.00000000444e-07
+     ],
+     "bbox_max": [
+      40.0000001,
+      30.0000001,
+      20.0000001
+     ],
+     "faces": 10,
+     "edges": 24,
+     "vertices": 16,
+     "solids": 1
+    },
+    "body_sha256": "a31855692bc712cf7d0b922361ff2c3a0b958d7fbf88a51287830f2333b2b66f",
+    "bytes": 31847
+   },
+   "iges": {
+    "read_back": {
+     "volume": 205.486677683,
+     "area": 5030.03534548,
+     "centre": [
+      20.0,
+      15.0,
+      10.0
+     ],
+     "bbox_min": [
+      -1.00000000444e-07,
+      -1.00000010812e-07,
+      -1.00000000444e-07
+     ],
+     "bbox_max": [
+      40.0000001,
+      30.0000001,
+      20.0000001
+     ],
+     "faces": 10,
+     "edges": 48,
+     "vertices": 48,
+     "solids": 0
+    },
+    "body_sha256": "2c54e644318b0ce3dbd7edd26e7b5e0fc8d2a107c3245a64d86e8c84a73638fd",
+    "bytes": 34101
+   },
+   "brep": {
+    "read_back": {
+     "volume": 23768.2300165,
+     "area": 5030.03534541,
+     "centre": [
+      20.0,
+      15.0,
+      10.0
+     ],
+     "bbox_min": [
+      -1.00000000444e-07,
+      -1e-07,
+      -1.00000000444e-07
+     ],
+     "bbox_max": [
+      40.0000001,
+      30.0000001,
+      20.0000001
+     ],
+     "faces": 10,
+     "edges": 24,
+     "vertices": 16,
+     "solids": 1
+    },
+    "body_sha256": "286270db961d3b539c849d08ae4ca22be21f65e3617598026c9d417f50429a25",
+    "bytes": 7034
+   },
+   "stl": {
+    "bytes": 9484,
+    "triangles": 188,
+    "consistent": true,
+    "sha256": "af0a07f018d17dda13a778f1e23c4f612928cdf44a4ade6b740145c77c975c28"
+   },
+   "stl_ascii": {
+    "facets": 188,
+    "bytes": 47580
+   }
+  },
+  "shell_open_top": {
+   "source": {
+    "volume": 7152.0,
+    "area": 7432.0,
+    "centre": [
+     20.0,
+     15.0,
+     7.64429530201
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     40.0000001,
+     30.0000001,
+     20.0000001
+    ],
+    "faces": 11,
+    "edges": 24,
+    "vertices": 16,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 7152.0,
+     "area": 7432.0,
+     "centre": [
+      20.0,
+      15.0,
+      7.64429530201
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      40.0000001,
+      30.0000001,
+      20.0000001
+     ],
+     "faces": 11,
+     "edges": 24,
+     "vertices": 16,
+     "solids": 1
+    },
+    "body_sha256": "1877f8be155a4bd463fc3e98535d94ca6b59cc552628b652c257afd1182213bd",
+    "bytes": 30188
+   },
+   "iges": {
+    "read_back": {
+     "volume": 7152.0,
+     "area": 7432.0,
+     "centre": [
+      20.0,
+      15.0,
+      7.64429530201
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      40.0000001,
+      30.0000001,
+      20.0000001
+     ],
+     "faces": 11,
+     "edges": 48,
+     "vertices": 48,
+     "solids": 0
+    },
+    "body_sha256": "8535f4f3acfed804ce4f0ffcfe342a43094670e46a807f3881468df7b376e0e0",
+    "bytes": 23571
+   },
+   "brep": {
+    "read_back": {
+     "volume": 7152.0,
+     "area": 7432.0,
+     "centre": [
+      20.0,
+      15.0,
+      7.64429530201
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      40.0000001,
+      30.0000001,
+      20.0000001
+     ],
+     "faces": 11,
+     "edges": 24,
+     "vertices": 16,
+     "solids": 1
+    },
+    "body_sha256": "248c7598fccf275ff05845b01389d207f41f5af10b580cff3794427d2d7b060c",
+    "bytes": 5586
+   },
+   "stl": {
+    "bytes": 1484,
+    "triangles": 28,
+    "consistent": true,
+    "sha256": "c946c2c98cd982cd73ed870a47d9631c16836fe56afa60409a21eb1e2538f344"
+   },
+   "stl_ascii": {
+    "facets": 28,
+    "bytes": 7100
+   }
+  },
+  "revolve_partial": {
+   "source": {
+    "volume": 3926.99081699,
+    "area": 1608.996939,
+    "centre": [
+     8.77727322568,
+     10.4603468999,
+     7.5
+    ],
+    "bbox_min": [
+     -3.47296365334,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     20.0000001,
+     20.0000001,
+     15.0000001
+    ],
+    "faces": 6,
+    "edges": 12,
+    "vertices": 8,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 3926.99081699,
+     "area": 1608.996939,
+     "centre": [
+      8.77727322568,
+      10.4603468999,
+      7.5
+     ],
+     "bbox_min": [
+      -3.47296365334,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      20.0000001,
+      20.0000001,
+      15.0000001
+     ],
+     "faces": 6,
+     "edges": 12,
+     "vertices": 8,
+     "solids": 1
+    },
+    "body_sha256": "de7b8a646e650a48f4967d5b55444400f23d30a9baf4f7d862c20e9df3626693",
+    "bytes": 16175
+   },
+   "iges": {
+    "read_back": {
+     "volume": 1140.78224871,
+     "area": 1608.99693899,
+     "centre": [
+      12.0928918473,
+      14.4117473145,
+      7.5
+     ],
+     "bbox_min": [
+      -3.47296365699,
+      -1.00290188103e-07,
+      -1.00000006201e-07
+     ],
+     "bbox_max": [
+      20.0000001,
+      20.0000001,
+      15.0000001
+     ],
+     "faces": 6,
+     "edges": 24,
+     "vertices": 24,
+     "solids": 0
+    },
+    "body_sha256": "bae2c45b78e52c90fe559d34f9be3f6b6d4d337441c4bfe6bb027a5bc2148ae6",
+    "bytes": 17658
+   },
+   "brep": {
+    "read_back": {
+     "volume": 3926.99081699,
+     "area": 1608.996939,
+     "centre": [
+      8.77727322568,
+      10.4603468999,
+      7.5
+     ],
+     "bbox_min": [
+      -3.47296365334,
+      -1e-07,
+      -1.00000001776e-07
+     ],
+     "bbox_max": [
+      20.0000001,
+      20.0000001,
+      15.0000001
+     ],
+     "faces": 6,
+     "edges": 12,
+     "vertices": 8,
+     "solids": 1
+    },
+    "body_sha256": "10f50c6d33cc9794e970b255d083a77027057ddc13dfc6176194473684501520",
+    "bytes": 2496
+   },
+   "stl": {
+    "bytes": 6484,
+    "triangles": 128,
+    "consistent": true,
+    "sha256": "c939a9db5ec3684ba862a4f8a7bf4506dda8c4bca1ccf9c1040310ec1f7a1831"
+   },
+   "stl_ascii": {
+    "facets": 128,
+    "bytes": 32400
+   }
+  },
+  "two_holes_then_boss": {
+   "source": {
+    "volume": 64121.7695615,
+    "area": 16167.6105373,
+    "centre": [
+     50.0,
+     30.0,
+     5.85543814693
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -4.0000001
+    ],
+    "bbox_max": [
+     100.0000001,
+     60.0000001,
+     24.0000001
+    ],
+    "faces": 10,
+    "edges": 26,
+    "vertices": 16,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 64121.7695615,
+     "area": 16167.6105373,
+     "centre": [
+      50.0,
+      30.0,
+      5.85543814693
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -4.0000001
+     ],
+     "bbox_max": [
+      100.0000001,
+      60.0000001,
+      24.0000001
+     ],
+     "faces": 10,
+     "edges": 26,
+     "vertices": 16,
+     "solids": 1
+    },
+    "body_sha256": "11303f1272dc10299856f89df9a5e31df79249c73b51e9203f503395a0cebc5d",
+    "bytes": 30209
+   },
+   "iges": {
+    "read_back": {
+     "volume": 3525.28583604,
+     "area": 16167.6105371,
+     "centre": [
+      49.958569684,
+      30.0,
+      18.7331749061
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -4.0000001
+     ],
+     "bbox_max": [
+      100.0000001,
+      60.0000001,
+      24.0000001
+     ],
+     "faces": 10,
+     "edges": 50,
+     "vertices": 43,
+     "solids": 0
+    },
+    "body_sha256": "bd77b26e38d420ff46410e1cf059a5f6e918fe71478351a231ea1b29c2c0cfe7",
+    "bytes": 37908
+   },
+   "brep": {
+    "read_back": {
+     "volume": 64121.7695615,
+     "area": 16167.6105373,
+     "centre": [
+      50.0,
+      30.0,
+      5.85543814693
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -4.0000001
+     ],
+     "bbox_max": [
+      100.0000001,
+      60.0000001,
+      24.0000001
+     ],
+     "faces": 10,
+     "edges": 26,
+     "vertices": 16,
+     "solids": 1
+    },
+    "body_sha256": "c798e95a218cf6a0314100b7878d718e478c294c0c4ae725c5f2c2264d38caa5",
+    "bytes": 6393
+   },
+   "stl": {
+    "bytes": 131484,
+    "triangles": 2628,
+    "consistent": true,
+    "sha256": "e8f0a0eadaeb1013e0304d08a544df75c9601d9309009814e37cc8449a0373ce"
+   },
+   "stl_ascii": {
+    "facets": 2628,
+    "bytes": 664900
+   }
+  },
+  "compound_two_boxes": {
+   "source": {
+    "volume": 1125.0,
+    "area": 750.0,
+    "centre": [
+     9.16666666667,
+     4.72222222222,
+     4.72222222222
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     45.0000001,
+     10.0000001,
+     10.0000001
+    ],
+    "faces": 12,
+    "edges": 24,
+    "vertices": 16,
+    "solids": 2
+   },
+   "step": {
+    "read_back": {
+     "volume": 1125.0,
+     "area": 750.0,
+     "centre": [
+      9.16666666667,
+      4.72222222222,
+      4.72222222222
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      45.0000001,
+      10.0000001,
+      10.0000001
+     ],
+     "faces": 12,
+     "edges": 24,
+     "vertices": 16,
+     "solids": 2
+    },
+    "body_sha256": "64dcc3c7958eabcf51a82be94f676dba7208fe887ba77480b96bef9870291808",
+    "bytes": 32548
+   },
+   "iges": {
+    "read_back": {
+     "volume": 1125.0,
+     "area": 750.0,
+     "centre": [
+      9.16666666667,
+      4.72222222222,
+      4.72222222222
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      45.0000001,
+      10.0000001,
+      10.0000001
+     ],
+     "faces": 12,
+     "edges": 48,
+     "vertices": 48,
+     "solids": 0
+    },
+    "body_sha256": "41de516851c5d6d2ec1c44643869e5e2c301c5e54a928a5f6a29a04095e14add",
+    "bytes": 24543
+   },
+   "brep": {
+    "read_back": {
+     "volume": 1125.0,
+     "area": 750.0,
+     "centre": [
+      9.16666666667,
+      4.72222222222,
+      4.72222222222
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      45.0000001,
+      10.0000001,
+      10.0000001
+     ],
+     "faces": 12,
+     "edges": 24,
+     "vertices": 16,
+     "solids": 2
+    },
+    "body_sha256": "21c3c70971172ba712259cfb676f20047339d8f080e211755266830bbd5581c4",
+    "bytes": 4974
+   },
+   "stl": {
+    "bytes": 1284,
+    "triangles": 24,
+    "consistent": true,
+    "sha256": "65b5d2fb47b165eff51a480b33ff4a862c801c9365564a6906cd8bed1787600e"
+   },
+   "stl_ascii": {
+    "facets": 24,
+    "bytes": 6088
+   }
+  },
+  "extrude_lshape": {
+   "source": {
+    "volume": 15300.0,
+    "area": 5470.0,
+    "centre": [
+     23.3333333333,
+     18.3333333333,
+     4.25
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     60.0000001,
+     50.0000001,
+     8.5000001
+    ],
+    "faces": 8,
+    "edges": 18,
+    "vertices": 12,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 15300.0,
+     "area": 5470.0,
+     "centre": [
+      23.3333333333,
+      18.3333333333,
+      4.25
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      60.0000001,
+      50.0000001,
+      8.5000001
+     ],
+     "faces": 8,
+     "edges": 18,
+     "vertices": 12,
+     "solids": 1
+    },
+    "body_sha256": "343b93b49bdae1a9bdc7e8163cfce1ede23e1a12ed142bac4d03360118f1ee1c",
+    "bytes": 22454
+   },
+   "iges": {
+    "read_back": {
+     "volume": 15300.0,
+     "area": 5470.0,
+     "centre": [
+      23.3333333333,
+      18.3333333333,
+      4.25
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      60.0000001,
+      50.0000001,
+      8.5000001
+     ],
+     "faces": 8,
+     "edges": 36,
+     "vertices": 36,
+     "solids": 0
+    },
+    "body_sha256": "e118ebdef941cd201c83caa512f6d52b9d5df4eeb20f7b1d455ad2f31a892c3b",
+    "bytes": 17253
+   },
+   "brep": {
+    "read_back": {
+     "volume": 15300.0,
+     "area": 5470.0,
+     "centre": [
+      23.3333333333,
+      18.3333333333,
+      4.25
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      60.0000001,
+      50.0000001,
+      8.5000001
+     ],
+     "faces": 8,
+     "edges": 18,
+     "vertices": 12,
+     "solids": 1
+    },
+    "body_sha256": "abbb3f8219101f627e78852ebc3e8d2dd85e1039f3c1f78ed42564a0c7935e7b",
+    "bytes": 2237
+   },
+   "stl": {
+    "bytes": 1084,
+    "triangles": 20,
+    "consistent": true,
+    "sha256": "0d2720c60333eee2e3c97a3ca9e569f273b3cfed1db5e3171f7f941786d9c5b9"
+   },
+   "stl_ascii": {
+    "facets": 20,
+    "bytes": 5076
+   }
+  },
+  "join_seam_unified": {
+   "source": {
+    "volume": 16000.0,
+    "area": 5200.0,
+    "centre": [
+     40.0,
+     10.0,
+     5.0
+    ],
+    "bbox_min": [
+     -1e-07,
+     -1e-07,
+     -1e-07
+    ],
+    "bbox_max": [
+     80.0000001,
+     20.0000001,
+     10.0000001
+    ],
+    "faces": 6,
+    "edges": 12,
+    "vertices": 8,
+    "solids": 1
+   },
+   "step": {
+    "read_back": {
+     "volume": 16000.0,
+     "area": 5200.0,
+     "centre": [
+      40.0,
+      10.0,
+      5.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      80.0000001,
+      20.0000001,
+      10.0000001
+     ],
+     "faces": 6,
+     "edges": 12,
+     "vertices": 8,
+     "solids": 1
+    },
+    "body_sha256": "acb5d65649a457bb3354d0c589aebfb8b4f28d8be1d2de876f67c56a8f44ed93",
+    "bytes": 15432
+   },
+   "iges": {
+    "read_back": {
+     "volume": 16000.0,
+     "area": 5200.0,
+     "centre": [
+      40.0,
+      10.0,
+      5.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      80.0000001,
+      20.0000001,
+      10.0000001
+     ],
+     "faces": 6,
+     "edges": 24,
+     "vertices": 24,
+     "solids": 0
+    },
+    "body_sha256": "31b9c5945ece8fdfaea1d31d2369532fe47caacc98ec127b3c861c65a7a0a05d",
+    "bytes": 12393
+   },
+   "brep": {
+    "read_back": {
+     "volume": 16000.0,
+     "area": 5200.0,
+     "centre": [
+      40.0,
+      10.0,
+      5.0
+     ],
+     "bbox_min": [
+      -1e-07,
+      -1e-07,
+      -1e-07
+     ],
+     "bbox_max": [
+      80.0000001,
+      20.0000001,
+      10.0000001
+     ],
+     "faces": 6,
+     "edges": 12,
+     "vertices": 8,
+     "solids": 1
+    },
+    "body_sha256": "9fa87c034d226455725103d316c74bbd3b1ecca87072239be6536863546ae80a",
+    "bytes": 2633
+   },
+   "stl": {
+    "bytes": 684,
+    "triangles": 12,
+    "consistent": true,
+    "sha256": "139c90bbaca3e0f73aca911d05cd03299ca6e2ad4f31506b4237ad1c6b6735ca"
+   },
+   "stl_ascii": {
+    "facets": 12,
+    "bytes": 3052
+   }
+  }
+ },
+ "errors": {
+  "read junk.step": "could not read STEP file",
+  "read empty.step": "could not read STEP file",
+  "read junk.iges": "IGES file contained no geometry",
+  "read empty.iges": "IGES file contained no geometry",
+  "read junk.brep": "could not read BREP file",
+  "read empty.brep": "could not read BREP file",
+  "read a.dxf": "unsupported import format: .dxf",
+  "read missing": "file not found: /old/project/oracle/io/_errors/nothing.step",
+  "write step": "could not write STEP file",
+  "write iges": "could not write IGES file",
+  "write stl": "could not write STL file",
+  "write brep": "could not write BREP file",
+  "write dxf": "unsupported export format: .dxf"
+ }
+}

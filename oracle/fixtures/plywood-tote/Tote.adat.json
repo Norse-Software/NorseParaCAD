@@ -1,0 +1,44 @@
+{
+  "constraints": 0,
+  "dof": 0,
+  "errors": [],
+  "kind": "assembly",
+  "manifest": {
+    "format": "DATUM",
+    "type": "assembly",
+    "units": "mm",
+    "version": 1
+  },
+  "missing": [],
+  "occurrences": 5,
+  "parameters": [],
+  "placed": 5,
+  "properties": {
+    "area_mm2": 337182.430724,
+    "bbox": [
+      300.009711396,
+      160.015838698,
+      200.015838698
+    ],
+    "bbox_max": [
+      300.001792048,
+      160.007919349,
+      200.007919349
+    ],
+    "bbox_min": [
+      -0.00791934875179,
+      -0.00791934875179,
+      -0.00791934875179
+    ],
+    "centre": [
+      149.259460174,
+      80.0,
+      67.3394070399
+    ],
+    "edges": 588,
+    "faces": 206,
+    "volume_mm3": 1359138.73988
+  },
+  "rebuild_ok": true,
+  "source": "examples/plywood-tote/Tote.adat"
+}

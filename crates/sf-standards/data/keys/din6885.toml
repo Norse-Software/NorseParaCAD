@@ -1,0 +1,36 @@
+# Form A (both ends round). shaft_from and shaft_to: the shafts the key is meant for (over
+# shaft_from, up to and including shaft_to). The chamfers of the edges are left out.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
+# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+id = "din6885"
+name = "Parallel key, form A (round ends)"
+standard = "DIN 6885-1"
+group = "Keys"
+lengths = "series"
+length_series = "key_lengths"
+
+columns = [
+  { name = "b", unit = "mm", what = "width" },
+  { name = "h", unit = "mm", what = "height" },
+  { name = "shaft_from", unit = "mm", what = "shaft diameter, over" },
+  { name = "shaft_to", unit = "mm", what = "shaft diameter, up to and including" },
+  { name = "l_min", unit = "mm", what = "shortest nominal length" },
+  { name = "l_max", unit = "mm", what = "longest nominal length" },
+]
+
+rows = [
+  { size = "2x2", b = 2.0, h = 2.0, shaft_from = 6.0, shaft_to = 8.0, l_min = 6.0, l_max = 20.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "3x3", b = 3.0, h = 3.0, shaft_from = 8.0, shaft_to = 10.0, l_min = 6.0, l_max = 36.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "4x4", b = 4.0, h = 4.0, shaft_from = 10.0, shaft_to = 12.0, l_min = 8.0, l_max = 45.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "5x5", b = 5.0, h = 5.0, shaft_from = 12.0, shaft_to = 17.0, l_min = 10.0, l_max = 56.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "6x6", b = 6.0, h = 6.0, shaft_from = 17.0, shaft_to = 22.0, l_min = 14.0, l_max = 70.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "8x7", b = 8.0, h = 7.0, shaft_from = 22.0, shaft_to = 30.0, l_min = 18.0, l_max = 90.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "10x8", b = 10.0, h = 8.0, shaft_from = 30.0, shaft_to = 38.0, l_min = 22.0, l_max = 110.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "12x8", b = 12.0, h = 8.0, shaft_from = 38.0, shaft_to = 44.0, l_min = 28.0, l_max = 140.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "14x9", b = 14.0, h = 9.0, shaft_from = 44.0, shaft_to = 50.0, l_min = 36.0, l_max = 160.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "16x10", b = 16.0, h = 10.0, shaft_from = 50.0, shaft_to = 58.0, l_min = 45.0, l_max = 180.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "18x11", b = 18.0, h = 11.0, shaft_from = 58.0, shaft_to = 65.0, l_min = 50.0, l_max = 200.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "20x12", b = 20.0, h = 12.0, shaft_from = 65.0, shaft_to = 75.0, l_min = 56.0, l_max = 220.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+  { size = "22x14", b = 22.0, h = 14.0, shaft_from = 75.0, shaft_to = 85.0, l_min = 63.0, l_max = 250.0, source = ["din6885-1"], licence = "facts", verified = "unverified" },
+]

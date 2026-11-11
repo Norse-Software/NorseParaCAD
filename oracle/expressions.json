@@ -1,0 +1,1580 @@
+{
+ "scope": {
+  "w": 100.0,
+  "h": 40.0,
+  "t": 3.0,
+  "n": 4.0,
+  "neg": -5.0,
+  "zero": 0.0,
+  "m": 7.0,
+  "in": 2.0,
+  "half": 0.5,
+  "big": 1e+300
+ },
+ "cases": [
+  {
+   "expression": "1",
+   "value": 1.0
+  },
+  {
+   "expression": "1.5",
+   "value": 1.5
+  },
+  {
+   "expression": ".5",
+   "value": 0.5
+  },
+  {
+   "expression": "5.",
+   "value": 5.0
+  },
+  {
+   "expression": "1e3",
+   "value": 1000.0
+  },
+  {
+   "expression": "1E-3",
+   "value": 0.001
+  },
+  {
+   "expression": "1_000",
+   "value": 1000.0
+  },
+  {
+   "expression": "0x10",
+   "value": 16.0
+  },
+  {
+   "expression": "0b101",
+   "value": 5.0
+  },
+  {
+   "expression": "0o17",
+   "value": 15.0
+  },
+  {
+   "expression": "True",
+   "value": 1.0
+  },
+  {
+   "expression": "False",
+   "value": 0.0
+  },
+  {
+   "expression": "1 + 2",
+   "value": 3.0
+  },
+  {
+   "expression": "2 - 5",
+   "value": -3.0
+  },
+  {
+   "expression": "3 * 4",
+   "value": 12.0
+  },
+  {
+   "expression": "7 / 2",
+   "value": 3.5
+  },
+  {
+   "expression": "7 // 2",
+   "value": 3.0
+  },
+  {
+   "expression": "-7 // 2",
+   "value": -4.0
+  },
+  {
+   "expression": "7 % 3",
+   "value": 1.0
+  },
+  {
+   "expression": "-7 % 3",
+   "value": 2.0
+  },
+  {
+   "expression": "7 % -3",
+   "value": -2.0
+  },
+  {
+   "expression": "7.5 // 2",
+   "value": 3.0
+  },
+  {
+   "expression": "7.5 % 2",
+   "value": 1.5
+  },
+  {
+   "expression": "2 ** 10",
+   "value": 1024.0
+  },
+  {
+   "expression": "2 ** -1",
+   "value": 0.5
+  },
+  {
+   "expression": "2 ** 0.5",
+   "value": 1.4142135623731
+  },
+  {
+   "expression": "-2 ** 2",
+   "value": -4.0
+  },
+  {
+   "expression": "(-2) ** 2",
+   "value": 4.0
+  },
+  {
+   "expression": "2 ** 3 ** 2",
+   "value": 512.0
+  },
+  {
+   "expression": "- - 3",
+   "value": 3.0
+  },
+  {
+   "expression": "+4",
+   "value": 4.0
+  },
+  {
+   "expression": "-(-4)",
+   "value": 4.0
+  },
+  {
+   "expression": "0 ** 0",
+   "value": 1.0
+  },
+  {
+   "expression": "w",
+   "value": 100.0
+  },
+  {
+   "expression": "w / 2",
+   "value": 50.0
+  },
+  {
+   "expression": "w / 2 - t",
+   "value": 47.0
+  },
+  {
+   "expression": "(w + h) * 2",
+   "value": 280.0
+  },
+  {
+   "expression": "w * h / (t + 1)",
+   "value": 1000.0
+  },
+  {
+   "expression": "w if n > 3 else h",
+   "value": 100.0
+  },
+  {
+   "expression": "w if n > 5 else h",
+   "value": 40.0
+  },
+  {
+   "expression": "1 if 0 else 2",
+   "value": 2.0
+  },
+  {
+   "expression": "1 < 2",
+   "value": 1.0
+  },
+  {
+   "expression": "2 < 1",
+   "value": 0.0
+  },
+  {
+   "expression": "1 < 2 < 3",
+   "value": 1.0
+  },
+  {
+   "expression": "1 < 3 < 2",
+   "value": 0.0
+  },
+  {
+   "expression": "1 == 1",
+   "value": 1.0
+  },
+  {
+   "expression": "1 != 1",
+   "value": 0.0
+  },
+  {
+   "expression": "2 >= 2",
+   "value": 1.0
+  },
+  {
+   "expression": "3 <= 2",
+   "value": 0.0
+  },
+  {
+   "expression": "(1 < 2) + (2 < 3)",
+   "value": 2.0
+  },
+  {
+   "expression": "True + True",
+   "value": 2.0
+  },
+  {
+   "expression": "abs(neg)",
+   "value": 5.0
+  },
+  {
+   "expression": "abs(-2.5)",
+   "value": 2.5
+  },
+  {
+   "expression": "sqrt(16)",
+   "value": 4.0
+  },
+  {
+   "expression": "sqrt(2)",
+   "value": 1.4142135623731
+  },
+  {
+   "expression": "pow(2, 8)",
+   "value": 256.0
+  },
+  {
+   "expression": "pow(2, -2)",
+   "value": 0.25
+  },
+  {
+   "expression": "max(1, 5, 3)",
+   "value": 5.0
+  },
+  {
+   "expression": "min(4, 2, 9)",
+   "value": 2.0
+  },
+  {
+   "expression": "max(neg, zero)",
+   "value": 0.0
+  },
+  {
+   "expression": "min((1, 2, 3))",
+   "value": 1.0
+  },
+  {
+   "expression": "max((1, 2), (1, 3))",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "hypot(3, 4)",
+   "value": 5.0
+  },
+  {
+   "expression": "hypot(1, 2, 2)",
+   "value": 3.0
+  },
+  {
+   "expression": "sign(neg)",
+   "value": -1.0
+  },
+  {
+   "expression": "sign(0)",
+   "value": 0.0
+  },
+  {
+   "expression": "sign(3)",
+   "value": 1.0
+  },
+  {
+   "expression": "floor(2.7)",
+   "value": 2.0
+  },
+  {
+   "expression": "floor(-2.7)",
+   "value": -3.0
+  },
+  {
+   "expression": "ceil(2.1)",
+   "value": 3.0
+  },
+  {
+   "expression": "ceil(-2.1)",
+   "value": -2.0
+  },
+  {
+   "expression": "round(2.5)",
+   "value": 2.0
+  },
+  {
+   "expression": "round(3.5)",
+   "value": 4.0
+  },
+  {
+   "expression": "round(-2.5)",
+   "value": -2.0
+  },
+  {
+   "expression": "round(2.675, 2)",
+   "value": 2.67
+  },
+  {
+   "expression": "round(1234.5678, -2)",
+   "value": 1200.0
+  },
+  {
+   "expression": "round(7.123456, 3)",
+   "value": 7.123
+  },
+  {
+   "expression": "exp(0)",
+   "value": 1.0
+  },
+  {
+   "expression": "exp(1)",
+   "value": 2.71828182845905
+  },
+  {
+   "expression": "ln(e)",
+   "value": 1.0
+  },
+  {
+   "expression": "ln(10)",
+   "value": 2.30258509299405
+  },
+  {
+   "expression": "log(1000)",
+   "value": 3.0
+  },
+  {
+   "expression": "log(100)",
+   "value": 2.0
+  },
+  {
+   "expression": "pi",
+   "value": 3.14159265358979
+  },
+  {
+   "expression": "e",
+   "value": 2.71828182845905
+  },
+  {
+   "expression": "pi * 2",
+   "value": 6.28318530717959
+  },
+  {
+   "expression": "sin(30)",
+   "value": 0.5
+  },
+  {
+   "expression": "sin(90)",
+   "value": 1.0
+  },
+  {
+   "expression": "cos(60)",
+   "value": 0.5
+  },
+  {
+   "expression": "cos(0)",
+   "value": 1.0
+  },
+  {
+   "expression": "tan(45)",
+   "value": 1.0
+  },
+  {
+   "expression": "asin(0.5)",
+   "value": 30.0
+  },
+  {
+   "expression": "acos(0.5)",
+   "value": 60.0
+  },
+  {
+   "expression": "atan(1)",
+   "value": 45.0
+  },
+  {
+   "expression": "atan2(1, 1)",
+   "value": 45.0
+  },
+  {
+   "expression": "atan2(-1, -1)",
+   "value": -135.0
+  },
+  {
+   "expression": "sin(pi)",
+   "value": 0.0548036651487895
+  },
+  {
+   "expression": "10mm",
+   "value": 10.0
+  },
+  {
+   "expression": "10 mm",
+   "value": 10.0
+  },
+  {
+   "expression": "10cm",
+   "value": 100.0
+  },
+  {
+   "expression": "2.5 cm",
+   "value": 25.0
+  },
+  {
+   "expression": "1m",
+   "value": 1000.0
+  },
+  {
+   "expression": "1 m",
+   "value": 1000.0
+  },
+  {
+   "expression": "2 m + 50 cm",
+   "value": 2500.0
+  },
+  {
+   "expression": "1in",
+   "value": 25.4
+  },
+  {
+   "expression": "1 in",
+   "value": 25.4
+  },
+  {
+   "expression": "1 inch",
+   "value": 25.4
+  },
+  {
+   "expression": "2inch",
+   "value": 50.8
+  },
+  {
+   "expression": "(1 + 1) in",
+   "value": 50.8
+  },
+  {
+   "expression": "3 thou",
+   "value": 0.0762
+  },
+  {
+   "expression": "5 mil",
+   "value": 0.127
+  },
+  {
+   "expression": "90deg",
+   "value": 90.0
+  },
+  {
+   "expression": "90 deg",
+   "value": 90.0
+  },
+  {
+   "expression": "180 deg",
+   "value": 180.0
+  },
+  {
+   "expression": "1 rad",
+   "value": 57.2957795131
+  },
+  {
+   "expression": "pi rad",
+   "value": 180.000000000056
+  },
+  {
+   "expression": "sin(30 deg)",
+   "value": 0.5
+  },
+  {
+   "expression": "sin(1 rad)",
+   "value": 0.841470984808063
+  },
+  {
+   "expression": "cos(pi rad)",
+   "value": -1.0
+  },
+  {
+   "expression": "2 * 5mm",
+   "value": 10.0
+  },
+  {
+   "expression": "w + 5 mm",
+   "value": 105.0
+  },
+  {
+   "expression": "w / 2 + 1 cm",
+   "value": 60.0
+  },
+  {
+   "expression": "(w + 5)mm",
+   "value": 105.0
+  },
+  {
+   "expression": "1.5in",
+   "value": 38.1
+  },
+  {
+   "expression": "12 mm * 2",
+   "value": 24.0
+  },
+  {
+   "expression": "w * 1 in",
+   "value": 2540.0
+  },
+  {
+   "expression": "n * (t + 0.5)",
+   "value": 14.0
+  },
+  {
+   "expression": "half * 2",
+   "value": 1.0
+  },
+  {
+   "expression": "w if h > t else n",
+   "value": 100.0
+  },
+  {
+   "expression": "max(w, h) - min(w, h)",
+   "value": 60.0
+  },
+  {
+   "expression": "round(w / 3, 1)",
+   "value": 33.3
+  },
+  {
+   "expression": "floor(w / n)",
+   "value": 25.0
+  },
+  {
+   "expression": "w % n",
+   "value": 0.0
+  },
+  {
+   "expression": "w // n",
+   "value": 25.0
+  },
+  {
+   "expression": "-w",
+   "value": -100.0
+  },
+  {
+   "expression": "- w * 2",
+   "value": -200.0
+  },
+  {
+   "expression": "w - -h",
+   "value": 140.0
+  },
+  {
+   "expression": "((((1))))",
+   "value": 1.0
+  },
+  {
+   "expression": "  7  ",
+   "value": 7.0
+  },
+  {
+   "expression": "\t8\n",
+   "value": 8.0
+  },
+  {
+   "expression": "1+2*3-4/5",
+   "value": 6.2
+  },
+  {
+   "expression": "2*(3+4)*5",
+   "value": 70.0
+  },
+  {
+   "expression": "10 / 4",
+   "value": 2.5
+  },
+  {
+   "expression": "10 // 4",
+   "value": 2.0
+  },
+  {
+   "expression": "1e-9",
+   "value": 1e-09
+  },
+  {
+   "expression": "1e9 + 1",
+   "value": 1000000001.0
+  },
+  {
+   "expression": "sqrt(w * w + h * h)",
+   "value": 107.70329614269
+  },
+  {
+   "expression": "atan2(h, w)",
+   "value": 21.8014094863518
+  },
+  {
+   "expression": "ln(w) / ln(10)",
+   "value": 2.0
+  },
+  {
+   "expression": "",
+   "error": "empty expression"
+  },
+  {
+   "expression": "   ",
+   "error": "empty expression"
+  },
+  {
+   "expression": "1 +",
+   "error": "cannot parse '1 +'"
+  },
+  {
+   "expression": "(1 + 2",
+   "error": "cannot parse '(1 + 2'"
+  },
+  {
+   "expression": "1 2",
+   "error": "cannot parse '1 2'"
+  },
+  {
+   "expression": "* 3",
+   "error": "cannot parse '* 3'"
+  },
+  {
+   "expression": "2 ** ",
+   "error": "cannot parse '2 **'"
+  },
+  {
+   "expression": "w +* 2",
+   "error": "cannot parse 'w +* 2'"
+  },
+  {
+   "expression": "1 / 0",
+   "error": "division by zero"
+  },
+  {
+   "expression": "1 // 0",
+   "error": "division by zero"
+  },
+  {
+   "expression": "1 % 0",
+   "error": "division by zero"
+  },
+  {
+   "expression": "zero / zero",
+   "error": "division by zero"
+  },
+  {
+   "expression": "1 / zero",
+   "error": "division by zero"
+  },
+  {
+   "expression": "undefined",
+   "error": "parameter 'undefined' is not defined"
+  },
+  {
+   "expression": "w + nope",
+   "error": "parameter 'nope' is not defined"
+  },
+  {
+   "expression": "foo(2)",
+   "error": "unknown function in expression"
+  },
+  {
+   "expression": "w(2)",
+   "error": "unknown function in expression"
+  },
+  {
+   "expression": "sin",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "pi()",
+   "error": "unknown function in expression"
+  },
+  {
+   "expression": "sqrt()",
+   "error": "math.sqrt() takes exactly one argument (0 given)"
+  },
+  {
+   "expression": "sqrt(1, 2)",
+   "error": "math.sqrt() takes exactly one argument (2 given)"
+  },
+  {
+   "expression": "sqrt(-1)",
+   "error": "math domain error"
+  },
+  {
+   "expression": "acos(2)",
+   "error": "math domain error"
+  },
+  {
+   "expression": "asin(-2)",
+   "error": "math domain error"
+  },
+  {
+   "expression": "ln(0)",
+   "error": "math domain error"
+  },
+  {
+   "expression": "ln(-1)",
+   "error": "math domain error"
+  },
+  {
+   "expression": "log(0)",
+   "error": "math domain error"
+  },
+  {
+   "expression": "exp(1000)",
+   "error": "math range error"
+  },
+  {
+   "expression": "(-8) ** 0.5",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "'abc'",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "1 + 'a'",
+   "error": "unsupported operand type(s) for +: 'int' and 'str'"
+  },
+  {
+   "expression": "1j",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "None",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "1 and 2",
+   "error": "BoolOp is not allowed in an expression"
+  },
+  {
+   "expression": "1 or 2",
+   "error": "BoolOp is not allowed in an expression"
+  },
+  {
+   "expression": "not 1",
+   "error": "Not is not allowed in an expression"
+  },
+  {
+   "expression": "1 in 2",
+   "error": "cannot parse '1 in 2'"
+  },
+  {
+   "expression": "1 is 1",
+   "error": "Is is not allowed in an expression"
+  },
+  {
+   "expression": "[1, 2]",
+   "error": "List is not allowed in an expression"
+  },
+  {
+   "expression": "{1: 2}",
+   "error": "Dict is not allowed in an expression"
+  },
+  {
+   "expression": "lambda: 1",
+   "error": "Lambda is not allowed in an expression"
+  },
+  {
+   "expression": "w.real",
+   "error": "Attribute is not allowed in an expression"
+  },
+  {
+   "expression": "w[0]",
+   "error": "Subscript is not allowed in an expression"
+  },
+  {
+   "expression": "abs(x=1)",
+   "error": "keyword is not allowed in an expression"
+  },
+  {
+   "expression": "(1, 2)",
+   "error": "expression did not produce a number"
+  },
+  {
+   "expression": "1 if",
+   "error": "cannot parse '1 if'"
+  },
+  {
+   "expression": "x = 1",
+   "error": "cannot parse 'x = 1'"
+  },
+  {
+   "expression": "1; 2",
+   "error": "cannot parse '1; 2'"
+  },
+  {
+   "expression": "2 m * 3 m",
+   "value": 6000000.0
+  },
+  {
+   "expression": "2 * m",
+   "error": "cannot parse '2 * m'"
+  },
+  {
+   "expression": "5 + in",
+   "error": "cannot parse '5 + in'"
+  },
+  {
+   "expression": "big * big",
+   "error": "expression produced a non-finite value"
+  },
+  {
+   "expression": "e ** 1000",
+   "error": "(34, 'Numerical result out of range')"
+  },
+  {
+   "expression": "0 ** -1",
+   "error": "division by zero"
+  },
+  {
+   "expression": "1 @ 2",
+   "error": "MatMult is not allowed in an expression"
+  },
+  {
+   "expression": "w > ",
+   "error": "cannot parse 'w >'"
+  },
+  {
+   "expression": "~5",
+   "error": "Invert is not allowed in an expression"
+  },
+  {
+   "expression": "1 << 2",
+   "error": "LShift is not allowed in an expression"
+  },
+  {
+   "expression": "5 & 3",
+   "error": "BitAnd is not allowed in an expression"
+  },
+  {
+   "expression": "f'{w}'",
+   "error": "JoinedStr is not allowed in an expression"
+  },
+  {
+   "expression": "True / False",
+   "error": "division by zero"
+  }
+ ],
+ "tables": {
+  "chain": {
+   "rows": [
+    [
+     "a",
+     "10"
+    ],
+    [
+     "b",
+     "a * 2"
+    ],
+    [
+     "c",
+     "b + a"
+    ],
+    [
+     "d",
+     "c / 3 mm"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "10",
+     "value": 10.0,
+     "error": ""
+    },
+    {
+     "name": "b",
+     "expression": "a * 2",
+     "value": 20.0,
+     "error": ""
+    },
+    {
+     "name": "c",
+     "expression": "b + a",
+     "value": 30.0,
+     "error": ""
+    },
+    {
+     "name": "d",
+     "expression": "c / 3 mm",
+     "value": 10.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [],
+    "b": [
+     "a"
+    ],
+    "c": [
+     "b",
+     "a"
+    ],
+    "d": [
+     "c"
+    ]
+   }
+  },
+  "reverse_order": {
+   "rows": [
+    [
+     "c",
+     "b + a"
+    ],
+    [
+     "b",
+     "a * 2"
+    ],
+    [
+     "a",
+     "10"
+    ]
+   ],
+   "result": [
+    {
+     "name": "c",
+     "expression": "b + a",
+     "value": 30.0,
+     "error": ""
+    },
+    {
+     "name": "b",
+     "expression": "a * 2",
+     "value": 20.0,
+     "error": ""
+    },
+    {
+     "name": "a",
+     "expression": "10",
+     "value": 10.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "c": [
+     "b",
+     "a"
+    ],
+    "b": [
+     "a"
+    ],
+    "a": []
+   }
+  },
+  "units": {
+   "rows": [
+    [
+     "len",
+     "2 in"
+    ],
+    [
+     "ang",
+     "90 deg"
+    ],
+    [
+     "both",
+     "len + ang"
+    ]
+   ],
+   "result": [
+    {
+     "name": "len",
+     "expression": "2 in",
+     "value": 50.8,
+     "error": ""
+    },
+    {
+     "name": "ang",
+     "expression": "90 deg",
+     "value": 90.0,
+     "error": ""
+    },
+    {
+     "name": "both",
+     "expression": "len + ang",
+     "value": 140.8,
+     "error": ""
+    }
+   ],
+   "references": {
+    "len": [],
+    "ang": [],
+    "both": [
+     "len",
+     "ang"
+    ]
+   }
+  },
+  "cycle_two": {
+   "rows": [
+    [
+     "a",
+     "b + 1"
+    ],
+    [
+     "b",
+     "a + 1"
+    ],
+    [
+     "ok",
+     "5"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "b + 1",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "b",
+     "expression": "a + 1",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "ok",
+     "expression": "5",
+     "value": 5.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [
+     "b"
+    ],
+    "b": [
+     "a"
+    ],
+    "ok": []
+   }
+  },
+  "cycle_self": {
+   "rows": [
+    [
+     "a",
+     "a + 1"
+    ],
+    [
+     "ok",
+     "5"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "a + 1",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "ok",
+     "expression": "5",
+     "value": 5.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [
+     "a"
+    ],
+    "ok": []
+   }
+  },
+  "cycle_three": {
+   "rows": [
+    [
+     "a",
+     "c"
+    ],
+    [
+     "b",
+     "a"
+    ],
+    [
+     "c",
+     "b"
+    ],
+    [
+     "ok",
+     "a + 1"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "c",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "b",
+     "expression": "a",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "c",
+     "expression": "b",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "ok",
+     "expression": "a + 1",
+     "value": 0.0,
+     "error": "parameter 'a' is not defined"
+    }
+   ],
+   "references": {
+    "a": [
+     "c"
+    ],
+    "b": [
+     "a"
+    ],
+    "c": [
+     "b"
+    ],
+    "ok": [
+     "a"
+    ]
+   }
+  },
+  "cycle_tail": {
+   "rows": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "b",
+     "c"
+    ],
+    [
+     "c",
+     "b"
+    ],
+    [
+     "x",
+     "a"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "b",
+     "value": 0.0,
+     "error": "parameter 'b' is not defined"
+    },
+    {
+     "name": "b",
+     "expression": "c",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "c",
+     "expression": "b",
+     "value": 0.0,
+     "error": "circular reference"
+    },
+    {
+     "name": "x",
+     "expression": "a",
+     "value": 0.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [
+     "b"
+    ],
+    "b": [
+     "c"
+    ],
+    "c": [
+     "b"
+    ],
+    "x": [
+     "a"
+    ]
+   }
+  },
+  "unknown_ref": {
+   "rows": [
+    [
+     "a",
+     "zzz + 1"
+    ],
+    [
+     "b",
+     "a * 2"
+    ],
+    [
+     "c",
+     "7"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "zzz + 1",
+     "value": 0.0,
+     "error": "parameter 'zzz' is not defined"
+    },
+    {
+     "name": "b",
+     "expression": "a * 2",
+     "value": 0.0,
+     "error": ""
+    },
+    {
+     "name": "c",
+     "expression": "7",
+     "value": 7.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [
+     "zzz"
+    ],
+    "b": [
+     "a"
+    ],
+    "c": []
+   }
+  },
+  "bad_expression": {
+   "rows": [
+    [
+     "a",
+     "1 +"
+    ],
+    [
+     "b",
+     "a + 1"
+    ],
+    [
+     "c",
+     "2"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "1 +",
+     "value": 0.0,
+     "error": "cannot parse '1 +'"
+    },
+    {
+     "name": "b",
+     "expression": "a + 1",
+     "value": 1.0,
+     "error": ""
+    },
+    {
+     "name": "c",
+     "expression": "2",
+     "value": 2.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [],
+    "b": [
+     "a"
+    ],
+    "c": []
+   }
+  },
+  "div_zero": {
+   "rows": [
+    [
+     "a",
+     "0"
+    ],
+    [
+     "b",
+     "1 / a"
+    ],
+    [
+     "c",
+     "b + 1"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "0",
+     "value": 0.0,
+     "error": ""
+    },
+    {
+     "name": "b",
+     "expression": "1 / a",
+     "value": 0.0,
+     "error": "division by zero"
+    },
+    {
+     "name": "c",
+     "expression": "b + 1",
+     "value": 1.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [],
+    "b": [
+     "a"
+    ],
+    "c": [
+     "b"
+    ]
+   }
+  },
+  "function_name_param": {
+   "rows": [
+    [
+     "sin2",
+     "sin(30)"
+    ],
+    [
+     "x",
+     "sin2 * 2"
+    ]
+   ],
+   "result": [
+    {
+     "name": "sin2",
+     "expression": "sin(30)",
+     "value": 0.5,
+     "error": ""
+    },
+    {
+     "name": "x",
+     "expression": "sin2 * 2",
+     "value": 1.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "sin2": [],
+    "x": [
+     "sin2"
+    ]
+   }
+  },
+  "shadow_function": {
+   "rows": [
+    [
+     "max",
+     "5"
+    ],
+    [
+     "y",
+     "max(1, 2)"
+    ]
+   ],
+   "result": [
+    {
+     "name": "max",
+     "expression": "5",
+     "value": 5.0,
+     "error": ""
+    },
+    {
+     "name": "y",
+     "expression": "max(1, 2)",
+     "value": 2.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "max": [],
+    "y": []
+   }
+  },
+  "shadow_constant": {
+   "rows": [
+    [
+     "pi",
+     "3"
+    ],
+    [
+     "z",
+     "pi * 2"
+    ]
+   ],
+   "result": [
+    {
+     "name": "pi",
+     "expression": "3",
+     "value": 3.0,
+     "error": ""
+    },
+    {
+     "name": "z",
+     "expression": "pi * 2",
+     "value": 6.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "pi": [],
+    "z": []
+   }
+  },
+  "diamond": {
+   "rows": [
+    [
+     "top",
+     "left + right"
+    ],
+    [
+     "left",
+     "base * 2"
+    ],
+    [
+     "right",
+     "base * 3"
+    ],
+    [
+     "base",
+     "4"
+    ]
+   ],
+   "result": [
+    {
+     "name": "top",
+     "expression": "left + right",
+     "value": 20.0,
+     "error": ""
+    },
+    {
+     "name": "left",
+     "expression": "base * 2",
+     "value": 8.0,
+     "error": ""
+    },
+    {
+     "name": "right",
+     "expression": "base * 3",
+     "value": 12.0,
+     "error": ""
+    },
+    {
+     "name": "base",
+     "expression": "4",
+     "value": 4.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "top": [
+     "left",
+     "right"
+    ],
+    "left": [
+     "base"
+    ],
+    "right": [
+     "base"
+    ],
+    "base": []
+   }
+  },
+  "numeric_text": {
+   "rows": [
+    [
+     "a",
+     12
+    ],
+    [
+     "b",
+     1.5
+    ],
+    [
+     "c",
+     "a * b"
+    ]
+   ],
+   "result": [
+    {
+     "name": "a",
+     "expression": "12",
+     "value": 12.0,
+     "error": ""
+    },
+    {
+     "name": "b",
+     "expression": "1.5",
+     "value": 1.5,
+     "error": ""
+    },
+    {
+     "name": "c",
+     "expression": "a * b",
+     "value": 18.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "a": [],
+    "b": [],
+    "c": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  "empty": {
+   "rows": [],
+   "result": [],
+   "references": {}
+  },
+  "unit_name_clash": {
+   "rows": [
+    [
+     "m",
+     "3"
+    ],
+    [
+     "v",
+     "2 m"
+    ],
+    [
+     "w",
+     "m * 2"
+    ]
+   ],
+   "result": [
+    {
+     "name": "m",
+     "expression": "3",
+     "value": 3.0,
+     "error": ""
+    },
+    {
+     "name": "v",
+     "expression": "2 m",
+     "value": 2000.0,
+     "error": ""
+    },
+    {
+     "name": "w",
+     "expression": "m * 2",
+     "value": 6.0,
+     "error": ""
+    }
+   ],
+   "references": {
+    "m": [],
+    "v": [],
+    "w": [
+     "m"
+    ]
+   }
+  }
+ }
+}

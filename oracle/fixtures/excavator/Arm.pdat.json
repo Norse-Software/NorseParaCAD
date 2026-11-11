@@ -1,0 +1,59 @@
+{
+  "bodies": 1,
+  "feature_count": 14,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "primitive",
+    "sketch",
+    "extrude",
+    "primitive",
+    "sketch",
+    "extrude",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 2276213.87081,
+    "bbox": [
+      1665.0000012,
+      240.0000012,
+      560.0000012
+    ],
+    "bbox_max": [
+      1345.0000006,
+      120.0000006,
+      430.0000006
+    ],
+    "bbox_min": [
+      -320.0000006,
+      -120.0000006,
+      -130.0000006
+    ],
+    "centre": [
+      427.04391544,
+      -8.2766260056e-16,
+      51.1289270813
+    ],
+    "edges": 87,
+    "faces": 32,
+    "volume_mm3": 88362441.3009
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Arm.pdat"
+}

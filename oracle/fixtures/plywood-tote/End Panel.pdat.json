@@ -1,0 +1,57 @@
+{
+  "bodies": 1,
+  "feature_count": 4,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Generic",
+  "parameters": [
+    {
+      "error": "",
+      "expression": "12.0",
+      "name": "thickness",
+      "unit": "mm",
+      "value": 12.0
+    }
+  ],
+  "properties": {
+    "area_mm2": 64433.9604017,
+    "bbox": [
+      160.0000012,
+      200.0000012,
+      6.0000012
+    ],
+    "bbox_max": [
+      160.0000006,
+      200.0000006,
+      6.0000006
+    ],
+    "bbox_min": [
+      -6e-07,
+      -6e-07,
+      -6e-07
+    ],
+    "centre": [
+      80.0,
+      98.6423778455,
+      3.0
+    ],
+    "edges": 144,
+    "faces": 50,
+    "volume_mm3": 167749.394433
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/plywood-tote/End Panel.pdat"
+}

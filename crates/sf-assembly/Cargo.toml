@@ -1,0 +1,26 @@
+[package]
+name = "sf-assembly"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sf-core = { path = "../sf-core" }
+sf-kernel = { path = "../sf-kernel" }
+sf-sketch = { path = "../sf-sketch" }
+sf-io = { path = "../sf-io" }
+sf-catalog = { path = "../sf-catalog" }
+sf-part = { path = "../sf-part" }
+sf-render = { path = "../sf-render" }
+sf-sculpt = { path = "../sf-sculpt" }
+sf-sculpt-brep = { path = "../sf-sculpt-brep" }
+schemars.workspace = true
+serde.workspace = true
+sf-naming = { path = "../sf-naming" }
+serde_json.workspace = true
+nalgebra.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

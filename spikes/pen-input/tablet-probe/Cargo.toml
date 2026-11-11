@@ -1,0 +1,10 @@
+[package]
+name = "tablet-probe"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The versions winit 0.30.13 already pulls in (Cargo.lock of the workspace).
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }

@@ -1,0 +1,556 @@
+{
+ "default_density": 1.0,
+ "appearances": [
+  {
+   "name": "Default",
+   "category": "Misc",
+   "colour": "#9aa7b6",
+   "roughness": 0.45,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Steel, Polished",
+   "category": "Metal",
+   "colour": "#b9c0c7",
+   "roughness": 0.16,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Steel, Brushed",
+   "category": "Metal",
+   "colour": "#9ea5ad",
+   "roughness": 0.38,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Steel, Mill Finish",
+   "category": "Metal",
+   "colour": "#868d95",
+   "roughness": 0.55,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Stainless, Semi-Polished",
+   "category": "Metal",
+   "colour": "#c2c8cf",
+   "roughness": 0.24,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Aluminium, Anodised",
+   "category": "Metal",
+   "colour": "#adb4bb",
+   "roughness": 0.34,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Aluminium, Cast",
+   "category": "Metal",
+   "colour": "#9a9fa4",
+   "roughness": 0.62,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Brass",
+   "category": "Metal",
+   "colour": "#c3a15a",
+   "roughness": 0.26,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Copper",
+   "category": "Metal",
+   "colour": "#b5744a",
+   "roughness": 0.24,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Galvanised",
+   "category": "Metal",
+   "colour": "#a8afb4",
+   "roughness": 0.52,
+   "metallic": true,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plastic, White",
+   "category": "Plastic",
+   "colour": "#eceeef",
+   "roughness": 0.42,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plastic, Black",
+   "category": "Plastic",
+   "colour": "#2a2d31",
+   "roughness": 0.4,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plastic, Natural",
+   "category": "Plastic",
+   "colour": "#ded8c8",
+   "roughness": 0.48,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plastic, Grey",
+   "category": "Plastic",
+   "colour": "#8d9398",
+   "roughness": 0.44,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plastic, Safety Orange",
+   "category": "Plastic",
+   "colour": "#d4601f",
+   "roughness": 0.4,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plastic, Matte Black",
+   "category": "Plastic",
+   "colour": "#232528",
+   "roughness": 0.72,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plywood, Birch",
+   "category": "Wood",
+   "colour": "#d8b483",
+   "roughness": 0.58,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Plywood, Sanded",
+   "category": "Wood",
+   "colour": "#cfa876",
+   "roughness": 0.5,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Oak",
+   "category": "Wood",
+   "colour": "#b98b52",
+   "roughness": 0.55,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "MDF",
+   "category": "Wood",
+   "colour": "#b99a74",
+   "roughness": 0.68,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Paint, Matte Black",
+   "category": "Paint",
+   "colour": "#1d1f22",
+   "roughness": 0.82,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Paint, Gloss White",
+   "category": "Paint",
+   "colour": "#f2f4f5",
+   "roughness": 0.12,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Powder Coat, Grey",
+   "category": "Paint",
+   "colour": "#6f757b",
+   "roughness": 0.6,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Powder Coat, RAL 3020",
+   "category": "Paint",
+   "colour": "#a3161a",
+   "roughness": 0.55,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Paint, Machine Yellow",
+   "category": "Paint",
+   "colour": "#e3a615",
+   "roughness": 0.44,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Paint, Machine Charcoal",
+   "category": "Paint",
+   "colour": "#3a4046",
+   "roughness": 0.58,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Glass, Clear",
+   "category": "Glass",
+   "colour": "#cfe0e6",
+   "roughness": 0.05,
+   "metallic": false,
+   "opacity": 0.28,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Acrylic, Frosted",
+   "category": "Glass",
+   "colour": "#dde4e7",
+   "roughness": 0.55,
+   "metallic": false,
+   "opacity": 0.62,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Rubber, Black",
+   "category": "Rubber",
+   "colour": "#232528",
+   "roughness": 0.88,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  },
+  {
+   "name": "Concrete",
+   "category": "Stone",
+   "colour": "#a8a49c",
+   "roughness": 0.78,
+   "metallic": false,
+   "opacity": 1.0,
+   "texture": "",
+   "texture_scale": 50.0
+  }
+ ],
+ "materials": [
+  {
+   "name": "Generic",
+   "category": "Misc",
+   "density": 1.0,
+   "appearance": "Default",
+   "youngs_modulus": 0.0,
+   "poisson_ratio": 0.0,
+   "yield_strength": 0.0,
+   "tensile_strength": 0.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Steel, Mild",
+   "category": "Metal",
+   "density": 7.85,
+   "appearance": "Steel, Mill Finish",
+   "youngs_modulus": 210.0,
+   "poisson_ratio": 0.3,
+   "yield_strength": 250.0,
+   "tensile_strength": 400.0,
+   "thermal_expansion": 12.0,
+   "notes": "S235. The default for anything cut on the plasma table."
+  },
+  {
+   "name": "Steel, Stainless 304",
+   "category": "Metal",
+   "density": 8.0,
+   "appearance": "Stainless, Semi-Polished",
+   "youngs_modulus": 193.0,
+   "poisson_ratio": 0.29,
+   "yield_strength": 215.0,
+   "tensile_strength": 505.0,
+   "thermal_expansion": 17.3,
+   "notes": ""
+  },
+  {
+   "name": "Aluminium 6061",
+   "category": "Metal",
+   "density": 2.7,
+   "appearance": "Aluminium, Anodised",
+   "youngs_modulus": 68.9,
+   "poisson_ratio": 0.33,
+   "yield_strength": 276.0,
+   "tensile_strength": 310.0,
+   "thermal_expansion": 23.6,
+   "notes": ""
+  },
+  {
+   "name": "Brass",
+   "category": "Metal",
+   "density": 8.5,
+   "appearance": "Brass",
+   "youngs_modulus": 100.0,
+   "poisson_ratio": 0.33,
+   "yield_strength": 200.0,
+   "tensile_strength": 400.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Copper",
+   "category": "Metal",
+   "density": 8.96,
+   "appearance": "Copper",
+   "youngs_modulus": 117.0,
+   "poisson_ratio": 0.34,
+   "yield_strength": 70.0,
+   "tensile_strength": 220.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "ABS",
+   "category": "Plastic",
+   "density": 1.04,
+   "appearance": "Plastic, White",
+   "youngs_modulus": 2.3,
+   "poisson_ratio": 0.35,
+   "yield_strength": 40.0,
+   "tensile_strength": 44.0,
+   "thermal_expansion": 90.0,
+   "notes": ""
+  },
+  {
+   "name": "PLA",
+   "category": "Plastic",
+   "density": 1.24,
+   "appearance": "Plastic, Natural",
+   "youngs_modulus": 3.5,
+   "poisson_ratio": 0.36,
+   "yield_strength": 50.0,
+   "tensile_strength": 60.0,
+   "thermal_expansion": 68.0,
+   "notes": "What most of the print farm runs."
+  },
+  {
+   "name": "PETG",
+   "category": "Plastic",
+   "density": 1.27,
+   "appearance": "Plastic, Natural",
+   "youngs_modulus": 2.1,
+   "poisson_ratio": 0.38,
+   "yield_strength": 50.0,
+   "tensile_strength": 53.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Nylon 6/6",
+   "category": "Plastic",
+   "density": 1.14,
+   "appearance": "Plastic, Natural",
+   "youngs_modulus": 2.8,
+   "poisson_ratio": 0.39,
+   "yield_strength": 82.0,
+   "tensile_strength": 82.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "POM (Acetal)",
+   "category": "Plastic",
+   "density": 1.41,
+   "appearance": "Plastic, Black",
+   "youngs_modulus": 3.1,
+   "poisson_ratio": 0.35,
+   "yield_strength": 70.0,
+   "tensile_strength": 70.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Acrylic (PMMA)",
+   "category": "Plastic",
+   "density": 1.18,
+   "appearance": "Acrylic, Frosted",
+   "youngs_modulus": 3.2,
+   "poisson_ratio": 0.37,
+   "yield_strength": 0.0,
+   "tensile_strength": 72.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Plywood, Birch",
+   "category": "Wood",
+   "density": 0.68,
+   "appearance": "Plywood, Birch",
+   "youngs_modulus": 10.0,
+   "poisson_ratio": 0.0,
+   "yield_strength": 0.0,
+   "tensile_strength": 40.0,
+   "thermal_expansion": 0.0,
+   "notes": "12 mm birch ply, the workshop default."
+  },
+  {
+   "name": "MDF",
+   "category": "Wood",
+   "density": 0.75,
+   "appearance": "MDF",
+   "youngs_modulus": 3.6,
+   "poisson_ratio": 0.0,
+   "yield_strength": 0.0,
+   "tensile_strength": 0.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Oak",
+   "category": "Wood",
+   "density": 0.74,
+   "appearance": "Oak",
+   "youngs_modulus": 11.0,
+   "poisson_ratio": 0.0,
+   "yield_strength": 0.0,
+   "tensile_strength": 0.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Glass",
+   "category": "Glass",
+   "density": 2.5,
+   "appearance": "Glass, Clear",
+   "youngs_modulus": 70.0,
+   "poisson_ratio": 0.22,
+   "yield_strength": 0.0,
+   "tensile_strength": 0.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Rubber, EPDM",
+   "category": "Rubber",
+   "density": 1.15,
+   "appearance": "Rubber, Black",
+   "youngs_modulus": 0.01,
+   "poisson_ratio": 0.49,
+   "yield_strength": 0.0,
+   "tensile_strength": 0.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  },
+  {
+   "name": "Concrete",
+   "category": "Stone",
+   "density": 2.4,
+   "appearance": "Concrete",
+   "youngs_modulus": 30.0,
+   "poisson_ratio": 0.2,
+   "yield_strength": 0.0,
+   "tensile_strength": 0.0,
+   "thermal_expansion": 0.0,
+   "notes": ""
+  }
+ ],
+ "plain_colour": {
+  "#abcdef": "#abcdef",
+  "#ABCDEF": "#abcdef",
+  " #123456 ": "#123456",
+  "#12345": "",
+  "#12345g": "",
+  "red": "",
+  "": "",
+  "#1234567": "",
+  "abcdef": ""
+ },
+ "mass_of": [
+  [
+   24000.0,
+   7.85,
+   188.39999999999998
+  ],
+  [
+   1.0,
+   1.0,
+   0.001
+  ],
+  [
+   0.0,
+   3.0,
+   0.0
+  ],
+  [
+   1000000.0,
+   2.7,
+   2700.0
+  ]
+ ]
+}

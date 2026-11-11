@@ -1,0 +1,55 @@
+{
+  "bodies": 1,
+  "feature_count": 10,
+  "features": [
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "sketch",
+    "extrude",
+    "primitive",
+    "primitive",
+    "sketch",
+    "hole"
+  ],
+  "has_shape": true,
+  "kind": "part",
+  "manifest": {
+    "format": "DATUM",
+    "type": "part",
+    "units": "mm",
+    "version": 1
+  },
+  "material": "Steel, Mild",
+  "parameters": [],
+  "properties": {
+    "area_mm2": 359457.008954,
+    "bbox": [
+      766.0000012,
+      136.0000012,
+      174.0000012
+    ],
+    "bbox_max": [
+      686.0000006,
+      68.0000006,
+      94.0000006
+    ],
+    "bbox_min": [
+      -80.0000006,
+      -68.0000006,
+      -80.0000006
+    ],
+    "centre": [
+      339.052155314,
+      7.15473318624e-06,
+      0.743823045586
+    ],
+    "edges": 51,
+    "faces": 22,
+    "volume_mm3": 8602679.64175
+  },
+  "rebuild_errors": [],
+  "rebuild_ok": true,
+  "source": "examples/excavator/Ram Barrel.pdat"
+}
