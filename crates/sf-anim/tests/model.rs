@@ -88,6 +88,7 @@ fn a_track_between_two_keys_is_the_eased_mix_and_holds_outside() {
         (Easing::Step, [0.0, 0.0, 0.0, 0.0, 1.0]),
     ] {
         let tr = Track {
+            options: Default::default(),
             target: param("w"),
             keys: vec![key(1.0, 10.0, e), key(3.0, 50.0, Easing::Linear)],
         };
@@ -106,6 +107,7 @@ fn a_track_between_two_keys_is_the_eased_mix_and_holds_outside() {
 #[test]
 fn a_track_with_three_keys_uses_the_easing_of_the_key_each_stretch_starts_at() {
     let tr = Track {
+        options: Default::default(),
         target: param("w"),
         keys: vec![
             key(0.0, 0.0, Easing::EaseIn),
@@ -127,6 +129,7 @@ fn a_track_with_three_keys_uses_the_easing_of_the_key_each_stretch_starts_at() {
 #[test]
 fn step_keeps_the_old_value_until_the_next_key() {
     let tr = Track {
+        options: Default::default(),
         target: param("w"),
         keys: vec![
             key(0.0, 3.0, Easing::Step),
@@ -143,6 +146,7 @@ fn step_keeps_the_old_value_until_the_next_key() {
 #[test]
 fn a_track_with_one_key_is_that_value_always() {
     let tr = Track {
+        options: Default::default(),
         target: param("w"),
         keys: vec![key(2.0, 7.0, Easing::Linear)],
     };
@@ -150,6 +154,7 @@ fn a_track_with_one_key_is_that_value_always() {
         close(num(tr.sample(t)), 7.0);
     }
     let none = Track {
+        options: Default::default(),
         target: param("w"),
         keys: vec![],
     };
@@ -168,6 +173,7 @@ fn a_camera_moves_in_straight_lines_with_the_easing_and_up_stays_a_unit_vector()
     assert!((length(b.up) - 1.0).abs() < 1e-12);
     assert!((b.up[1] - (0.5_f64).sqrt()).abs() < 1e-12);
     let tr = Track {
+        options: Default::default(),
         target: Target::Camera,
         keys: vec![
             Key {
@@ -196,6 +202,7 @@ fn a_camera_moves_in_straight_lines_with_the_easing_and_up_stays_a_unit_vector()
     }
     // the half way up is the mean of the two unit vectors, made unit again
     let KeyValue::Camera(mid) = Track {
+        options: Default::default(),
         target: Target::Camera,
         keys: vec![
             Key {
@@ -480,6 +487,7 @@ fn orbit_track(path_a: sf_anim::model::CameraPath) -> Track {
     a.path = path_a;
     let b = cam([0.0, 100.0, 0.0], [0.0, 0.0, 1.0], Some(30.0), None);
     Track {
+        options: Default::default(),
         target: Target::Camera,
         keys: vec![
             Key {

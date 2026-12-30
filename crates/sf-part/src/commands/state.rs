@@ -51,11 +51,13 @@ pub(crate) fn base_dir(session: &Session, entry: &DocEntry) -> String {
 /// changed the model has not yet got its new generation.
 pub fn rebuilt_now(session: &Session, id: &str) -> Result<Rebuilt, CommandError> {
     let (_, entry) = session.entry(Some(id))?;
-    Ok(rebuild_as(
+    let mut built = rebuild_as(
         &entry.doc.model,
         &base_dir(session, entry),
         &who(session, id, entry),
-    ))
+    );
+    crate::meshref::attach(&mut built, &entry.doc);
+    Ok(built)
 }
 
 /// Whose code the part's code features would be, for the question whether it may run.
@@ -105,7 +107,8 @@ pub fn rebuilt_before(
     let at = find(features(&entry.doc.model), which)?;
     let mut model = entry.doc.model.clone();
     model.insert("rollback".into(), json!(at));
-    let built = rebuild_as(&model, &base_dir(session, entry), &who(session, &id, entry));
+    let mut built = rebuild_as(&model, &base_dir(session, entry), &who(session, &id, entry));
+    crate::meshref::attach(&mut built, &entry.doc);
     Ok((id, Rc::new(built)))
 }
 
@@ -138,11 +141,9 @@ pub fn rebuilt_first(
     let (_, entry) = session.entry(Some(&id))?;
     let mut model = entry.doc.model.clone();
     model.insert("rollback".into(), json!(count));
-    Ok(rebuild_as(
-        &model,
-        &base_dir(session, entry),
-        &who(session, &id, entry),
-    ))
+    let mut built = rebuild_as(&model, &base_dir(session, entry), &who(session, &id, entry));
+    crate::meshref::attach(&mut built, &entry.doc);
+    Ok(built)
 }
 
 // ---------------------------------------------------------------- features
@@ -253,9 +254,25 @@ pub fn depends_on(f: &Value) -> Vec<i64> {
         "sweep" => {
             let mut ids = profile_sketches();
             ids.push(f.get("path_id").and_then(Value::as_i64).unwrap_or(0));
+            if let Some(g) = f
+                .get("guide_id")
+                .and_then(Value::as_i64)
+                .filter(|g| *g != 0)
+            {
+                ids.push(g);
+            }
             ids
         }
-        "loft" => ints("sections"),
+        "loft" => {
+            let mut ids = ints("sections");
+            ids.extend(
+                ["rail1", "rail2"]
+                    .iter()
+                    .filter_map(|k| f.get(*k).and_then(Value::as_i64))
+                    .filter(|id| *id != 0),
+            );
+            ids
+        }
         "surface" => ["sketch_id", "path_id"]
             .iter()
             .filter_map(|k| f.get(*k).and_then(Value::as_i64))
@@ -297,6 +314,14 @@ pub fn bodies_summary(r: &Rebuilt) -> Vec<Value> {
         .collect()
 }
 
+/// The reference meshes, as `part.rebuild` and `part.measure` list them beside the bodies.
+pub(crate) fn meshes_summary(r: &Rebuilt) -> Vec<Value> {
+    r.meshes
+        .iter()
+        .map(crate::meshref::MeshBody::summary)
+        .collect()
+}
+
 /// The build errors of one feature, if any.
 pub fn feature_error(r: &Rebuilt, id: i64) -> Option<String> {
     r.errors
@@ -315,6 +340,13 @@ pub fn build_report(
     doc: &str,
     id: i64,
 ) -> Result<(Value, Option<String>, Vec<String>), CommandError> {
+    // the features that failed in the last build the program made of this part (before this
+    // change, as the generation moves on only when the command is done)
+    let failed_before: Option<Vec<i64>> = session
+        .ext::<PartCache>()
+        .done
+        .get(doc)
+        .map(|(_, _, r)| r.errors.iter().map(|(i, _)| *i).collect());
     let r = rebuilt_now(session, doc)?;
     settle_refs(session, doc, &r)?;
     let name = {
@@ -326,7 +358,7 @@ pub fn build_report(
             .unwrap_or_default()
     };
     let prefix = format!("{name}:");
-    let notes: Vec<String> = r
+    let mut notes: Vec<String> = r
         .log
         .iter()
         .filter(|l| l.starts_with(&prefix))
@@ -336,6 +368,39 @@ pub fn build_report(
     let mut v = json!({"built": error.is_none(), "bodies": bodies_summary(&r)});
     if let Some(e) = &error {
         v["error"] = json!(e);
+        v["error_code"] = json!(crate::problems::error_code(e));
+    }
+    // features after it that built before this change and do not now (`rebuild.broke_later`)
+    if let Some(before) = failed_before {
+        let names: HashMap<i64, String> = {
+            let (_, e) = session.entry(Some(doc))?;
+            features(&e.doc.model)
+                .iter()
+                .map(|f| (feature_id(f), feature_name(f).to_owned()))
+                .collect()
+        };
+        let broke: Vec<Value> = r
+            .errors
+            .iter()
+            .filter(|(i, _)| *i >= 0 && *i != id && !before.contains(i))
+            .map(|(i, m)| {
+                let mut b = crate::problems::error_json(*i, m);
+                b["name"] = json!(names.get(i).cloned().unwrap_or_default());
+                b["doc"] = json!(doc);
+                b["changed"] = json!(name);
+                b
+            })
+            .collect();
+        for b in &broke {
+            notes.push(format!(
+                "The change to {name} stopped {} from building: {}",
+                b["name"].as_str().unwrap_or("a later feature"),
+                b["words"].as_str().unwrap_or_default()
+            ));
+        }
+        if !broke.is_empty() {
+            v["broke_later"] = Value::Array(broke);
+        }
     }
     Ok((v, error, notes))
 }

@@ -5,14 +5,19 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Map, Value, json};
 
 use crate::featureui::combo;
 use crate::shell::Shell;
 
 /// The id of the window of an operation, for a test to find its place by.
+/// What the status line says after the name of the button while the window is open.
+pub const FILL_IN_HINT: &str = ": fill in the fields";
 pub const WINDOW: &str = "assembly_ops_window";
+
+/// The tip key of the cross that takes a pair of faces out of a mate (for `tests/tips.rs`).
+pub const TIP_KEYS: [&str; 1] = ["assembly:Remove pair"];
 
 /// The ways a direction can be said: (what the command is given, what the person reads).
 pub const DIRECTIONS: &[(&str, &str)] = &[
@@ -39,9 +44,6 @@ pub const JOINT_KINDS: &[(&str, &str)] = &[
 const START_KIND: usize = 1;
 
 const MODES: &[&str] = &["Rectangular (a grid)", "Circular (round an axis)"];
-
-const RED: Color32 = Color32::from_rgb(220, 80, 70);
-const AMBER: Color32 = Color32::from_rgb(235, 140, 60);
 
 // ------------------------------------------------------------------ reading what was typed
 
@@ -365,6 +367,18 @@ pub enum Form {
 }
 
 impl Form {
+    /// The ribbon button that opens the form (its short tip is the window's purpose).
+    pub fn button_key(&self) -> &'static str {
+        match self {
+            Form::Pattern(_) => "Pattern",
+            Form::Copy(_) => "Copy",
+            Form::Mirror(_) => "Mirror Parts",
+            Form::Replace(_) => "Replace",
+            Form::ReplaceAll(_) => "Replace All",
+            Form::Joint(_) => "Joint",
+        }
+    }
+
     pub fn title(&self) -> &'static str {
         match self {
             Form::Pattern(_) => "Pattern of a component",
@@ -485,6 +499,8 @@ pub struct Drive {
     pub want: Option<(String, f64, Option<f64>)>,
     /// How many drive commands have been given.
     pub sent: u32,
+    /// The slider is being dragged: what is sent until it is let go is one undo step.
+    pub grouped: bool,
 }
 
 /// What the window keeps for patterns, copies, replacing and joints.
@@ -699,7 +715,7 @@ fn form_ui(ui: &mut egui::Ui, form: &mut Form, env: &Env, browse: &mut Option<&'
             ui.horizontal_wrapped(|ui| {
                 for n in env.components {
                     let mut on = f.ticked.contains(n);
-                    let r = ui.checkbox(&mut on, n);
+                    let r = crate::theme::paint::checkbox(ui, &mut on, n);
                     r.widget_info(|| {
                         WidgetInfo::selected(WidgetType::Checkbox, true, on, format!("Mirror {n}"))
                     });
@@ -723,7 +739,7 @@ fn form_ui(ui: &mut egui::Ui, form: &mut Form, env: &Env, browse: &mut Option<&'
         Form::Replace(f) => {
             pick_name(ui, "Component to replace", env.sources, &mut f.component);
             file_field(ui, "New file", "file", &mut f.file, env.files, browse);
-            ui.checkbox(&mut f.keep, "Keep the constraints");
+            crate::theme::paint::checkbox(ui, &mut f.keep, "Keep the constraints");
         }
         Form::ReplaceAll(f) => {
             file_field(
@@ -742,7 +758,7 @@ fn form_ui(ui: &mut egui::Ui, form: &mut Form, env: &Env, browse: &mut Option<&'
                 env.files,
                 browse,
             );
-            ui.checkbox(&mut f.keep, "Keep the constraints");
+            crate::theme::paint::checkbox(ui, &mut f.keep, "Keep the constraints");
         }
         Form::Joint(f) => {
             let mut kind = f.kind;
@@ -771,15 +787,9 @@ fn form_ui(ui: &mut egui::Ui, form: &mut Form, env: &Env, browse: &mut Option<&'
                         y,
                         env.side,
                     );
-                    let b = ui.small_button("x");
-                    b.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::Button,
-                            true,
-                            format!("Remove pair {}", n + 2),
-                        )
-                    });
-                    if b.clicked() {
+                    let name = format!("Remove pair {}", n + 2);
+                    if crate::dialogshell::remove_button_for(ui, &name, TIP_KEYS[0], None).clicked()
+                    {
                         drop = Some(n);
                     }
                 }
@@ -926,9 +936,9 @@ impl Shell {
             pending: None,
             asked: None,
             content_h: 240.0,
-            footer_h: 60.0,
+            footer_h: 110.0,
         });
-        self.status = format!("{name}: fill in the fields");
+        self.status = format!("{name}{FILL_IN_HINT}");
         true
     }
 
@@ -996,11 +1006,18 @@ impl Shell {
         let mut ok = false;
         let mut cancel = false;
         let mut browse: Option<&'static str> = None;
-        self.at_view_right(egui::Window::new(w.form.title()))
-            .id(egui::Id::new(WINDOW))
-            .collapsible(false)
-            .fixed_size(egui::vec2(330.0, inner))
-            .show(ctx, |ui| {
+        let title = w.form.title();
+        let head = crate::dialogshell::Head::new(title)
+            .purpose(crate::dialogshell::purpose_of(w.form.button_key()));
+        crate::dialogshell::show(
+            ctx,
+            egui::Id::new(WINDOW),
+            self.at_view_right(egui::Window::new(title))
+                .fixed_size(egui::vec2(330.0, inner)),
+            &head,
+            |ui| {
+                // the title row is counted with the footer: what the fields cannot have
+                let head_h = ui.cursor().top() - ui.min_rect().top();
                 let scrolled = egui::ScrollArea::vertical()
                     .min_scrolled_height(room)
                     .max_height(room)
@@ -1018,7 +1035,7 @@ impl Shell {
                 let top = ui.cursor().top();
                 ui.add_space(6.0);
                 if let Some(e) = &w.error {
-                    ui.label(RichText::new(e).color(RED));
+                    ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                 } else if let Err(m) = &request {
                     ui.label(RichText::new(m).weak());
                 }
@@ -1026,24 +1043,19 @@ impl Shell {
                     ui.label(d);
                 }
                 for b in &w.broken {
-                    ui.label(RichText::new(b).color(AMBER));
+                    ui.label(RichText::new(b).color(crate::theme::tokens_of(ui).warning));
                 }
-                ui.horizontal(|ui| {
-                    let can = request.is_ok() && w.pending.is_none();
-                    let b = ui.add_enabled(can, egui::Button::new("OK"));
-                    b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, can, "OK"));
-                    let why = request.as_ref().err().map(String::as_str);
-                    if crate::tips::on(b, "dialog:OK", "OK", why).clicked() {
-                        ok = true;
-                    }
-                    let c = ui.button("Cancel");
-                    c.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Cancel"));
-                    if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
-                        cancel = true;
-                    }
-                });
-                w.footer_h = ui.min_rect().bottom() - top;
-            });
+                let can = request.is_ok() && w.pending.is_none();
+                let why = request.as_ref().err().map(String::as_str);
+                let answer = crate::dialogshell::ok_cancel(ui, can, why);
+                ok |= answer.ok;
+                cancel |= answer.cancel;
+                w.footer_h = ui.min_rect().bottom() - top + head_h;
+            },
+        );
+        if !ok && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            cancel = true;
+        }
         if let Some(key) = browse {
             self.ops.browse = Some(key);
             self.ask_file(crate::files::Purpose::Model);
@@ -1122,7 +1134,11 @@ impl Shell {
         w.pending = None;
         if !ok {
             w.error = Some(message(result));
-            return false;
+            // the window shows the refusal in place: the status line and the History have it
+            // too, but no toast card, which would stay after the side is picked again
+            let said = crate::actions::said(name, result);
+            self.notify_in_place(crate::messages::Severity::Error, said);
+            return true;
         }
         if w.form.stays_open() {
             let r = &result["result"];
@@ -1143,6 +1159,36 @@ impl Shell {
             self.ops.win = None;
         }
         false
+    }
+
+    /// A drag of the slider is one undo step: the group is opened before its first ask.
+    fn ops_drive_group(&mut self, joint: &str) {
+        if self.ops.drive.grouped {
+            return;
+        }
+        if let Some(l) = &self.live {
+            l.command(
+                "session.begin_group",
+                json!({"label": format!("Drive {joint}")}),
+            );
+            self.ops.drive.grouped = true;
+        }
+    }
+
+    /// Close the undo step of a slider drag once the button is up and the last value is on its
+    /// way (the session takes commands in the order they are given). Called every frame, also
+    /// when the panel with the slider is no longer drawn, so a step is never left open.
+    pub fn ops_drive_release(&mut self, ctx: &egui::Context) {
+        if !self.ops.drive.grouped
+            || self.ops.drive.want.is_some()
+            || ctx.input(|i| i.pointer.primary_down())
+        {
+            return;
+        }
+        self.ops.drive.grouped = false;
+        if let Some(l) = &self.live {
+            l.command("session.end_group", json!({}));
+        }
     }
 
     /// Ask the session to drive a joint, if it is not busy with an earlier ask.
@@ -1168,7 +1214,7 @@ impl Shell {
         let Some(info) = self.docs[a].assembly.clone() else {
             return;
         };
-        ui.add_space(8.0);
+        ui.add_space(crate::theme::space::MD);
         ui.separator();
         self.patterns_section(ui, &info);
         ui.add_space(4.0);
@@ -1182,7 +1228,7 @@ impl Shell {
             .default_open(true)
             .show(ui, |ui| {
                 if info.patterns.is_empty() {
-                    ui.label("None yet. Use Pattern to repeat a component.");
+                    crate::theme::panel::empty(ui, "None yet. Use Pattern to repeat a component.");
                 }
                 for p in &info.patterns {
                     ui.horizontal_wrapped(|ui| {
@@ -1195,7 +1241,7 @@ impl Shell {
                         l.on_hover_text(format!("A {} pattern", p.mode));
                     });
                     ui.horizontal_wrapped(|ui| {
-                        ui.add_space(16.0);
+                        crate::theme::panel::indent(ui, 1);
                         let editing = self.ops.edit.as_ref().is_some_and(|e| e.name == p.name);
                         let b = ui.button("Edit");
                         b.widget_info(|| {
@@ -1214,7 +1260,7 @@ impl Shell {
                             self.ops.pattern_note.clear();
                         }
                         let mut sup = p.suppressed;
-                        let s = ui.checkbox(&mut sup, "Suppress");
+                        let s = crate::theme::paint::checkbox(ui, &mut sup, "Suppress");
                         s.widget_info(|| {
                             WidgetInfo::selected(
                                 WidgetType::Checkbox,
@@ -1229,16 +1275,14 @@ impl Shell {
                                 json!({"pattern": p.name, "suppressed": sup}),
                             ));
                         }
-                        let x = ui.small_button("x");
-                        x.widget_info(|| {
-                            WidgetInfo::labeled(
-                                WidgetType::Button,
-                                true,
-                                format!("Remove {}", p.name),
-                            )
-                        });
-                        if crate::tips::on(x, "assembly:Remove pattern", "Remove the pattern", None)
-                            .clicked()
+                        let name = format!("Remove {}", p.name);
+                        if crate::dialogshell::remove_button_for(
+                            ui,
+                            &name,
+                            "assembly:Remove pattern",
+                            None,
+                        )
+                        .clicked()
                         {
                             cmd = Some(("assembly.remove_pattern", json!({"pattern": p.name})));
                         }
@@ -1246,7 +1290,7 @@ impl Shell {
                     if let Some(e) = self.ops.edit.as_mut().filter(|e| e.name == p.name) {
                         let name = e.name.clone();
                         ui.horizontal_wrapped(|ui| {
-                            ui.add_space(16.0);
+                            crate::theme::panel::indent(ui, 1);
                             for (_, label, text) in &mut e.fields {
                                 ui.label(*label);
                                 let r =
@@ -1263,7 +1307,7 @@ impl Shell {
                         match e.args() {
                             Ok(args) => {
                                 ui.horizontal(|ui| {
-                                    ui.add_space(16.0);
+                                    crate::theme::panel::indent(ui, 1);
                                     let b = ui.button("Apply");
                                     b.widget_info(|| {
                                         WidgetInfo::labeled(
@@ -1286,7 +1330,10 @@ impl Shell {
                     }
                 }
                 if !self.ops.pattern_note.is_empty() {
-                    ui.colored_label(AMBER, self.ops.pattern_note.clone());
+                    ui.colored_label(
+                        crate::theme::tokens_of(ui).warning,
+                        self.ops.pattern_note.clone(),
+                    );
                 }
             });
         if let Some((name, args)) = cmd {
@@ -1337,7 +1384,10 @@ impl Shell {
                     open = true;
                 }
                 if info.joints.is_empty() {
-                    ui.label("None yet. A joint lets one component turn or slide on another.");
+                    crate::theme::panel::empty(
+                        ui,
+                        "None yet. A joint lets one component turn or slide on another.",
+                    );
                 }
                 for j in &info.joints {
                     let row = self
@@ -1359,32 +1409,36 @@ impl Shell {
                         .on_hover_text(&j.name);
                     if !row.intact {
                         let why = row.problem.clone().unwrap_or_default();
-                        ui.colored_label(RED, format!("This joint is broken: {why}."));
+                        ui.colored_label(
+                            crate::theme::tokens_of(ui).danger,
+                            format!("This joint is broken: {why}."),
+                        );
                     }
                     ui.horizontal_wrapped(|ui| {
-                        ui.add_space(16.0);
+                        crate::theme::panel::indent(ui, 1);
                         let drivable = row.intact
                             && matches!(j.kind.as_str(), "revolute" | "slider" | "cylindrical");
                         if drivable {
                             self.joint_controls(ui, j, &row, turn, slide);
                         }
-                        let x = ui.small_button("x");
-                        x.widget_info(|| {
-                            WidgetInfo::labeled(
-                                WidgetType::Button,
-                                true,
-                                format!("Remove {}", j.name),
-                            )
-                        });
-                        if crate::tips::on(x, "assembly:Remove joint", "Remove the joint", None)
-                            .clicked()
+                        let name = format!("Remove {}", j.name);
+                        if crate::dialogshell::remove_button_for(
+                            ui,
+                            &name,
+                            "assembly:Remove joint",
+                            None,
+                        )
+                        .clicked()
                         {
                             cmd = Some(("assembly.remove_joint", json!({"joint": j.name})));
                         }
                     });
                 }
                 if !self.ops.joint_note.is_empty() {
-                    ui.colored_label(AMBER, self.ops.joint_note.clone());
+                    ui.colored_label(
+                        crate::theme::tokens_of(ui).warning,
+                        self.ops.joint_note.clone(),
+                    );
                 }
             });
         if open {
@@ -1422,13 +1476,17 @@ impl Shell {
         for (what, [lo, hi], unit, now) in controls {
             let mut v = now;
             let label = format!("{} {what}", j.name);
-            let r = ui.add(
+            let r = crate::theme::paint::slider(
+                ui,
                 egui::Slider::new(&mut v, lo..=hi)
                     .show_value(false)
                     .smart_aim(false),
             );
             r.widget_info(|| WidgetInfo::slider(true, v, label.clone()));
             let mut asked: Option<f64> = r.changed().then_some(v);
+            if asked.is_some() && ui.input(|i| i.pointer.primary_down()) {
+                self.ops_drive_group(&j.name);
+            }
             // a value typed: it goes as it is, and the session says whether it may
             let key = format!("{}|{what}", j.name);
             let buf = self

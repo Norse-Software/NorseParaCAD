@@ -217,11 +217,11 @@ fn a_picture_is_placed_with_two_clicks_scaled_by_a_distance_and_drawn_before_the
     let picture = shapes
         .iter()
         .position(|s| matches!(&s.shape, egui::epaint::Shape::Mesh(m) if m.texture_id == tex.id()));
-    // (the grid lines are the thin lines of the pale grey the canvas uses for them)
+    // (the grid lines are the thin lines in the look's grid colour, `view_grid`)
+    let grid = sf_gui::theme::Tokens::of_dark(h.state().shell.look, h.state().shell.dark).view_grid;
     let first_line = shapes.iter().position(|s| {
         matches!(&s.shape, egui::epaint::Shape::LineSegment { stroke, .. }
-            if stroke.color == egui::Color32::from_rgb(222, 224, 226)
-                || stroke.color == egui::Color32::from_rgb(52, 56, 62))
+            if stroke.color == grid && stroke.width == 1.0)
     });
     assert!(first_line.is_some(), "the grid is drawn");
     assert!(picture.is_some(), "the picture is drawn");

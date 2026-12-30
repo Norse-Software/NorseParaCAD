@@ -10,6 +10,51 @@ use crate::model::{
 };
 use crate::{POINT_MERGE_TOL, TOL};
 
+/// A loose end of the drawn outline (see [`Sketch::open_ends`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenEnd {
+    /// The point at the end.
+    pub point: u64,
+    /// The curve it ends.
+    pub curve: u64,
+    pub at: [f64; 2],
+    /// The nearest other loose end, and how far it is.
+    pub nearest: Option<u64>,
+    pub gap: Option<f64>,
+}
+
+/// A curve that has two ends (a circle or an ellipse is closed by itself; text and points are
+/// not curves).
+fn is_open_curve(kind: &str) -> bool {
+    matches!(
+        kind,
+        "line" | "arc" | "spline" | "elliptic_arc" | "parabola" | "hyperbola"
+    )
+}
+
+/// Where a curve starts and ends (as `chains` walks it); none with too few points.
+fn curve_ends(e: &Entity) -> Option<(u64, u64)> {
+    if e.kind == "arc" {
+        Some((*e.points.get(1)?, *e.points.get(2)?))
+    } else if e.kind == "elliptic_arc" || crate::conic::is_conic(&e.kind) {
+        Some((*e.points.get(2)?, *e.points.get(3)?))
+    } else {
+        Some((*e.points.first()?, *e.points.last()?))
+    }
+}
+
+/// How far `p` is from the segment `a`-`b`.
+fn segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 <= f64::EPSILON {
+        0.0
+    } else {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
+    };
+    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
+}
+
 impl Sketch {
     // ---------------------------------------------------------------- points
 
@@ -844,7 +889,10 @@ impl Sketch {
     /// The drawn geometry as closed loops and open chains of entity ids. Circles
     /// are loops by themselves. The rest is walked end to end from the lowest
     /// unused id; a chain that comes back to where it began (with at least two
-    /// entities) is a loop. Construction geometry is not included.
+    /// entities) is a loop. Ends meet when they are the same point or two points at
+    /// the same place (within `POINT_MERGE_TOL`, as [`Sketch::open_ends`] counts them: two
+    /// arcs tied at a pointed top by a coincident constraint keep a point each).
+    /// Construction geometry is not included.
     pub fn chains(&self) -> (Vec<Vec<u64>>, Vec<Vec<u64>>) {
         let mut ents: Vec<&Entity> = self
             .entities
@@ -887,6 +935,38 @@ impl Sketch {
             .into_iter()
             .filter_map(|e| ends(e).map(|x| (e, x)))
             .collect();
+        // an end point stands for every end point at the same place: the first of them (found
+        // in a grid of cells the size of the tolerance, so a big sketch stays quick)
+        let cell = |v: f64| (v / POINT_MERGE_TOL).floor() as i64;
+        type Cells = std::collections::HashMap<(i64, i64), Vec<(u64, [f64; 2])>>;
+        let mut places = Cells::new();
+        let mut same: std::collections::HashMap<u64, u64> = std::collections::HashMap::new();
+        for (_, (a, b)) in &ents {
+            for p in [*a, *b] {
+                if same.contains_key(&p) {
+                    continue;
+                }
+                let Some(xy) = self.points.get(&p).map(|q| [q.x, q.y]) else {
+                    same.insert(p, p);
+                    continue;
+                };
+                let (cx, cy) = (cell(xy[0]), cell(xy[1]));
+                let first = (-1..=1)
+                    .flat_map(|dx| (-1..=1).map(move |dy| (cx + dx, cy + dy)))
+                    .filter_map(|k| places.get(&k))
+                    .flatten()
+                    .find(|(_, at)| (at[0] - xy[0]).hypot(at[1] - xy[1]) <= POINT_MERGE_TOL)
+                    .map(|(id, _)| *id);
+                same.insert(p, first.unwrap_or(p));
+                if first.is_none() {
+                    places.entry((cx, cy)).or_default().push((p, xy));
+                }
+            }
+        }
+        let ents: Vec<(&Entity, (u64, u64))> = ents
+            .into_iter()
+            .map(|(e, (a, b))| (e, (same[&a], same[&b])))
+            .collect();
         let end_of: std::collections::HashMap<u64, (u64, u64)> =
             ents.iter().map(|(e, x)| (e.id, *x)).collect();
         let mut adjacency: std::collections::HashMap<u64, Vec<u64>> =
@@ -920,6 +1000,84 @@ impl Sketch {
             }
         }
         (loops, open)
+    }
+
+    /// The loose ends of the drawn outline: an end of a line, arc or other open curve that no
+    /// other curve meets, neither at one of its ends (the same point, or a point at the same
+    /// place) nor along it. Each comes with the nearest other loose end, when there is one, and
+    /// how far that is (the gap to close). Construction geometry, circles and ellipses have no
+    /// ends. Ordered by curve id, then start before end.
+    pub fn open_ends(&self) -> Vec<OpenEnd> {
+        let curves: Vec<&Entity> = self
+            .entities
+            .values()
+            .filter(|e| !e.construction && is_open_curve(&e.kind))
+            .collect();
+        let at = |p: u64| self.points.get(&p).map(|p| [p.x, p.y]);
+        let mut ends: Vec<(u64, u64, [f64; 2])> = Vec::new();
+        for e in &curves {
+            if let Some((a, b)) = curve_ends(e) {
+                for p in [a, b] {
+                    if let Some(xy) = at(p) {
+                        ends.push((e.id, p, xy));
+                    }
+                }
+            }
+        }
+        // the size of the drawing sets how near counts as "on" a curve that is drawn as a
+        // polyline (arcs, splines); exact ends count only within POINT_MERGE_TOL
+        let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+        for (_, _, p) in &ends {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        let size = if ends.is_empty() {
+            1.0
+        } else {
+            (hi[0] - lo[0]).hypot(hi[1] - lo[1]).max(1.0)
+        };
+        let on_tol = (size * 1e-5).max(POINT_MERGE_TOL);
+        let near = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let lines: Vec<(u64, Vec<[f64; 2]>)> = curves
+            .iter()
+            .map(|e| (e.id, self.entity_polyline(e.id, 256)))
+            .collect();
+        let loose: Vec<(u64, u64, [f64; 2])> = ends
+            .iter()
+            .filter(|(curve, point, xy)| {
+                let met_at_end = ends.iter().any(|(c2, p2, xy2)| {
+                    (c2 != curve || p2 != point)
+                        && (p2 == point || near(*xy, *xy2) <= POINT_MERGE_TOL)
+                });
+                let met_along = lines.iter().any(|(c2, poly)| {
+                    c2 != curve
+                        && poly
+                            .windows(2)
+                            .any(|s| segment_distance(*xy, s[0], s[1]) <= on_tol)
+                });
+                !met_at_end && !met_along
+            })
+            .copied()
+            .collect();
+        loose
+            .iter()
+            .map(|(curve, point, xy)| {
+                let other = loose
+                    .iter()
+                    .filter(|(c2, p2, _)| !(c2 == curve && p2 == point))
+                    .map(|(_, p2, xy2)| (*p2, near(*xy, *xy2)))
+                    .min_by(|a, b| a.1.total_cmp(&b.1));
+                OpenEnd {
+                    point: *point,
+                    curve: *curve,
+                    at: *xy,
+                    nearest: other.map(|o| o.0),
+                    gap: other.map(|o| o.1),
+                }
+            })
+            .collect()
     }
 
     // ------------------------------------------------------------ measuring

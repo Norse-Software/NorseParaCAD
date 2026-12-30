@@ -380,12 +380,14 @@ fn smooth_reduces_the_roughness_of_the_layer() {
     // a smooth stroke is no replayable stroke: the history keeps the five draws
     let l = rig.ok("sculpt.list", json!({}));
     assert_eq!(l["sculpts"][0]["layers"][0]["strokes"], json!(5));
-    // smoothing a flat layer changes nothing
+    // smoothing a flat face away from its edges changes nothing (a brush of 30 reaches the hard
+    // edges of the top, 20 from its middle, and since wave 8 a smooth rounds those: see
+    // `w8_edges.rs`)
     let mut flat = cube();
     let v = flat.volume();
     let s = flat.ok(
         "sculpt.stroke",
-        json!({"layer": "a", "centre": [0.5, 0.5, 1], "radius": 30, "brush": {"kind": "smooth"}}),
+        json!({"layer": "a", "centre": [0.5, 0.5, 1], "radius": 15, "brush": {"kind": "smooth"}}),
     );
     assert_eq!(s["stroke"]["affected_anchors"], json!(0));
     assert_eq!(flat.volume().to_bits(), v.to_bits());

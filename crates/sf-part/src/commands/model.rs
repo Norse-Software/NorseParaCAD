@@ -1013,6 +1013,18 @@ pub fn register(r: &mut CommandRegistry) {
         pick_command);
 }
 
+/// The words for a part without a solid to point at. With a reference mesh in it they say why
+/// that is not one.
+fn no_body(built: &crate::Rebuilt, what: &str) -> String {
+    format!(
+        "The part has no body at this point, so there is {what}{}",
+        built.meshes.first().map_or_else(String::new, |m| format!(
+            " {}.",
+            crate::meshref::not_a_solid(&m.name)
+        ))
+    )
+}
+
 /// References to the faces or edges that are picked, relative to the part as it is in
 /// `built`: what a feature stores so it can find them again after the part is rebuilt.
 pub fn capture_refs(
@@ -1037,13 +1049,11 @@ pub fn capture_refs(
         };
     }
     let Some(part) = PartShape::new(built)? else {
-        return Err(CommandError::new(
-            "no_body",
-            "The part has no body at this point, so there is nothing to point at.",
-        )
-        .with_hint(
-            "Add the feature that makes the body first, or give an `index` that is after it.",
-        ));
+        return Err(
+            CommandError::new("no_body", no_body(built, "nothing to point at.")).with_hint(
+                "Add the feature that makes the body first, or give an `index` that is after it.",
+            ),
+        );
     };
     let (pool, chosen) = match picks {
         Picks::Edges { picks, .. } => (&part.edge_pool, resolve_edges(&part, picks)?),
@@ -1064,13 +1074,11 @@ pub fn capture_face(
 ) -> Result<(Value, Shape), CommandError> {
     use sf_naming::{RefKind, RefSet};
     let Some(part) = PartShape::new(built)? else {
-        return Err(CommandError::new(
-            "no_body",
-            "The part has no body at this point, so there is no face to point at.",
-        )
-        .with_hint(
-            "Add the feature that makes the body first, or give an `index` that is after it.",
-        ));
+        return Err(
+            CommandError::new("no_body", no_body(built, "no face to point at.")).with_hint(
+                "Add the feature that makes the body first, or give an `index` that is after it.",
+            ),
+        );
     };
     let chosen = resolve_faces(&part, std::slice::from_ref(pick))?;
     if chosen.len() != 1 {
@@ -1099,13 +1107,11 @@ pub fn capture_edge(
 ) -> Result<(Value, Shape), CommandError> {
     use sf_naming::{RefKind, RefSet};
     let Some(part) = PartShape::new(built)? else {
-        return Err(CommandError::new(
-            "no_body",
-            "The part has no body at this point, so there is no edge to point at.",
-        )
-        .with_hint(
-            "Add the feature that makes the body first, or give an `index` that is after it.",
-        ));
+        return Err(
+            CommandError::new("no_body", no_body(built, "no edge to point at.")).with_hint(
+                "Add the feature that makes the body first, or give an `index` that is after it.",
+            ),
+        );
     };
     let chosen = resolve_edges(&part, std::slice::from_ref(pick))?;
     if chosen.len() != 1 {

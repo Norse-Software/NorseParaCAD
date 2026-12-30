@@ -21,6 +21,14 @@ use serde_json::{Value, json};
 use crate::printview::PlateView;
 use crate::shell::Shell;
 
+/// The layer order of what the Print tab lays over its 3D view (the plate strip, the tool bar,
+/// the tool card, the info card): over the view (the background layer, which egui paints first
+/// in this order) but under every window (`Order::Middle`), so a Catalogue left open is not
+/// covered by the strip and a click on the window reaches the window (run 3). A press on one of
+/// them moves it up only among the background layers. Popups of them (the strip's menu in a
+/// small view) are popups and stay above everything.
+pub const OVERLAY_ORDER: egui::Order = egui::Order::Background;
+
 /// The id of the strip, for tests.
 pub const STRIP: &str = "print_plates";
 
@@ -35,6 +43,8 @@ pub struct PlatesUi {
     pub body: Option<String>,
     /// The selected body last seen, to notice a new selection.
     seen_selection: Option<String>,
+    /// Where the strip (or its button, in a small view) was drawn last: what Fit keeps free.
+    pub strip: Option<egui::Rect>,
 }
 
 /// One plate as `print.get` lists it.
@@ -225,6 +235,7 @@ impl Shell {
             self.print.plates.export_all = false;
         }
         if !self.on_print_tab() || self.print_part().is_none() || self.print.state.is_none() {
+            self.print.plates.strip = None;
             return;
         }
         let plates = self.print_plates();
@@ -251,105 +262,183 @@ impl Shell {
             .clone()
             .filter(|b| names.contains(b))
             .or_else(|| names.first().cloned());
-        let view = self.dialog_area();
+        // the 3D view itself (not the room a dialog is given: when the view is small that is the
+        // whole middle of the window, and the strip went over the sidebar)
+        let view = self
+            .viewport_rects
+            .get(&self.active)
+            .copied()
+            .filter(|r| r.is_finite() && r.width() > 1.0 && r.height() > 1.0)
+            .unwrap_or_else(|| self.dialog_area());
+        let compact = crate::printtools::compact(view);
         let mut send: Vec<(&'static str, Value)> = Vec::new();
         let mut switch: Option<u32> = None;
         let mut export_all = false;
         let mut pick_body: Option<String> = None;
-        egui::Area::new(egui::Id::new(STRIP))
-            .order(egui::Order::Foreground)
-            .pivot(Align2::CENTER_TOP)
-            .fixed_pos(egui::pos2(view.center().x, view.top() + 6.0))
-            .show(ctx, |ui| {
-                egui::Frame::window(ui.style()).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        for p in &plates {
-                            let text = format!("Plate {}", p.number);
-                            let name = format!("Show plate {}", p.number);
-                            let r = ui.selectable_label(p.number == active, text.clone());
-                            r.widget_info(|| {
-                                WidgetInfo::selected(
-                                    WidgetType::SelectableLabel,
-                                    true,
-                                    p.number == active,
-                                    name.clone(),
-                                )
-                            });
-                            if crate::tips::on(r, "print:Plate tab", &text, None).clicked() {
-                                switch = Some(p.number);
-                            }
-                            if p.number != 1 && p.bodies.is_empty() {
-                                let x = ui.small_button("x");
-                                let label = format!("Remove plate {}", p.number);
-                                x.widget_info(|| {
-                                    WidgetInfo::labeled(WidgetType::Button, true, label.clone())
-                                });
-                                if crate::tips::on(x, "print:Remove plate", &label, None).clicked()
-                                {
-                                    send.push(("print.plate_remove", json!({"number": p.number})));
-                                }
-                            }
-                            ui.add_space(4.0);
-                        }
-                        let add = ui.small_button("+");
-                        add.widget_info(|| {
-                            WidgetInfo::labeled(WidgetType::Button, true, "Add plate")
-                        });
-                        if crate::tips::on(add, "print:Add plate", "Add plate", None).clicked() {
-                            send.push(("print.plate_add", json!({})));
-                        }
+        let mut contents = |ui: &mut egui::Ui| {
+            ui.horizontal(|ui| {
+                for p in &plates {
+                    let text = format!("Plate {}", p.number);
+                    let name = format!("Show plate {}", p.number);
+                    let r = ui.selectable_label(p.number == active, text.clone());
+                    r.widget_info(|| {
+                        WidgetInfo::selected(
+                            WidgetType::SelectableLabel,
+                            true,
+                            p.number == active,
+                            name.clone(),
+                        )
                     });
-                    if let Some(body) = &body {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Body").weak().small());
-                            let c = egui::ComboBox::from_id_salt("print plate body")
-                                .selected_text(body.clone())
-                                .show_ui(ui, |ui| {
-                                    for n in &names {
-                                        if ui.selectable_label(n == body, n).clicked() {
-                                            pick_body = Some(n.clone());
-                                        }
-                                    }
-                                });
-                            c.response.widget_info(|| {
-                                WidgetInfo::labeled(WidgetType::ComboBox, true, "Plate body")
-                            });
-                            ui.label(RichText::new("on").weak().small());
-                            let mine = plate_of(&state, body);
-                            let c = egui::ComboBox::from_id_salt("print plate of body")
-                                .selected_text(format!("Plate {mine}"))
-                                .show_ui(ui, |ui| {
-                                    for p in &plates {
-                                        let t = format!("Plate {}", p.number);
-                                        if ui.selectable_label(p.number == mine, t).clicked() {
-                                            send.push((
-                                                "print.assign",
-                                                json!({"body": body, "plate": p.number}),
-                                            ));
-                                        }
-                                    }
-                                });
-                            c.response.widget_info(|| {
-                                WidgetInfo::labeled(WidgetType::ComboBox, true, "Body plate")
-                            });
-                            crate::tips::on(c.response, "print:Body plate", "Body plate", None);
-                            if plates.len() > 1 {
-                                let e = ui.button("Export all plates");
-                                if crate::tips::on(
-                                    e,
-                                    "print:Export all plates",
-                                    "Export all plates",
-                                    None,
-                                )
-                                .clicked()
-                                {
-                                    export_all = true;
-                                }
-                            }
+                    if crate::tips::on(r, "print:Plate tab", &text, None).clicked() {
+                        switch = Some(p.number);
+                    }
+                    if p.number != 1 && p.bodies.is_empty() {
+                        let label = format!("Remove plate {}", p.number);
+                        if crate::dialogshell::remove_button_for(
+                            ui,
+                            &label,
+                            "print:Remove plate",
+                            None,
+                        )
+                        .clicked()
+                        {
+                            send.push(("print.plate_remove", json!({"number": p.number})));
+                        }
+                    }
+                    ui.add_space(4.0);
+                }
+                let add = ui.small_button("+");
+                add.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Add plate"));
+                if crate::tips::on(add, "print:Add plate", "Add plate", None).clicked() {
+                    send.push(("print.plate_add", json!({})));
+                }
+            });
+            if let Some(body) = &body
+                && compact
+            {
+                // in the menu: no drop-downs (a list opened from a menu closes the menu),
+                // the bodies and the plates as rows to press
+                ui.separator();
+                ui.label(RichText::new("Body").weak().small());
+                for n in &names {
+                    let label = format!("Plate body {n}");
+                    let r = ui.selectable_label(n == body, n);
+                    r.widget_info(|| {
+                        WidgetInfo::selected(
+                            WidgetType::SelectableLabel,
+                            true,
+                            n == body,
+                            label.clone(),
+                        )
+                    });
+                    if r.clicked() {
+                        pick_body = Some(n.clone());
+                    }
+                }
+                let mine = plate_of(&state, body);
+                ui.label(RichText::new(format!("{body} is on")).weak().small());
+                ui.horizontal_wrapped(|ui| {
+                    for p in &plates {
+                        let t = format!("Plate {}", p.number);
+                        let label = format!("Body on plate {}", p.number);
+                        let r = ui.selectable_label(p.number == mine, t.clone());
+                        r.widget_info(|| {
+                            WidgetInfo::selected(
+                                WidgetType::SelectableLabel,
+                                true,
+                                p.number == mine,
+                                label.clone(),
+                            )
                         });
+                        if crate::tips::on(r, "print:Body plate", &t, None).clicked()
+                            && p.number != mine
+                        {
+                            send.push(("print.assign", json!({"body": body, "plate": p.number})));
+                        }
                     }
                 });
-            });
+                if plates.len() > 1 {
+                    let e = ui.button("Export all plates");
+                    if crate::tips::on(e, "print:Export all plates", "Export all plates", None)
+                        .clicked()
+                    {
+                        export_all = true;
+                    }
+                }
+            } else if let Some(body) = &body {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Body").weak().small());
+                    let c = egui::ComboBox::from_id_salt("print plate body")
+                        .selected_text(body.clone())
+                        .show_ui(ui, |ui| {
+                            for n in &names {
+                                if ui.selectable_label(n == body, n).clicked() {
+                                    pick_body = Some(n.clone());
+                                }
+                            }
+                        });
+                    c.response.widget_info(|| {
+                        WidgetInfo::labeled(WidgetType::ComboBox, true, "Plate body")
+                    });
+                    ui.label(RichText::new("on").weak().small());
+                    let mine = plate_of(&state, body);
+                    let c = egui::ComboBox::from_id_salt("print plate of body")
+                        .selected_text(format!("Plate {mine}"))
+                        .show_ui(ui, |ui| {
+                            for p in &plates {
+                                let t = format!("Plate {}", p.number);
+                                if ui.selectable_label(p.number == mine, t).clicked() {
+                                    send.push((
+                                        "print.assign",
+                                        json!({"body": body, "plate": p.number}),
+                                    ));
+                                }
+                            }
+                        });
+                    c.response.widget_info(|| {
+                        WidgetInfo::labeled(WidgetType::ComboBox, true, "Body plate")
+                    });
+                    crate::tips::on(c.response, "print:Body plate", "Body plate", None);
+                    if plates.len() > 1 {
+                        let e = ui.button("Export all plates");
+                        if crate::tips::on(e, "print:Export all plates", "Export all plates", None)
+                            .clicked()
+                        {
+                            export_all = true;
+                        }
+                    }
+                });
+            }
+        };
+        let area = egui::Area::new(egui::Id::new(STRIP))
+            .order(OVERLAY_ORDER)
+            .constrain_to(view);
+        let shown = if compact {
+            // a small view: one button at its top left corner, the strip in its menu
+            area.pivot(Align2::LEFT_TOP)
+                .fixed_pos(view.left_top() + egui::vec2(6.0, 6.0))
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style())
+                        .inner_margin(egui::Margin::same(1))
+                        .show(ui, |ui| {
+                            let r = ui.small_button(format!("Plate {active} \u{25be}"));
+                            r.widget_info(|| {
+                                WidgetInfo::labeled(WidgetType::Button, true, "Plates menu")
+                            });
+                            egui::Popup::menu(&r)
+                                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                                .show(|ui| contents(ui));
+                            crate::tips::on(r, "print:Plates menu", "Plates menu", None);
+                        });
+                })
+        } else {
+            area.pivot(Align2::CENTER_TOP)
+                .fixed_pos(egui::pos2(view.center().x, view.top() + 6.0))
+                .show(ctx, |ui| {
+                    egui::Frame::window(ui.style()).show(ui, |ui| contents(ui));
+                })
+        };
+        self.print.plates.strip = Some(shown.response.rect);
         if let Some(b) = pick_body {
             self.print.plates.body = Some(b);
         }

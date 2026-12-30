@@ -1,0 +1,519 @@
+{
+ "grids": [
+  24,
+  16
+ ],
+ "styles": [
+  "mono",
+  "active",
+  "duo",
+  "accent"
+ ],
+ "accent_placeholder": "#4DA3FF",
+ "icons": [
+  {
+   "id": "line",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "rectangle",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "circle",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "arc",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "spline",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "polygon",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "slot",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "trim",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "offset",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "sketch-mirror",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "dimension",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "c-horizontal",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "c-perpendicular",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "c-parallel",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "c-tangent",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "c-coincident",
+   "category": "sketch",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "sketch",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "extrude",
+   "category": "feature",
+   "hand16": true,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "revolve",
+   "category": "feature",
+   "hand16": true,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "sweep",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "loft",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "fillet",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "chamfer",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "shell",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "hole",
+   "category": "feature",
+   "hand16": true,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "rib",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "pattern-linear",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "pattern-circular",
+   "category": "feature",
+   "hand16": true,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "mirror",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "union",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "subtract",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "intersect",
+   "category": "feature",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "flange",
+   "category": "sheet",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "bend",
+   "category": "sheet",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "unfold",
+   "category": "sheet",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "insert",
+   "category": "assembly",
+   "hand16": true,
+   "accent": false,
+   "body": true
+  },
+  {
+   "id": "mate",
+   "category": "assembly",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "flush",
+   "category": "assembly",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "concentric",
+   "category": "assembly",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "mate-angle",
+   "category": "assembly",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "explode",
+   "category": "assembly",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "base-view",
+   "category": "drawing",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "section-view",
+   "category": "drawing",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "detail-view",
+   "category": "drawing",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "dim-angular",
+   "category": "drawing",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "note",
+   "category": "drawing",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "title-block",
+   "category": "drawing",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "brush-draw",
+   "category": "sculpt",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "brush-smooth",
+   "category": "sculpt",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "brush-inflate",
+   "category": "sculpt",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "brush-grab",
+   "category": "sculpt",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "print-bed",
+   "category": "print",
+   "hand16": true,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "supports",
+   "category": "print",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "brim",
+   "category": "print",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "layers",
+   "category": "print",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "toolpath",
+   "category": "machining",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "tool",
+   "category": "machining",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "load",
+   "category": "analysis",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "support",
+   "category": "analysis",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "mesh",
+   "category": "analysis",
+   "hand16": true,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "stress",
+   "category": "analysis",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  },
+  {
+   "id": "gear",
+   "category": "catalogue",
+   "hand16": false,
+   "accent": false,
+   "body": true
+  },
+  {
+   "id": "spring",
+   "category": "catalogue",
+   "hand16": false,
+   "accent": false,
+   "body": false
+  },
+  {
+   "id": "bolt",
+   "category": "catalogue",
+   "hand16": false,
+   "accent": false,
+   "body": true
+  },
+  {
+   "id": "bearing",
+   "category": "catalogue",
+   "hand16": false,
+   "accent": false,
+   "body": true
+  },
+  {
+   "id": "redo",
+   "category": "basics",
+   "hand16": false,
+   "accent": false,
+   "body": false
+  },
+  {
+   "id": "orbit",
+   "category": "basics",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "view-iso",
+   "category": "basics",
+   "hand16": true,
+   "accent": false,
+   "body": true
+  },
+  {
+   "id": "shaded",
+   "category": "basics",
+   "hand16": true,
+   "accent": false,
+   "body": true
+  },
+  {
+   "id": "wireframe",
+   "category": "basics",
+   "hand16": true,
+   "accent": false,
+   "body": false
+  },
+  {
+   "id": "work-plane",
+   "category": "basics",
+   "hand16": false,
+   "accent": true,
+   "body": true
+  },
+  {
+   "id": "work-axis",
+   "category": "basics",
+   "hand16": false,
+   "accent": true,
+   "body": false
+  }
+ ]
+}

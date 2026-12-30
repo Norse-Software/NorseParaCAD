@@ -99,6 +99,9 @@ pub struct PartSkinMesh {
     /// The body it takes the place of; none for a skin on a box, cylinder or sphere (drawn in
     /// addition to the bodies).
     pub body: Option<String>,
+    /// The other bodies the skin covers (bodies that touch share one skin over their union):
+    /// they are not drawn.
+    pub covers: Vec<String>,
     pub mesh: FaceMesh,
 }
 
@@ -130,6 +133,8 @@ pub enum NamedView {
     Bottom,
     /// The camera the window shows now (when the front end has told the session).
     Current,
+    /// The camera of the document's Look (look.set).
+    Look,
 }
 
 /// A camera given in full.
@@ -209,19 +214,17 @@ struct RealInput {
     /// Rays per pixel (smoother edges, softer shadows), 1 to 1024.
     #[serde(default = "d_samples")]
     samples: u32,
-    /// A standard view, `current` (the window's camera) or a camera given in full. Iso when
-    /// left out.
-    #[serde(default)]
-    view: ViewSpec,
+    /// A standard view, `current` (the window's camera), `look` (the camera of the document's
+    /// Look) or a camera given in full. The Look's camera, else iso, when left out.
+    view: Option<ViewSpec>,
     /// Perspective for the standard views; false gives a parallel view.
     #[serde(default = "yes")]
     perspective: bool,
-    /// `sky`, `white`, `transparent`, `#rrggbb` or [r, g, b].
-    #[serde(default)]
-    background: BackgroundSpec,
-    /// A floor under the model that catches its shadow.
-    #[serde(default = "yes")]
-    ground: bool,
+    /// `sky`, `white`, `transparent`, `#rrggbb` or [r, g, b]. The Look's, else sky, when left
+    /// out.
+    background: Option<BackgroundSpec>,
+    /// A floor under the model that catches its shadow. The Look's, else true, when left out.
+    ground: Option<bool>,
     #[serde(default = "yes")]
     shadows: bool,
     /// Mirror reflections of glossy metal.
@@ -244,8 +247,11 @@ struct RealInput {
     /// `t` share the same frame.
     explode: Option<ExplodeSpec>,
     /// How the picture is lit: a preset and changes to its sun, sky, exposure and lamps. The
-    /// daylight look when left out.
+    /// Look's, else the daylight look, when left out.
     lighting: Option<LightingSpec>,
+    /// Take what is not given from the document's Look (look.set). True when left out.
+    #[serde(default = "yes")]
+    look: bool,
 }
 
 /// An exploded view to draw an assembly in.
@@ -295,15 +301,15 @@ struct AnimationInput {
     /// Rays per pixel; 1 (a quick preview) when left out.
     #[serde(default = "one")]
     samples: u32,
-    /// Where the camera starts (turntable) or stays (explode). Iso when left out.
-    #[serde(default)]
-    view: ViewSpec,
+    /// Where the camera starts (turntable) or stays (explode). The Look's camera, else iso,
+    /// when left out.
+    view: Option<ViewSpec>,
     #[serde(default = "yes")]
     perspective: bool,
-    #[serde(default)]
-    background: BackgroundSpec,
-    #[serde(default = "yes")]
-    ground: bool,
+    /// The Look's, else sky, when left out.
+    background: Option<BackgroundSpec>,
+    /// The Look's, else true, when left out.
+    ground: Option<bool>,
     #[serde(default = "yes")]
     shadows: bool,
     /// Off by default, for speed.
@@ -321,8 +327,12 @@ struct AnimationInput {
     /// Replace frames that are there already.
     #[serde(default)]
     overwrite: bool,
-    /// How the frames are lit (as for view.render_realistic). Daylight when left out.
+    /// How the frames are lit (as for view.render_realistic). The Look's, else daylight, when
+    /// left out.
     lighting: Option<LightingSpec>,
+    /// Take what is not given from the document's Look (look.set). True when left out.
+    #[serde(default = "yes")]
+    look: bool,
 }
 
 // ------------------------------------------------------------------ what is drawn
@@ -602,6 +612,13 @@ fn bodies_of(
                         face_materials: BTreeMap::new(),
                     }),
                 }
+                // the bodies under the same skin keep their place in the list, without faces
+                for b in out.iter_mut() {
+                    if s.covers.contains(&b.name) && !replaced.contains(&b.name) {
+                        b.faces.clear();
+                        b.face_materials.clear();
+                    }
+                }
             }
         }
     }
@@ -753,7 +770,7 @@ fn standard(v: NamedView) -> Option<StandardView> {
         NamedView::Right => StandardView::Right,
         NamedView::Top => StandardView::Top,
         NamedView::Bottom => StandardView::Bottom,
-        NamedView::Current => return None,
+        NamedView::Current | NamedView::Look => return None,
     })
 }
 
@@ -823,6 +840,51 @@ fn camera_of(
                 "camera".to_owned(),
             ))
         }
+    }
+}
+
+/// The background and the ground: the call's, else the Look's, else sky and a floor.
+fn look_settings(
+    look: &super::render_look::DocLook,
+    background: &Option<BackgroundSpec>,
+    ground: Option<bool>,
+    from_look: &mut Vec<&'static str>,
+) -> Result<(Background, bool), CommandError> {
+    let b = match (background, &look.background) {
+        (Some(b), _) => b.clone(),
+        (None, Some(b)) => {
+            from_look.push("background");
+            b.clone()
+        }
+        (None, None) => BackgroundSpec::default(),
+    };
+    let g = match (ground, look.ground) {
+        (Some(g), _) => g,
+        (None, Some(g)) => {
+            from_look.push("ground");
+            g
+        }
+        (None, None) => true,
+    };
+    Ok((background_of(&b)?, g))
+}
+
+/// The view: the call's, else the Look's camera, else iso. `look` names the Look's camera.
+/// True when the camera is the Look's.
+fn look_view(
+    look: &super::render_look::DocLook,
+    view: Option<&ViewSpec>,
+    from_look: &mut Vec<&'static str>,
+) -> Result<(ViewSpec, bool), CommandError> {
+    let wants_look = matches!(view, None | Some(ViewSpec::Named(NamedView::Look)));
+    match (&look.camera, wants_look) {
+        (Some(c), true) => {
+            from_look.push("camera");
+            Ok((ViewSpec::Camera(c.clone()), true))
+        }
+        (None, true) if view.is_some() => Err(super::render_look::no_camera()),
+        (None, true) => Ok((ViewSpec::default(), false)),
+        (_, false) => Ok((view.cloned().unwrap_or_default(), false)),
     }
 }
 
@@ -958,9 +1020,12 @@ fn write_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), CommandError> 
 
 fn render_real(session: &mut Session, i: RealInput) -> CommandResult {
     check_size(i.width, i.height, i.samples)?;
-    let background = background_of(&i.background)?;
-    let mut lighting = Lighting::new(i.lighting.as_ref())?;
-    lighting.environment = super::render_env::load(session, i.lighting.as_ref())?;
+    let look = super::render_look::of(session, i.doc.as_deref(), i.look)?;
+    let mut from_look = Vec::new();
+    let (background, ground) = look_settings(&look, &i.background, i.ground, &mut from_look)?;
+    let spec = look.lighting(i.lighting.as_ref(), &mut from_look);
+    let mut lighting = Lighting::new(spec.as_ref())?;
+    lighting.environment = super::render_env::load(session, spec.as_ref())?;
     let target = match &i.path {
         None => None,
         Some(p) => {
@@ -1009,11 +1074,15 @@ fn render_real(session: &mut Session, i: RealInput) -> CommandResult {
         bounds = union(bounds, f);
     }
     let aspect = f64::from(i.width) / f64::from(i.height);
-    let (cam, view_name) = camera_of(session, &i.view, i.perspective, bounds, aspect)?;
+    let (view, by_look) = look_view(&look, i.view.as_ref(), &mut from_look)?;
+    let (cam, mut view_name) = camera_of(session, &view, i.perspective, bounds, aspect)?;
+    if by_look {
+        view_name = "look".to_owned();
+    }
     let settings = Settings {
         samples: i.samples,
         background,
-        ground: i.ground,
+        ground,
         shadows: i.shadows,
         reflections: i.reflections,
         ambient_occlusion: i.ambient_occlusion,
@@ -1034,8 +1103,9 @@ fn render_real(session: &mut Session, i: RealInput) -> CommandResult {
         "bounds": {"min": bounds.0, "max": bounds.1},
         "lighting": lighting_used,
         "settings": {"samples": i.samples, "shadows": i.shadows, "reflections": i.reflections,
-                     "ground": i.ground, "ambient_occlusion": i.ambient_occlusion, "seed": i.seed},
+                     "ground": ground, "ambient_occlusion": i.ambient_occlusion, "seed": i.seed},
         "stats": stats_json(&stats),
+        "look": look.report(&from_look),
     });
     if let Some(e) = &i.explode {
         v["explode"] = json!({"view": e.view, "t": e.t.unwrap_or(1.0)});
@@ -1196,9 +1266,12 @@ fn render_animation(session: &mut Session, i: AnimationInput) -> CommandResult {
             i.frames
         )));
     }
-    let background = background_of(&i.background)?;
-    let mut lighting = Lighting::new(i.lighting.as_ref())?;
-    lighting.environment = super::render_env::load(session, i.lighting.as_ref())?;
+    let look = super::render_look::of(session, i.doc.as_deref(), i.look)?;
+    let mut from_look = Vec::new();
+    let (background, ground) = look_settings(&look, &i.background, i.ground, &mut from_look)?;
+    let spec = look.lighting(i.lighting.as_ref(), &mut from_look);
+    let mut lighting = Lighting::new(spec.as_ref())?;
+    lighting.environment = super::render_env::load(session, spec.as_ref())?;
     let dir = session.resolve_path(&i.directory, true)?;
     let names: Vec<std::path::PathBuf> = (1..=i.frames)
         .map(|k| dir.join(format!("frame_{k:04}.png")))
@@ -1271,11 +1344,15 @@ fn render_animation(session: &mut Session, i: AnimationInput) -> CommandResult {
         }
         AnimationKind::Explode => bounds,
     };
-    let (start, view_name) = camera_of(session, &i.view, i.perspective, framed, aspect)?;
+    let (view, by_look) = look_view(&look, i.view.as_ref(), &mut from_look)?;
+    let (start, mut view_name) = camera_of(session, &view, i.perspective, framed, aspect)?;
+    if by_look {
+        view_name = "look".to_owned();
+    }
     let settings = Settings {
         samples: i.samples,
         background,
-        ground: i.ground,
+        ground,
         shadows: i.shadows,
         reflections: i.reflections,
         ambient_occlusion: i.ambient_occlusion,
@@ -1328,6 +1405,7 @@ fn render_animation(session: &mut Session, i: AnimationInput) -> CommandResult {
         "seconds": seconds,
         "rays": rays,
         "lighting": lighting_used,
+        "look": look.report(&from_look),
     });
     match i.kind {
         AnimationKind::Turntable => v["angles_deg"] = json!(params),
@@ -1345,10 +1423,10 @@ fn render_animation(session: &mut Session, i: AnimationInput) -> CommandResult {
 
 pub fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "view.render_realistic", CommandKind::Session,
-        "Trace a realistic picture of the part or assembly on the processor, for a report or a sales picture: the bodies' colours, images, gloss, metal and see-through surfaces, soft shadows, mirror reflections, a sky and a ground that catches the shadow. Choose the size, rays per pixel, a standard view or a camera, the background (sky, white, transparent or a colour) and what to leave out. Returns the PNG (or saves it at `path` inside the project folder) and how long it took. For an assembly, `explode` ({\"view\": \"View1\", \"t\": 0.5}) draws it pulled apart as that exploded view has it at t (0 assembled, 1 fully exploded), framed on the assembled and the exploded model together. `lighting` ({\"preset\": \"studio\"}: daylight, studio, overcast, night or custom; `sun` {azimuth_deg, elevation_deg, intensity, colour, softness}, `sky_intensity`, `exposure` in stops, and up to 4 `lights` of kind point or spot) lights the picture; the answer says the lighting used. `lighting.environment` ({\"path\": \"sky.hdr\", \"intensity\": 1, \"rotation_deg\": 0}) shows a Radiance .hdr picture as the sky and lights the model with it. Daylight, the default, is the look the picture has always had.",
+        "Trace a realistic picture of the part or assembly on the processor, for a report or a sales picture: the bodies' colours, images, gloss, metal and see-through surfaces, soft shadows, mirror reflections, a sky and a ground that catches the shadow. Choose the size, rays per pixel, a standard view or a camera, the background (sky, white, transparent or a colour) and what to leave out. Returns the PNG (or saves it at `path` inside the project folder) and how long it took. For an assembly, `explode` ({\"view\": \"View1\", \"t\": 0.5}) draws it pulled apart as that exploded view has it at t (0 assembled, 1 fully exploded), framed on the assembled and the exploded model together. `lighting` ({\"preset\": \"studio\"}: daylight, studio, overcast, night or custom; `sun` {azimuth_deg, elevation_deg, intensity, colour, softness}, `sky_intensity`, `exposure` in stops, and up to 4 `lights` of kind point or spot) lights the picture; the answer says the lighting used. `lighting.environment` ({\"path\": \"sky.hdr\", \"intensity\": 1, \"rotation_deg\": 0}) shows a Radiance .hdr picture as the sky and lights the model with it. Daylight, the default, is the look the picture has always had. What the call leaves out (lighting, environment, background, ground, the view) is taken from the document's Look (look.set) when it has one; `view: \"look\"` asks for its camera and `look: false` leaves the Look out.",
         render_real);
     r.add(MODULE, "view.render_animation", CommandKind::Session,
-        "Trace the frames of an animation into a folder inside the project, as frame_0001.png, frame_0002.png ...: a turntable (the camera goes once round the model) or an exploded view of an assembly playing from assembled to fully exploded. Quick preview quality by default (one ray a pixel, no reflections). `lighting` is as for view.render_realistic. Returns the list of files.",
+        "Trace the frames of an animation into a folder inside the project, as frame_0001.png, frame_0002.png ...: a turntable (the camera goes once round the model) or an exploded view of an assembly playing from assembled to fully exploded. Quick preview quality by default (one ray a pixel, no reflections). `lighting` is as for view.render_realistic, and so is the document's Look (look.set) for what is left out. Returns the list of files.",
         render_animation);
     r.mark_writes_files("view.render_realistic");
     r.mark_writes_files("view.render_animation");

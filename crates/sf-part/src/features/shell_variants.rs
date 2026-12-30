@@ -33,7 +33,27 @@ pub(super) fn build(head: &Header, f: &Fields, ctx: &mut BuildContext) -> Built 
         }
     };
     let mut refs = refs_of(f);
-    let (targets, _) = find(ctx, head.id, name, &mut refs, &body, "face")?;
+    let picked = refs.clone();
+    let (mut targets, lost) = find(ctx, head.id, name, &mut refs, &body, "face")?;
+    // a face that only has the old number of one that is gone is not opened in its place, and
+    // openings that are all gone do not quietly turn into a closed hollow
+    if lost > 0 {
+        let mut fits = Vec::new();
+        for t in targets {
+            for r in &picked.refs {
+                if r.could_be(&t).map_err(naming)? {
+                    fits.push(t);
+                    break;
+                }
+            }
+        }
+        targets = fits;
+        if targets.is_empty() {
+            return fail(format!(
+                "{name}: its open faces no longer exist - pick them again"
+            ));
+        }
+    }
     let owner = ctx.require_body(name, targets.first())?;
     let open = numbers_in(ctx, name, owner, &targets, true)?;
 

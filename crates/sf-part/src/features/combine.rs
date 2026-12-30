@@ -34,7 +34,11 @@ pub(super) fn build(head: &Header, f: &Fields, ctx: &mut BuildContext) -> Built 
     };
     let keep = flag(f, "keep_tools", false);
     let have: Vec<String> = ctx.live().iter().map(|b| b.name.clone()).collect();
+    let meshes: Vec<String> = ctx.meshes.iter().map(|m| m.name.clone()).collect();
     let unknown = |what: &str, wanted: &str| {
+        if meshes.iter().any(|m| m == wanted) {
+            return FeatureError(format!("{name}: {}", crate::meshref::not_a_solid(wanted)));
+        }
         FeatureError(format!(
             "{name}: there is no {what} body called `{wanted}`; the bodies are {}",
             have.join(", ")

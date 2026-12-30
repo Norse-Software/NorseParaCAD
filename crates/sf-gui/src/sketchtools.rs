@@ -564,7 +564,7 @@ pub fn options_row(ui: &mut egui::Ui, e: &mut SketchEdit) -> Option<String> {
                 field(ui, "Factor", "Scale factor", &mut e.opts.factor);
             }
             let name = "Keep originals";
-            let r = ui.checkbox(&mut e.opts.keep, name);
+            let r = crate::theme::paint::checkbox(ui, &mut e.opts.keep, name);
             let keep = e.opts.keep;
             r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, keep, name));
             crate::tips::on(r, "sketch:Keep originals", name, None);

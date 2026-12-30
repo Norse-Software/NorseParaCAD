@@ -1,0 +1,26 @@
+# The property classes of bolts, screws and studs of carbon and alloy steel (ISO 898-1), for the
+# kinds that name them (`property_classes` in a kind's file). A row holds a class for the thread
+# diameters above `d_from` up to `d_to` (mm); a class whose numbers change with the size has a row
+# for each range. ISO 898-1 covers M1.6 to M39 of coarse and fine thread; larger sizes have no
+# row. Stresses in MPa (N/mm2): the nominal and least tensile strength, the least lower yield
+# strength (or 0.2 % proof strength), and the stress under the proof load. The program works the
+# loads of a size from these and the stress area As = pi / 4 ((d2 + d3) / 2)^2 of its thread.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied). Not yet compared with a
+# second source or with the document by a person: "unverified" (docs/CATALOGUE-DATA.md).
+source = ["iso898-1"]
+licence = "facts"
+verified = "unverified"
+
+classes = [
+  { class = "4.6", d_from = 1.5, d_to = 39.0, rm_nominal = 400.0, rm_min = 400.0, yield_min = 240.0, proof_stress = 225.0 },
+  { class = "4.8", d_from = 1.5, d_to = 39.0, rm_nominal = 400.0, rm_min = 420.0, yield_min = 340.0, proof_stress = 310.0 },
+  { class = "5.6", d_from = 1.5, d_to = 39.0, rm_nominal = 500.0, rm_min = 500.0, yield_min = 300.0, proof_stress = 280.0 },
+  { class = "5.8", d_from = 1.5, d_to = 39.0, rm_nominal = 500.0, rm_min = 520.0, yield_min = 420.0, proof_stress = 380.0 },
+  { class = "6.8", d_from = 1.5, d_to = 39.0, rm_nominal = 600.0, rm_min = 600.0, yield_min = 480.0, proof_stress = 440.0 },
+  { class = "8.8", d_from = 1.5, d_to = 16.0, rm_nominal = 800.0, rm_min = 800.0, yield_min = 640.0, proof_stress = 580.0 },
+  { class = "8.8", d_from = 16.0, d_to = 39.0, rm_nominal = 800.0, rm_min = 830.0, yield_min = 660.0, proof_stress = 600.0 },
+  { class = "9.8", d_from = 1.5, d_to = 16.0, rm_nominal = 900.0, rm_min = 900.0, yield_min = 720.0, proof_stress = 650.0 },
+  { class = "10.9", d_from = 1.5, d_to = 39.0, rm_nominal = 1000.0, rm_min = 1040.0, yield_min = 940.0, proof_stress = 830.0 },
+  { class = "12.9", d_from = 1.5, d_to = 39.0, rm_nominal = 1200.0, rm_min = 1220.0, yield_min = 1100.0, proof_stress = 970.0 },
+]

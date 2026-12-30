@@ -57,6 +57,71 @@ pub fn bend_allowance(angle_deg: f64, radius: f64, k_factor: f64, thickness: f64
     angle_deg.to_radians() * (radius + k_factor * thickness)
 }
 
+/// One row of a bend deduction table: for a sheet of this thickness bent this angle on this inner
+/// radius, the bend deduction `BD = 2 (r + t) tan(angle / 2) - BA` the press brake's table gives.
+/// The bend allowance of a bend that has a row is `2 (r + t) tan(angle / 2) - BD`, whatever the
+/// K-factor says.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BendDeduction {
+    pub thickness: f64,
+    pub radius: f64,
+    /// Degrees, above 0 and below 180.
+    pub angle: f64,
+    /// mm; may be negative for a very wide bend, but the allowance it gives must stay above 0.
+    pub deduction: f64,
+}
+
+impl BendDeduction {
+    /// Whether the row says something sensible.
+    pub fn validate(&self) -> Result<(), SheetError> {
+        if !(self.thickness.is_finite() && self.thickness > 0.0) {
+            return fail(format!(
+                "a deduction row needs a thickness above 0, got {}",
+                self.thickness
+            ));
+        }
+        if !(self.radius.is_finite() && self.radius >= 0.0) {
+            return fail(format!(
+                "a deduction row needs a radius of 0 or more, got {}",
+                self.radius
+            ));
+        }
+        if !(self.angle.is_finite() && self.angle > 0.0 && self.angle < 180.0) {
+            return fail(format!(
+                "a deduction row needs an angle above 0 and below 180 degrees, got {}",
+                self.angle
+            ));
+        }
+        if !self.deduction.is_finite() {
+            return fail("a deduction row needs a number for the deduction");
+        }
+        if self.allowance() <= 0.0 {
+            return fail(format!(
+                "a deduction of {} mm leaves no bend allowance: it must be below {:.4} mm",
+                self.deduction,
+                self.setback_sum()
+            ));
+        }
+        Ok(())
+    }
+
+    /// Twice the outside setback: the two legs measured to the virtual sharp.
+    pub fn setback_sum(&self) -> f64 {
+        2.0 * (self.radius + self.thickness) * (self.angle.to_radians() / 2.0).tan()
+    }
+
+    /// The bend allowance the row gives.
+    pub fn allowance(&self) -> f64 {
+        self.setback_sum() - self.deduction
+    }
+
+    fn matches(&self, angle: f64, radius: f64, thickness: f64) -> bool {
+        (self.thickness - thickness).abs() < 1e-6
+            && (self.radius - radius).abs() < 1e-6
+            && (self.angle - angle).abs() < 1e-6
+    }
+}
+
 /// Which way a flange bends from the sheet: towards the top face (up) or the bottom face (down).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -380,9 +445,30 @@ pub struct Tree {
     pub cutouts: Vec<crate::Cutout>,
     /// The stamped forms: dimples, beads and louvres (see [`crate::Form`]).
     pub forms: Vec<crate::Form>,
+    /// The bend deduction table: a bend with a row here gets its allowance from the row, not from
+    /// the K-factor.
+    pub deductions: Vec<BendDeduction>,
+    /// The cuts through the sheet from drawn outlines (see [`crate::SheetCut`]).
+    pub sheet_cuts: Vec<crate::SheetCut>,
 }
 
 impl Tree {
+    /// The row of the deduction table for a bend of this angle and inner radius in this sheet.
+    pub fn deduction_for(&self, angle: f64, radius: f64) -> Option<&BendDeduction> {
+        self.deductions
+            .iter()
+            .find(|d| d.matches(angle, radius, self.def.thickness))
+    }
+
+    /// The bend allowance of a bend: from the deduction table when it has a row for it, otherwise
+    /// from the K-factor.
+    pub fn allowance_of(&self, angle: f64, radius: f64) -> f64 {
+        match self.deduction_for(angle, radius) {
+            Some(d) => d.allowance(),
+            None => bend_allowance(angle, radius, self.def.k_factor, self.def.thickness),
+        }
+    }
+
     pub fn new(def: SheetDef, base: Base) -> Result<Tree, SheetError> {
         def.validate()?;
         base.validate()?;
@@ -395,6 +481,8 @@ impl Tree {
             corner_reliefs: Vec::new(),
             cutouts: Vec::new(),
             forms: Vec::new(),
+            deductions: Vec::new(),
+            sheet_cuts: Vec::new(),
         })
     }
 

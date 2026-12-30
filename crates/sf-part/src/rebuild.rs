@@ -12,6 +12,8 @@ use crate::features::{self, Header, KNOWN_TYPES};
 /// What a rebuild produced.
 pub struct Rebuilt {
     pub bodies: Vec<Body>,
+    /// The reference meshes, which are not solids (see [`crate::meshref`]).
+    pub meshes: Vec<crate::meshref::MeshBody>,
     /// The sketches as solved, by feature id.
     pub sketches: IndexMap<i64, Sketch>,
     /// The sketches in space as solved, by feature id.
@@ -33,6 +35,8 @@ pub struct Rebuilt {
     /// Which feature made each face and which last changed it, when it was kept (see
     /// [`rebuild_with_lineage`]; a part with a pattern of faces keeps it anyway).
     pub lineage: Option<crate::context::Lineage>,
+    /// What the ordinary features did to a sheet-metal part, for its flat pattern.
+    pub(crate) sheet_log: features::sheet_flat::SheetLog,
 }
 
 impl Rebuilt {
@@ -135,9 +139,11 @@ fn rebuild_inner(
         let name = f.get("name").map_or_else(|| kind.to_owned(), py_str);
         let head = Header { id, name: &name };
         ctx.names.insert(id, (name.clone(), kind.to_owned()));
+        let sheet_before = features::sheet_flat::before(&ctx, kind);
         if let Err(e) = features::build(kind, &head, f, &mut ctx) {
             errors.push((id, e.0));
         }
+        features::sheet_flat::after(&mut ctx, id, &name, kind, sheet_before);
         if let Err(e) = ctx.note_lineage(id) {
             // from here on it would be guessed: better not known than wrong
             ctx.log.push(format!(
@@ -152,6 +158,7 @@ fn rebuild_inner(
     }
     Rebuilt {
         bodies: ctx.bodies,
+        meshes: ctx.meshes,
         sketches: ctx.sketches,
         space_sketches: ctx.space_sketches,
         planes: ctx.planes,
@@ -162,5 +169,6 @@ fn rebuild_inner(
         ref_updates: ctx.ref_updates,
         link_files: links.files,
         lineage: ctx.lineage,
+        sheet_log: ctx.sheet_log,
     }
 }

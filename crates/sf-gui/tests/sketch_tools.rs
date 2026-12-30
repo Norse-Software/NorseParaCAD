@@ -28,6 +28,9 @@ fn window() -> Harness<'static, App> {
     let mut d = Doc::new("Part1.sforge", Kind::Part, vec![], vec![]);
     d.session = true;
     let mut shell = Shell::new(vec![d]);
+    // these tests are about the edit tools and compare what they make with the commands; the
+    // constraints inferred while the curves are drawn are tested in sketch_infer_ui.rs
+    shell.sketch_infer = false;
     shell.live = Some(Live::start(
         Some(project),
         None,
@@ -756,7 +759,13 @@ fn trim_on_something_that_crosses_nothing_changes_nothing_and_says_why() {
     click_at(&mut h, [20.0, 20.0]);
     idle(&mut h);
     assert_eq!(canon(&info(&h, f)), before);
-    assert!(status(&h).contains("sketch.trim"), "{}", status(&h));
+    let said = status(&h);
+    assert!(
+        said.starts_with("Could not ")
+            && said.contains("does not cross anything")
+            && !said.contains("sketch."),
+        "{said}"
+    );
     // a click on empty canvas sends nothing at all
     let n = sent(&h);
     click_at(&mut h, [20.0, -30.0]);
@@ -817,7 +826,13 @@ fn extend_grows_the_end_nearer_the_click_up_to_the_wall() {
     click_at(&mut h, [2.0, 10.0]);
     idle(&mut h);
     assert_eq!(canon(&info(&h, f)), start_state);
-    assert!(status(&h).contains("sketch.extend"), "{}", status(&h));
+    let said = status(&h);
+    assert!(
+        said.starts_with("Could not ")
+            && said.contains("Nothing is in the way")
+            && !said.contains("sketch."),
+        "{said}"
+    );
 }
 
 #[test]
@@ -1198,7 +1213,14 @@ fn chamfer_a_corner_by_four_takes_eight_from_the_area_and_a_radius_too_big_is_re
     click_at(&mut h, [25.0, 15.0]);
     idle(&mut h);
     assert_eq!(canon(&info(&h, f)), start_state);
-    assert!(status(&h).contains("sketch.fillet"), "{}", status(&h));
+    // (said in plain words, as a failure with the session's reason)
+    let said = status(&h);
+    assert!(
+        said.starts_with("Could not ")
+            && said.contains("radius of 50")
+            && !said.contains("sketch."),
+        "{said}"
+    );
 }
 
 // ------------------------------------------------------------------------------- mirror

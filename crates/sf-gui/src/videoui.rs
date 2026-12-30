@@ -4,7 +4,7 @@
 //! and sends `video.encode` (the command an agent gives; it runs ffmpeg). The encoders on offer
 //! are what `video.encoders` found on this machine: only the ones that work here are listed.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::sculptwin::parse_number;
@@ -195,6 +195,32 @@ pub struct VideoUi {
     pub cancel_asked: bool,
     /// The last film was cancelled.
     pub cancelled: bool,
+    /// Film presets (see `filmpresets`): the saved ones, whether the file was read, the preset in
+    /// use with the choices as it set them, the name typed for a new one and the note after
+    /// the last save or delete.
+    pub user_presets: Vec<crate::filmpresets::Preset>,
+    pub presets_loaded: bool,
+    pub preset: Option<String>,
+    pub preset_state: (usize, usize, usize, usize, String),
+    pub preset_name: String,
+    pub preset_note: Option<String>,
+    /// The Film editor window (see `filmedit`).
+    pub edit: crate::filmedit::EditUi,
+    /// The Publish window (see `filmpublish`).
+    pub publish: crate::filmpublish::PublishUi,
+}
+
+impl VideoUi {
+    /// The choices a preset sets, for telling whether one was changed by hand afterwards.
+    pub fn choice_state(&self) -> (usize, usize, usize, usize, String) {
+        (
+            self.format,
+            self.encoder,
+            self.quality,
+            self.size,
+            self.fps_text.trim().to_owned(),
+        )
+    }
 }
 
 impl Default for VideoUi {
@@ -230,6 +256,14 @@ impl Default for VideoUi {
             last_poll: None,
             cancel_asked: false,
             cancelled: false,
+            user_presets: Vec::new(),
+            presets_loaded: false,
+            preset: None,
+            preset_state: (0, 0, 0, 0, String::new()),
+            preset_name: String::new(),
+            preset_note: None,
+            edit: crate::filmedit::EditUi::default(),
+            publish: crate::filmpublish::PublishUi::default(),
         }
     }
 }
@@ -475,6 +509,12 @@ impl Shell {
                 }
                 true
             }
+            "video.edit_plan" | "video.edit_render" | "video.edit_split" => {
+                self.film_edit_answered(name, result)
+            }
+            "video.publish_preset" | "video.thumbnail" | "video.description" => {
+                self.film_publish_answered(name, result, None)
+            }
             _ => false,
         }
     }
@@ -588,7 +628,7 @@ impl Shell {
         ui.separator();
         ui.label(RichText::new("Film").strong());
         if let Some(e) = &self.video.caps_error {
-            ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+            ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
             ui.label(RichText::new("Install ffmpeg to make films.").weak());
         } else if self.video.usable.is_none() {
             ui.label(RichText::new("Asking ffmpeg what it can do...").weak());
@@ -612,6 +652,7 @@ impl Shell {
         let mut choose_file = false;
         let mut make = false;
         let mut cancel = false;
+        self.film_presets_ui(ui);
         egui::Grid::new("film_settings")
             .num_columns(2)
             .show(ui, |ui| {
@@ -743,7 +784,7 @@ impl Shell {
             }
         });
         ui.horizontal(|ui| {
-            let r = ui.checkbox(&mut self.video.replace, "Replace film");
+            let r = crate::theme::paint::checkbox(ui, &mut self.video.replace, "Replace film");
             let on = self.video.replace;
             r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, "Replace film"));
             crate::tips::on(r, "video:Replace film", "Replace film", None);
@@ -760,6 +801,16 @@ impl Shell {
             if crate::tips::on(b, "video:Make film", "Make film", None).clicked() {
                 make = true;
             }
+            let pb = ui.button("Publish");
+            pb.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Publish film"));
+            if crate::tips::on(pb, "video:Publish", "Publish film", None).clicked() {
+                self.film_publish_open();
+            }
+            let e = ui.button("Edit film");
+            e.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Edit film"));
+            if crate::tips::on(e, "video:Edit film", "Edit film", None).clicked() {
+                self.film_edit_open();
+            }
             if busy {
                 let asked = self.video.cancel_asked;
                 let c = ui.add_enabled(!asked, egui::Button::new("Cancel"));
@@ -770,7 +821,7 @@ impl Shell {
             }
         });
         if gappy || self.quick_look_on() {
-            ui.label(RichText::new(GAP_NOTE).color(Color32::from_rgb(220, 170, 60)));
+            ui.label(RichText::new(GAP_NOTE).color(crate::theme::tokens_of(ui).warning));
         }
         if let Some(p) = &self.video.progress {
             let f = (p.percent / 100.0) as f32;
@@ -796,10 +847,10 @@ impl Shell {
             ui.label("The film was cancelled.");
         }
         if let Some(e) = &self.video.error {
-            ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+            ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
         }
         for w in &self.video.warnings {
-            ui.label(RichText::new(w).color(Color32::from_rgb(220, 170, 60)));
+            ui.label(RichText::new(w).color(crate::theme::tokens_of(ui).warning));
         }
         if let Some((path, bytes, secs, frames, enc)) = &self.video.result {
             ui.label(

@@ -139,6 +139,9 @@ std::unique_ptr<Shape> sweep_pipe(const Shape& profile_wire, const Shape& path_w
 std::unique_ptr<Shape> helix_wire(double radius, double pitch, double height);
 std::unique_ptr<Shape> thread_ridge(double r_in, double r_out, double w_in, double w_out, double pitch,
                                     double length);
+// threads on a cone (threads.cpp)
+std::unique_ptr<Shape> thread_ridge_tapered(double r_in, double r_out, double w_in, double w_out,
+                                            double pitch, double length, double taper);
 std::unique_ptr<Shape> coil_solid(std::int32_t kind, double a, double b, double radius,
                                   double pitch, double turns, bool left, bool flat_ends);
 std::unique_ptr<Shape> rotate(const Shape& a, double ox, double oy, double oz, double ax,
@@ -171,10 +174,14 @@ std::unique_ptr<Shape> fuse_all(const ShapeList& shapes);
 std::unique_ptr<Shape> unify(const Shape& a);
 std::unique_ptr<Shape> heal(const Shape& a);
 std::unique_ptr<Shape> check(const Shape& a, rust::Str what);
+double solid_volume(const Shape& a);
 bool is_valid_shape(const Shape& a);
 std::unique_ptr<Shape> fillet(const Shape& a, rust::Slice<const std::int32_t> edges, double radius);
 std::unique_ptr<Shape> chamfer(const Shape& a, rust::Slice<const std::int32_t> edges, double dist);
 std::unique_ptr<Shape> shell(const Shape& a, rust::Slice<const std::int32_t> faces, double thickness);
+std::unique_ptr<Shape> offset_solid(const Shape& a, double offset,
+                                    rust::Slice<const std::int32_t> special,
+                                    rust::Slice<const double> special_offsets);
 std::unique_ptr<Shape> shell_signed(const Shape& a, rust::Slice<const std::int32_t> faces,
                                     double offset, rust::Slice<const std::int32_t> special,
                                     rust::Slice<const double> special_offsets);
@@ -195,6 +202,8 @@ std::unique_ptr<ShapeList> pieces(const Shape& a);
 
 // measurement
 Props measure(const Shape& a);
+// ten numbers per solid: volume, centre, inertia about it (massprops.cpp)
+rust::Vec<double> solid_moments(const Shape& a);
 BBox bounding_box(const Shape& a);
 double face_area(const Shape& a);
 double edge_length(const Shape& a);
@@ -251,6 +260,25 @@ std::unique_ptr<Shape> model_shape(const StepModel& m, std::size_t product);
 std::unique_ptr<Shape> transformed_copy(const Shape& a, rust::Slice<const double> matrix,
                                         rust::Slice<const double> translation);
 
+// STEP written with a product structure (the writing half, through the same
+// document layer): parts with names and colours, assemblies whose components
+// are placements of those parts (NEXT_ASSEMBLY_USAGE_OCCURRENCE in the file).
+// The document lives behind a pointer so this header needs none of its types.
+class StepOut {
+ public:
+  struct Doc;
+  std::unique_ptr<Doc> doc;
+  StepOut();
+  ~StepOut();
+};
+std::unique_ptr<StepOut> step_out_new();
+std::size_t step_out_part(StepOut& out, const Shape& shape, rust::Str name, rust::Str colour);
+std::size_t step_out_assembly(StepOut& out, rust::Str name);
+void step_out_component(StepOut& out, std::size_t assembly, std::size_t product,
+                        rust::Slice<const double> matrix, rust::Slice<const double> translation,
+                        rust::Str name);
+void step_out_write(const StepOut& out, rust::Str path, bool inch);
+
 // serialisation
 rust::String write_brep(const Shape& a);
 std::unique_ptr<Shape> read_brep(rust::Str text);
@@ -259,6 +287,10 @@ std::unique_ptr<Shape> read_brep(rust::Str text);
 rust::Vec<double> face_uv_bounds(const Shape& face);
 rust::Vec<double> face_eval(const Shape& face, double u, double v);
 rust::Vec<double> face_project(const Shape& face, double x, double y, double z);
+rust::Vec<double> face_eval_many(const Shape& face, rust::Slice<const double> uv);
+rust::Vec<double> face_project_many(const Shape& face, rust::Slice<const double> xyz);
+rust::Vec<std::uint8_t> face_contains_many(const Shape& face, rust::Slice<const double> xyz);
+rust::Vec<std::uint8_t> face_inside_uv_many(const Shape& face, rust::Slice<const double> uv);
 rust::Vec<double> face_uv_nodes(const Shape& a, std::size_t index);
 rust::Vec<std::uint32_t> face_uv_triangles(const Shape& a, std::size_t index);
 
@@ -283,6 +315,9 @@ std::unique_ptr<Shape> offset_faces(const Shape& body, rust::Slice<const std::in
                                     rust::Slice<const double> by);
 std::unique_ptr<Shape> replace_face_by(const Shape& body, std::int32_t face, const Shape& target);
 std::unique_ptr<Shape> face_section(const Shape& face, const Shape& tool);
+// a flat face rolled onto a cylinder (wrap.cpp)
+std::unique_ptr<Shape> wrap_on_cylinder(const Shape& face, rust::Slice<const double> frame,
+                                        double radius, bool reverse);
 std::unique_ptr<Shape> bend_body(const Shape& body, rust::Slice<const double> frame, double radius,
                                  double angle);
 
@@ -292,5 +327,8 @@ std::unique_ptr<Shape> loft_ex(const ShapeList& profiles, bool solid, bool ruled
                                std::int32_t continuity, bool smoothing);
 std::unique_ptr<Shape> rail_sweep(const ShapeList& profiles, const Shape& rail1, const Shape& rail2,
                                   bool solid);
+Vec3 sweep_fold(const Shape& profile, const Shape& path, double twist);
+std::unique_ptr<Shape> guided_sweep(const Shape& profile, const Shape& path, const Shape& guide,
+                                    std::int32_t mode, double twist);
 
 }  // namespace sf

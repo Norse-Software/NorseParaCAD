@@ -145,17 +145,83 @@ pub fn sketch_regions(sketch: &Sketch) -> Vec<Region> {
         .collect()
 }
 
+/// Where an outline that does not close is open, for the words of a profile that is not closed
+/// (`profile.open` in `docs/STUDY-MODELLING-ERRORS.md`): ": 2 ends do not meet, 0.4 mm apart at
+/// (0.4, 20)", the smallest gap between two loose ends and the place of one of them. Empty when
+/// the sketch has no loose ends (nothing drawn, or only closed curves that bound nothing).
+pub fn open_gap_words(sketch: &Sketch) -> String {
+    let ends = sketch.open_ends();
+    if ends.is_empty() {
+        return String::new();
+    }
+    let n = ends.len();
+    let nearest = ends
+        .iter()
+        .filter_map(|e| e.gap.map(|g| (g, e.at)))
+        .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(Ordering::Equal));
+    let ends_word = if n == 1 {
+        "1 end meets nothing".to_owned()
+    } else {
+        format!("{n} ends do not meet")
+    };
+    match nearest {
+        Some((gap, at)) => format!(
+            ": {ends_word}, {} mm apart at ({}, {})",
+            short_number(gap),
+            short_number(at[0]),
+            short_number(at[1])
+        ),
+        None => {
+            let at = ends[0].at;
+            format!(
+                ": {ends_word}, at ({}, {})",
+                short_number(at[0]),
+                short_number(at[1])
+            )
+        }
+    }
+}
+
+/// A number with at most three significant digits and no trailing zeros ("0.4", "20", "125").
+pub fn short_number(x: f64) -> String {
+    if !x.is_finite() {
+        return "?".to_owned();
+    }
+    if x.abs() < 1e-9 {
+        return "0".to_owned();
+    }
+    let digits = x.abs().log10().floor() as i32;
+    let decimals = (2 - digits).clamp(0, 6) as usize;
+    let s = format!("{x:.decimals$}");
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        s
+    };
+    if s == "-0" { "0".to_owned() } else { s }
+}
+
 /// The material a sketch contributes: its faces, or only the chosen regions. One
-/// face is the profile; several are bundled.
+/// face is the profile; several are bundled. When the curves close no loop end to end
+/// (lines that cross each other and run on past the corners) but do bound regions, the
+/// regions are the profile: a region [`sketch_regions`] finds is always one that extrudes.
 pub fn sketch_profile(sketch: &Sketch, regions: Option<&[Region]>) -> Result<Shape, KernelError> {
     let faces: Vec<Shape> = match regions {
         Some(r) => r.iter().map(|r| r.face.clone()).collect(),
-        None => sketch_faces(sketch),
+        None => {
+            let faces = sketch_faces(sketch);
+            if faces.is_empty() {
+                sketch_regions_faces(sketch)
+            } else {
+                faces
+            }
+        }
     };
     match faces.len() {
         0 => Err(KernelError(format!(
-            "sketch '{}' has no closed profile",
-            sketch.name
+            "sketch '{}' has no closed profile{}",
+            sketch.name,
+            open_gap_words(sketch)
         ))),
         1 => Ok(faces.into_iter().next().expect("one face")),
         _ => {

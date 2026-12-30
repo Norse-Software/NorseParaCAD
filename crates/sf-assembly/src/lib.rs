@@ -6,33 +6,53 @@
 //! read from the document's JSON and written back into it, never rewritten wholesale, so
 //! a field this version does not know survives.
 
+pub mod adaptive;
+mod asm_family;
+mod bolt_hole;
+pub mod bolt_plan;
+pub mod bolted;
 mod bom;
+pub mod bom_table;
+pub mod cad_export;
 pub mod commands;
 mod conflicts;
+pub mod datum;
 mod drive_commands;
 pub mod explode;
 mod explode_commands;
 mod flex;
 mod frames;
+mod interference;
 mod joint;
 mod joint_commands;
 mod kinds_cmd;
 pub mod kinds_more;
+pub mod leaves;
 mod library;
+pub mod mass;
+pub mod massprops;
+pub mod measure;
 mod model;
+pub mod motion;
+mod motion_commands;
+pub mod owncatalog;
+mod part_threads;
 pub mod path_cam;
 mod pattern;
 mod pattern_commands;
 mod placement;
+pub mod presentation;
 mod rebuild;
 pub mod reps;
+mod seat;
 pub mod simplify;
 pub mod skin_export;
 pub mod skins;
 mod solver;
 mod standard;
 mod subasm;
-mod variants;
+pub mod variants;
+pub mod visibility;
 
 pub use bom::{DEFAULT_COLUMNS, DEFAULT_WIDTHS, Row, property, rows_for};
 pub use frames::{compatible, describe, frame_from_shape, kind_label};

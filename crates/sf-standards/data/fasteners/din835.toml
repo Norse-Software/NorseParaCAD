@@ -1,0 +1,30 @@
+# Stud with a metal end bm = 2 d long (for aluminium alloys), a plain shank and a nut end.
+# The nominal length l is the length above the metal end; the nut end as for DIN 938.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
+id = "din835"
+name = "Stud, metal end 2 d"
+standard = "DIN 835"
+group = "Bolts"
+lengths = "series"
+length_series = "bolt_lengths"
+aliases = ["stud", "double end stud", "tap end stud"]
+property_classes = ["5.6", "8.8"]
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter" },
+  { name = "bm", unit = "mm", what = "length of the metal end" },
+  { name = "l_min", unit = "mm", what = "shortest nominal length" },
+  { name = "l_max", unit = "mm", what = "longest nominal length" },
+]
+
+rows = [
+  { size = "M8", d = 8.0, bm = 16.0, l_min = 20.0, l_max = 80.0, source = ["din835"], licence = "facts", verified = "unverified" },
+  { size = "M10", d = 10.0, bm = 20.0, l_min = 25.0, l_max = 100.0, source = ["din835"], licence = "facts", verified = "unverified" },
+  { size = "M12", d = 12.0, bm = 24.0, l_min = 30.0, l_max = 120.0, source = ["din835"], licence = "facts", verified = "unverified" },
+  { size = "M16", d = 16.0, bm = 32.0, l_min = 40.0, l_max = 160.0, source = ["din835"], licence = "facts", verified = "unverified" },
+  { size = "M20", d = 20.0, bm = 40.0, l_min = 50.0, l_max = 200.0, source = ["din835"], licence = "facts", verified = "unverified" },
+  { size = "M24", d = 24.0, bm = 48.0, l_min = 60.0, l_max = 200.0, source = ["din835"], licence = "facts", verified = "unverified" },
+]

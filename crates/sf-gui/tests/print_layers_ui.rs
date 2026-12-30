@@ -80,6 +80,7 @@ fn window() -> Harness<'static, App> {
     );
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off
     h.get_by_role_and_label(Role::CheckBox, "Show Print (preview)")
         .click();
     h.run_steps(3);

@@ -1060,14 +1060,15 @@ fn build_assembly(c: &mut Client, _p: &Parts) -> String {
         "ShoulderLeft",
         Some((-60.0, 80.0)),
     );
-    // horns on the crown posts, two in a row (a pattern) on each side
+    // horns on the crown posts, two in a row (a pattern) on each side (which way
+    // round they stand is read from the circles: the horn goes away from the post)
     a.place("horn", "horn_r", [38.0, 1250.0, 285.0]);
     a.constrain(
         "insert",
         ring_at("head", 14.0, [38.0, 50.0, 85.0]),
         ring("horn_r", 14.0, "z", 0.0),
         json!(0),
-        true,
+        false,
     );
     let m = a.c.ok(
         "assembly_mirror_components",
@@ -1083,7 +1084,7 @@ fn build_assembly(c: &mut Client, _p: &Parts) -> String {
         ring_at("head", 14.0, [-38.0, 50.0, 85.0]),
         ring("horn_l", 14.0, "z", 0.0),
         json!(0),
-        true,
+        false,
     );
     for h in ["horn_r", "horn_l"] {
         a.c.ok(

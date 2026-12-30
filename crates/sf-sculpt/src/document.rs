@@ -6,7 +6,7 @@ use crate::V3;
 use crate::frame::{Frame, FrameSpec};
 use crate::layer::{Layer, evaluate};
 use crate::remesh::remesh;
-use crate::rig::BrepBinding;
+use crate::rig::{BrepBinding, Shared};
 use crate::skin::Skin;
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +20,7 @@ pub struct Document {
     pub layers: Vec<Layer>,
     /// A sculpt on a body: what binds the skin to the body (see `rig`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub brep: Option<BrepBinding>,
+    pub brep: Option<Shared<BrepBinding>>,
     /// The frame the layers were made on, the reference of the heat map. Without one the
     /// frame itself is the reference (nothing has been stretched).
     #[serde(default, skip_serializing_if = "Option::is_none")]

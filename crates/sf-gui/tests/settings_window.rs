@@ -241,6 +241,10 @@ fn the_settings_window_fits_every_screen_and_scale_and_every_control_can_be_clic
 #[test]
 fn the_spacemouse_button_works_at_1000_px_and_150_percent_as_the_window_first_opens() {
     let mut h = window(1000.0, 1.5, None);
+    // (as a person scrolls: the sections above it may push it under the fold)
+    h.get_by_role_and_label(Role::Button, "SpaceMouse settings")
+        .scroll_to_me();
+    h.run_steps(8);
     h.get_by_role_and_label(Role::Button, "SpaceMouse settings")
         .click();
     h.run_steps(3);
@@ -253,6 +257,8 @@ fn the_keys_are_closed_at_first_opened_by_their_header_and_that_is_remembered() 
     let has = |h: &Harness<'static, App>, l: &str| h.query_all_by_label(l).next().is_some();
     assert!(!has(&h, "Key for New document"), "Keys is closed at first");
     assert!(has(&h, "Show Print (preview)") && has(&h, "SpaceMouse settings"));
+    h.get_by_label("Keys").scroll_to_me();
+    h.run_steps(8);
     h.get_by_label("Keys").click();
     h.run_steps(8);
     assert!(has(&h, "Key for New document"), "the header opens it");
@@ -269,10 +275,14 @@ fn the_keys_are_closed_at_first_opened_by_their_header_and_that_is_remembered() 
     other.apply_settings(&back);
     assert!(other.settings_sections.is_open("Keys"));
     // and closed again by the header; the other sections close the same way
+    h.get_by_label("Keys").scroll_to_me();
+    h.run_steps(8);
     h.get_by_label("Keys").click();
     h.run_steps(8);
     assert!(!has(&h, "Key for New document"));
     assert!(!h.state().shell.settings().sections.is_open("Keys"));
+    h.get_by_label("Preview features").scroll_to_me();
+    h.run_steps(8);
     h.get_by_label("Preview features").click();
     h.run_steps(8);
     assert!(!has(&h, "Show Print (preview)"));
@@ -370,6 +380,9 @@ fn every_text_of_the_settings_window_fits_its_room_at_100_to_150_percent() {
         ("Preview features", "Preview features"),
         ("3D mouse", "3D mouse"),
         ("Keys", "Keys"),
+        ("Frost look setting", "Frost"),
+        ("Navy look setting", "Navy"),
+        ("Rose look setting", "Rose"),
         ("Dark theme setting", "Dark"),
         ("Light theme setting", "Light"),
         ("Size of the interface", "Size of the interface"),
@@ -436,4 +449,18 @@ fn every_text_of_the_settings_window_fits_its_room_at_100_to_150_percent() {
             assert!(cut.is_empty(), "{what}: shortened texts at {cut:?}");
         }
     }
+}
+
+/// The labelled rows of "How it looks" share one grid: the segmented controls start at one edge.
+#[test]
+fn the_look_mode_and_layout_rows_start_at_one_edge() {
+    let h = window(900.0, 1.0, Some(&all_open()));
+    let left = |name: &str| {
+        h.get_by_role_and_label(Role::RadioButton, name)
+            .rect()
+            .left()
+    };
+    let x = left("Frost look setting");
+    assert!((left("Dark theme setting") - x).abs() < 0.5);
+    assert!((left("Classic layout setting") - x).abs() < 0.5);
 }

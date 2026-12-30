@@ -100,6 +100,11 @@ pub const ACTIONS: [(&str, &str); 14] = [
     ("Quit", "Quit the program"),
 ];
 
+/// Whether the name is an action of [`ACTIONS`] or a command of the ribbon.
+pub fn is_known(action: &str) -> bool {
+    ACTIONS.iter().any(|(a, _)| *a == action) || crate::ribboncustom::is_command(action)
+}
+
 /// The key an action has to begin with.
 pub fn default_for(action: &str) -> Option<Combo> {
     Some(match action {
@@ -138,14 +143,18 @@ impl Keys {
 
     /// The action another has the key of, if one has.
     pub fn taken_by(&self, combo: Combo, except: &str) -> Option<&'static str> {
-        ACTIONS
-            .iter()
-            .map(|(a, _)| *a)
-            .find(|a| *a != except && self.get(a) == Some(combo))
+        self.in_order()
+            .into_iter()
+            .find(|(a, c)| *a != except && *c == combo)
+            .map(|(a, _)| a)
     }
 
-    /// Bind an action to a key, unless another action has it. Returns what is in the way.
+    /// Bind an action to a key, unless another action has it. Returns what is in the way. An
+    /// action is one of [`ACTIONS`] or any command of the ribbon.
     pub fn set(&mut self, action: &str, combo: Combo) -> Result<(), &'static str> {
+        if !is_known(action) {
+            return Err("nothing");
+        }
         if let Some(other) = self.taken_by(combo, action) {
             return Err(other);
         }
@@ -169,14 +178,25 @@ impl Keys {
         !self.changed.contains_key(action)
     }
 
-    /// Every action with its key, the keys with most modifiers first.
+    /// Every action with its key, the keys with most modifiers first: those of [`ACTIONS`] and
+    /// the commands of the ribbon the person gave a key.
     pub fn in_order(&self) -> Vec<(&'static str, Combo)> {
         let mut v: Vec<(&'static str, Combo)> = ACTIONS
             .iter()
             .filter_map(|(a, _)| self.get(a).map(|c| (*a, c)))
             .collect();
+        v.extend(self.own_commands());
         v.sort_by_key(|(_, c)| std::cmp::Reverse(c.weight()));
         v
+    }
+
+    /// The commands of the ribbon that have a key the person gave them.
+    pub fn own_commands(&self) -> Vec<(&'static str, Combo)> {
+        self.changed
+            .iter()
+            .filter(|(a, _)| !ACTIONS.iter().any(|(x, _)| x == a))
+            .filter_map(|(a, c)| crate::ribboncustom::command(a).map(|cmd| (cmd.label, *c)))
+            .collect()
     }
 
     pub fn to_json(&self) -> Value {
@@ -195,7 +215,7 @@ impl Keys {
             return;
         };
         for (a, c) in map {
-            if !ACTIONS.iter().any(|(x, _)| x == a) {
+            if !is_known(a) {
                 continue;
             }
             if let Some(combo) = c.as_str().and_then(Combo::parse) {

@@ -15,9 +15,16 @@ use sf_gui::docs::{Doc, Kind};
 use sf_gui::ribbon;
 use sf_gui::shell::Shell;
 
+std::thread_local! {
+    /// The layout the windows of this thread are made in (the floating layout's tests set it).
+    static LAYOUT: std::cell::Cell<sf_gui::theme::Layout> =
+        const { std::cell::Cell::new(sf_gui::theme::Layout::Classic) };
+}
+
 fn window(kind: Kind, scale: f32, dark: bool, width: f32) -> Harness<'static, App> {
     let d = Doc::new("Doc1.sforge", kind, vec![], vec![]);
     let mut shell = Shell::new(vec![d]);
+    shell.layout = LAYOUT.get();
     shell.ui_scale = scale;
     shell.dark = dark;
     shell.show_print = true;
@@ -73,13 +80,19 @@ fn inks(h: &Harness<'static, App>) -> Vec<Ink> {
 
 /// The offenders among the text that lies inside `region`.
 fn check(h: &Harness<'static, App>, region: Rect, scope: &str, bad: &mut Vec<String>) {
-    check_where(h, |b| b.intersects(region), scope, bad);
+    check_where(h, |b| b.intersects(region), scope, bad, true);
 }
 
 /// The offenders among the text whose middle is inside `region`: for a menu that opens over a
 /// panel, whose own text the menu partly covers (that text is the panel's, not the menu's).
 fn check_inside(h: &Harness<'static, App>, region: Rect, scope: &str, bad: &mut Vec<String>) {
-    check_where(h, |b| region.contains(b.center()), scope, bad);
+    check_where(h, |b| region.contains(b.center()), scope, bad, true);
+}
+
+/// The offenders among the text whose middle is inside `region`, also over the 3D view (a card of
+/// the floating layout lies over it, with its own ground).
+fn check_on_card(h: &Harness<'static, App>, region: Rect, scope: &str, bad: &mut Vec<String>) {
+    check_where(h, |b| region.contains(b.center()), scope, bad, false);
 }
 
 fn check_where(
@@ -87,9 +100,14 @@ fn check_where(
     keep: impl Fn(Rect) -> bool,
     scope: &str,
     bad: &mut Vec<String>,
+    skip_view: bool,
 ) {
     // (what is over the 3D picture is its own: the names of the planes and axes)
-    let views: Vec<Rect> = h.state().shell.viewport_rects.values().copied().collect();
+    let views: Vec<Rect> = if skip_view {
+        h.state().shell.viewport_rects.values().copied().collect()
+    } else {
+        Vec::new()
+    };
     let all: Vec<Ink> = inks(h)
         .into_iter()
         .filter(|i| keep(i.bounds) && i.bounds.width() > 0.5 && i.bounds.height() > 4.0)
@@ -131,6 +149,11 @@ fn close_menus(h: &mut Harness<'static, App>) {
     h.hover_at(egui::pos2(5.0, 5.0));
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
+    // the floating layout: "More buttons" closes on a click outside it (the status line)
+    if LAYOUT.get() == sf_gui::theme::Layout::Floating {
+        let at = egui::pos2(12.0, h.ctx.content_rect().bottom() - 8.0);
+        click(h, at);
+    }
 }
 
 fn click(h: &mut Harness<'static, App>, at: egui::Pos2) {
@@ -144,10 +167,72 @@ fn click(h: &mut Harness<'static, App>, at: egui::Pos2) {
 
 #[test]
 fn no_text_of_the_ribbon_its_drop_downs_or_the_more_buttons_menu_is_cut_or_lies_over_another() {
+    ribbon_text_fits(&[1.0, 1.25, 1.5], &[1400.0, 900.0]);
+}
+
+/// The same in the floating layout (its top bar with the tabs, the tools and the search, the
+/// cards and the document tabs over the view), at 100 % and 150 % (the loops kept lean), in the
+/// wide and the narrow window; the cards and the document tabs in the smallest window the program
+/// is made for (1280 wide) at 100, 150 and 200 %.
+#[test]
+fn no_text_of_the_floating_layout_is_cut_or_lies_over_another() {
+    LAYOUT.set(sf_gui::theme::Layout::Floating);
+    // (the widths of the classic test: at 1280 and 150 % the Assembly tab's groups lie the same
+    // in both layouts, and a caption there touches its neighbour in both: see PHASES.md, phase 7)
+    ribbon_text_fits(&[1.0, 1.5], &[1400.0, 900.0]);
+    // the cards and the document tabs over the view, in the smallest window
+    let mut bad = Vec::new();
+    for scale in [1.0_f32, 1.5, 2.0] {
+        for dark in [true, false] {
+            let mut h = window(Kind::Part, scale, dark, 1280.0);
+            h.run_steps(4);
+            let scope = format!("floating cards x{scale} dark {dark}");
+            let dock = h.state().float_dock.as_ref().unwrap();
+            let mut cards: Vec<Rect> = sf_gui::floating::windows(dock)
+                .into_iter()
+                .filter_map(|(s, _)| {
+                    h.ctx
+                        .memory(|m| m.area_rect(sf_gui::floating::window_id(s)))
+                })
+                .collect();
+            cards.extend(
+                h.ctx
+                    .memory(|m| m.area_rect(egui::Id::new("floating-document-tabs"))),
+            );
+            // (a view too small for open cards has the Model card's pill)
+            cards.extend(
+                h.ctx
+                    .memory(|m| m.area_rect(egui::Id::new(("card-pill", "Model")))),
+            );
+            assert!(
+                cards.len() >= 2,
+                "{scope}: the Model card or pill and the document tabs"
+            );
+            for r in cards {
+                check_on_card(&h, r, &scope, &mut bad);
+            }
+            let bar = h.state().shell.ribbon_rect;
+            check(
+                &h,
+                bar,
+                &format!("floating top bar x{scale} dark {dark}"),
+                &mut bad,
+            );
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} offenders:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+fn ribbon_text_fits(scales: &[f32], widths: &[f32]) {
     let mut bad: Vec<String> = Vec::new();
     for (kind, name) in [(Kind::Part, "part"), (Kind::Assembly, "assembly")] {
-        for width in [1400.0_f32, 900.0] {
-            for scale in [1.0_f32, 1.25, 1.5] {
+        for &width in widths {
+            for &scale in scales {
                 for dark in [true, false] {
                     let mut h = window(kind, scale, dark, width);
                     let theme = if dark { "dark" } else { "light" };

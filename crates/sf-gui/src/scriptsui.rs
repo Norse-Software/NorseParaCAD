@@ -2,7 +2,7 @@
 //! language itself. All of it is read from the session (`script.status`, `script.legacy`,
 //! `script.help`), as an agent reads it.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
@@ -87,17 +87,15 @@ impl Shell {
                         d["code_features"].as_u64().unwrap_or(0),
                         if may { "Its scripts may run." } else { "Its scripts do not run until you allow them." }
                     );
-                    ui.colored_label(if may { ui.visuals().text_color() } else { Color32::from_rgb(220, 140, 40) }, text);
+                    ui.colored_label(if may { ui.visuals().text_color() } else { crate::theme::tokens_of(ui).warning }, text);
                     if !may {
                         ui.horizontal(|ui| {
-                            let a = ui.button("Allow in this document");
-                            a.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Allow scripts in this document"));
-                            if a.clicked() {
+                            let name = Some("Allow scripts in this document");
+                            if crate::tips::button(ui, "Allow in this document", name, "scripts:Allow document", None).clicked() {
                                 allow = Some(false);
                             }
-                            let b = ui.button("Allow in this folder");
-                            b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Allow scripts in this folder"));
-                            if b.clicked() {
+                            let name = Some("Allow scripts in this folder");
+                            if crate::tips::button(ui, "Allow in this folder", name, "scripts:Allow folder", None).clicked() {
                                 allow = Some(true);
                             }
                         });
@@ -116,7 +114,7 @@ impl Shell {
                     let py = l["python_rules"].as_array().map_or(0, Vec::len) + l["python_code_features"].as_array().map_or(0, Vec::len);
                     if py > 0 {
                         ui.colored_label(
-                            Color32::from_rgb(220, 140, 40),
+                            crate::theme::tokens_of(ui).warning,
                             format!("{py} script(s) from the old program are in Python and do not run. Write them again in Rhai:"),
                         );
                         for item in l["python_rules"].as_array().into_iter().flatten().chain(l["python_code_features"].as_array().into_iter().flatten()) {

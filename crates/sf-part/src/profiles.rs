@@ -138,6 +138,20 @@ pub fn resolve_profile(
     }
 
     let Some(&(first_sketch, _)) = chosen.first() else {
+        // the sketch it was drawn from no longer closes: say where it is open
+        // (`profile.open`), not only that the regions are gone
+        if let Some(sketch) = profiles
+            .sketch_ids()
+            .into_iter()
+            .filter_map(|id| ctx.sketches.get(&id))
+            .find(|s| sf_profile::sketch_regions(s).is_empty() && !s.open_ends().is_empty())
+        {
+            return fail(format!(
+                "{name}: sketch '{}' has no closed profile{}",
+                sketch.name,
+                sf_profile::open_gap_words(sketch)
+            ));
+        }
         return fail(format!(
             "{name}: the profiles it used no longer exist - reselect them"
         ));

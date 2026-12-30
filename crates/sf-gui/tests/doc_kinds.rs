@@ -66,6 +66,8 @@ fn which_buttons_are_grey_in_which_document() {
         (0, "File", "Export DXF", true),
         (0, "File", "Export STEP", false),
         (1, "Assembly", "Mate", false),
+        (1, "File", "Export STEP", false),
+        (1, "File", "Export STL", true),
         (1, "Manage", "Base View", true),
         (1, "Manage", "Toolpath", true),
         (2, "Manage", "Base View", false),

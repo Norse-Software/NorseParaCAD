@@ -9,7 +9,7 @@ use common::{Rig, f, near};
 use serde_json::json;
 use sf_core::command::CommandKind;
 
-const NAMES: [&str; 11] = [
+const NAMES: [&str; 13] = [
     "analysis.materials",
     "analysis.material",
     "analysis.setup",
@@ -21,6 +21,8 @@ const NAMES: [&str; 11] = [
     "analysis.clear",
     "analysis.check",
     "analysis.report",
+    "analysis.frequency",
+    "analysis.stackup",
 ];
 
 #[test]

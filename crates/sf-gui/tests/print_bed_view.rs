@@ -262,9 +262,13 @@ fn the_bed_is_drawn_in_the_print_tab_to_scale_and_gone_when_the_tab_is_left() {
     let mut px = cx0 + 0.5 * per_mm;
     let end = cx0 + 256.0 * per_mm;
     while px < end {
+        // a one-pixel line that falls between two pixel columns is drawn half in each (smoothed):
+        // its brightness is the two together, so a pair of columns counts as one line as well
         let mut peak = 0.0f64;
         for dx in -1..=1 {
-            peak = peak.max(lum(card.at(px + f64::from(dx), row)) - fill);
+            let one = lum(card.at(px + f64::from(dx), row)) - fill;
+            let next = lum(card.at(px + f64::from(dx) + 1.0, row)) - fill;
+            peak = peak.max(one).max(one.max(0.0) + next.max(0.0));
         }
         if peak > 12.0 {
             found.push(((px - cx0) / per_mm, peak));

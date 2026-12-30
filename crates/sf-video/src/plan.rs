@@ -1,6 +1,7 @@
 //! The plan: from options to the exact ffmpeg argument list, checked before anything runs.
 
 use crate::VideoError;
+use crate::overlay::{ColorCorrection, Overlay, OverlayGraph, overlay_graph};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -277,6 +278,12 @@ pub struct Options {
     /// Sound files, mixed together (not with gif or png_sequence).
     #[serde(default)]
     pub audio: Vec<AudioInput>,
+    /// Brightness, contrast and saturation of the whole film.
+    #[serde(default)]
+    pub color: Option<ColorCorrection>,
+    /// Logo, text band, subtitles and watermark, drawn in this order (not with copy).
+    #[serde(default)]
+    pub overlays: Vec<Overlay>,
     /// Replace the output when it is there already.
     #[serde(default)]
     pub overwrite: bool,
@@ -311,6 +318,8 @@ impl Options {
             pad: false,
             round_size: false,
             audio: Vec::new(),
+            color: None,
+            overlays: Vec::new(),
             overwrite: false,
             fallback: true,
             progress_file: None,
@@ -365,7 +374,7 @@ impl Container {
         }
     }
 
-    fn default_codec(self) -> Codec {
+    pub(crate) fn default_codec(self) -> Codec {
         match self {
             Container::Mp4 | Container::Mkv | Container::Mov => Codec::H264,
             Container::Webm => Codec::Vp9,
@@ -375,7 +384,7 @@ impl Container {
     }
 
     /// Whether the codec may go into this container.
-    fn allows(self, c: Codec) -> bool {
+    pub(crate) fn allows(self, c: Codec) -> bool {
         match self {
             Container::Mp4 => !matches!(c, Codec::Gif | Codec::PngSequence | Codec::Copy),
             Container::Mkv => !matches!(c, Codec::Gif | Codec::PngSequence),
@@ -441,47 +450,7 @@ impl Plan {
             ))
             .with_hint(allowed_hint(container)));
         }
-        // quality
-        if o.crf.is_some() && o.bitrate_kbps.is_some() {
-            return Err(bad(
-                "Give either `crf` or `bitrate_kbps`, not both.".to_owned()
-            ));
-        }
-        let quality_free = matches!(codec, Codec::Gif | Codec::PngSequence | Codec::Copy);
-        if quality_free && (o.crf.is_some() || o.bitrate_kbps.is_some() || o.preset.is_some()) {
-            return Err(bad(format!(
-                "{} takes no crf, bitrate or preset.",
-                codec.name()
-            )));
-        }
-        if let (Some(c), Some((lo, hi))) = (o.crf, codec.crf_range())
-            && (c < lo || c > hi)
-        {
-            return Err(bad(format!(
-                "crf {c} is outside {lo} to {hi}, which is the range of {}.",
-                codec.encoder()
-            )));
-        }
-        if let Some(b) = o.bitrate_kbps
-            && !(50..=500_000).contains(&b)
-        {
-            return Err(bad(format!(
-                "The bitrate {b} kbit/s is outside 50 to 500000."
-            )));
-        }
-        if let Some(p) = &o.preset {
-            let list = codec.presets();
-            if list.is_empty() {
-                return Err(bad(format!("{} takes no preset.", codec.encoder())));
-            }
-            if !list.contains(p) {
-                return Err(bad(format!(
-                    "The preset `{p}` is not one of {} for {}.",
-                    list.join(", "),
-                    codec.encoder()
-                )));
-            }
-        }
+        check_quality(codec, o.crf, o.bitrate_kbps, o.preset.as_deref())?;
         if codec == Codec::Copy
             && (o.width.is_some()
                 || o.height.is_some()
@@ -588,6 +557,26 @@ impl Plan {
             (Some(w), Some(h)) => Some((w, h)),
             _ => None,
         };
+        // colour and overlays
+        if let Some(c) = &o.color {
+            c.check("The film's colour")?;
+        }
+        let decorated = o.color.is_some_and(|c| !c.is_neutral()) || !o.overlays.is_empty();
+        if decorated && codec == Codec::Copy {
+            return Err(bad(
+                "copy keeps the pictures as they are: no colour correction or overlays.".to_owned(),
+            ));
+        }
+        let overlay = if o.overlays.is_empty() {
+            None
+        } else {
+            let film = film_size(width, height, found.size).ok_or_else(|| {
+                bad("The size of the pictures is not known (they are not PNG files): give width and height for the overlays.".to_owned())
+            })?;
+            let og = overlay_graph(&o.overlays, "pre", "ov", 1 + o.audio.len(), film, duration)?;
+            warnings.extend(og.warnings.iter().cloned());
+            Some(og)
+        };
         let args = build_args(
             o,
             codec,
@@ -596,7 +585,7 @@ impl Plan {
             duration,
             width,
             height,
-            expected_frames,
+            overlay.as_ref(),
         );
         Ok(Plan {
             args,
@@ -631,7 +620,75 @@ impl Plan {
     }
 }
 
-fn allowed_hint(c: Container) -> &'static str {
+/// The checks of `crf`, `bitrate_kbps` and `preset` against the codec.
+pub(crate) fn check_quality(
+    codec: Codec,
+    crf: Option<u32>,
+    bitrate_kbps: Option<u32>,
+    preset: Option<&str>,
+) -> Result<(), VideoError> {
+    let bad = |m: String| VideoError::new("invalid_input", m);
+    if crf.is_some() && bitrate_kbps.is_some() {
+        return Err(bad(
+            "Give either `crf` or `bitrate_kbps`, not both.".to_owned()
+        ));
+    }
+    let quality_free = matches!(codec, Codec::Gif | Codec::PngSequence | Codec::Copy);
+    if quality_free && (crf.is_some() || bitrate_kbps.is_some() || preset.is_some()) {
+        return Err(bad(format!(
+            "{} takes no crf, bitrate or preset.",
+            codec.name()
+        )));
+    }
+    if let (Some(c), Some((lo, hi))) = (crf, codec.crf_range())
+        && (c < lo || c > hi)
+    {
+        return Err(bad(format!(
+            "crf {c} is outside {lo} to {hi}, which is the range of {}.",
+            codec.encoder()
+        )));
+    }
+    if let Some(b) = bitrate_kbps
+        && !(50..=500_000).contains(&b)
+    {
+        return Err(bad(format!(
+            "The bitrate {b} kbit/s is outside 50 to 500000."
+        )));
+    }
+    if let Some(p) = preset {
+        let list = codec.presets();
+        if list.is_empty() {
+            return Err(bad(format!("{} takes no preset.", codec.encoder())));
+        }
+        if !list.iter().any(|x| x == p) {
+            return Err(bad(format!(
+                "The preset `{p}` is not one of {} for {}.",
+                list.join(", "),
+                codec.encoder()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The size of the film: the given one, or the pictures' scaled to a given width or height
+/// (even, as `scale=-2` makes it), or the pictures' own.
+fn film_size(w: Option<u32>, h: Option<u32>, pics: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    let even = |x: f64| -> u32 { ((x / 2.0).round() as u32 * 2).max(2) };
+    match (w, h, pics) {
+        (Some(w), Some(h), _) => Some((w, h)),
+        (Some(w), None, Some((pw, ph))) => {
+            Some((w, even(f64::from(w) * f64::from(ph) / f64::from(pw))))
+        }
+        (None, Some(h), Some((pw, ph))) => {
+            Some((even(f64::from(h) * f64::from(pw) / f64::from(ph)), h))
+        }
+        (None, None, p) => p,
+        _ => None,
+    }
+}
+
+pub(crate) fn allowed_hint(c: Container) -> &'static str {
     match c {
         Container::Mp4 => "mp4 takes h264, hevc, av1 and vp9 codecs.",
         Container::Mkv => "mkv takes every video codec and copy.",
@@ -652,7 +709,7 @@ fn check_fps(name: &str, f: f64) -> Result<(), VideoError> {
     Ok(())
 }
 
-fn check_audio(i: usize, a: &AudioInput, duration: f64) -> Result<(), VideoError> {
+pub(crate) fn check_audio(i: usize, a: &AudioInput, duration: f64) -> Result<(), VideoError> {
     let bad = |m: String| VideoError::new("invalid_input", format!("Audio {}: {m}", i + 1));
     if !a.path.is_file() {
         return Err(VideoError::new(
@@ -863,7 +920,7 @@ fn build_args(
     duration: f64,
     width: Option<u32>,
     height: Option<u32>,
-    _expected: u32,
+    overlay: Option<&OverlayGraph>,
 ) -> Vec<String> {
     let mut a: Vec<String> = [
         "-progress",
@@ -893,17 +950,37 @@ fn build_args(
     for au in &o.audio {
         a.extend([s("-i"), au.path.display().to_string()]);
     }
-    if !o.audio.is_empty() {
+    if let Some(og) = overlay {
+        for img in &og.images {
+            a.extend([s("-i"), img.display().to_string()]);
+        }
+        let mut graph = video_graph(o, codec, width, height, og);
+        if !o.audio.is_empty() {
+            graph.push(';');
+            graph.push_str(&audio_filter(&o.audio, duration));
+        }
+        a.extend([s("-filter_complex"), graph, s("-map"), s("[vout]")]);
+        if !o.audio.is_empty() {
+            a.extend([s("-map"), s("[aout]")]);
+        }
+    } else if !o.audio.is_empty() {
         a.extend([s("-filter_complex"), audio_filter(&o.audio, duration)]);
         a.extend([s("-map"), s("0:v"), s("-map"), s("[aout]")]);
     }
     // the picture
     a.extend([s("-c:v"), s(codec.encoder())]);
-    a.extend(quality_args(codec, o));
+    a.extend(quality_args(
+        codec,
+        o.crf,
+        o.bitrate_kbps,
+        o.preset.as_deref(),
+    ));
     if (codec.needs_even_size() && codec != Codec::Av1Vaapi) || codec == Codec::Vp9 {
         a.extend([s("-pix_fmt"), s("yuv420p")]);
     }
-    if let Some(vf) = video_filter(o, codec, width, height) {
+    if overlay.is_none()
+        && let Some(vf) = video_filter(o, codec, width, height)
+    {
         a.extend([s("-vf"), vf]);
     }
     if codec.is_hevc() && matches!(container, Container::Mp4 | Container::Mov) {
@@ -926,14 +1003,19 @@ fn build_args(
     a
 }
 
-fn quality_args(codec: Codec, o: &Options) -> Vec<String> {
+pub(crate) fn quality_args(
+    codec: Codec,
+    crf: Option<u32>,
+    bitrate_kbps: Option<u32>,
+    preset: Option<&str>,
+) -> Vec<String> {
     let mut a = Vec::new();
     if codec.crf_range().is_none() {
         return a;
     }
-    let preset = o.preset.clone().or_else(|| codec.default_preset().map(s));
-    let crf = o.crf.unwrap_or_else(|| codec.default_crf());
-    let rate = o.bitrate_kbps.map(|b| format!("{b}k"));
+    let preset = preset.map(s).or_else(|| codec.default_preset().map(s));
+    let crf = crf.unwrap_or_else(|| codec.default_crf());
+    let rate = bitrate_kbps.map(|b| format!("{b}k"));
     match codec {
         Codec::Vp9 => {
             a.extend([s("-deadline"), s("good")]);
@@ -972,10 +1054,17 @@ fn quality_args(codec: Codec, o: &Options) -> Vec<String> {
     a
 }
 
-fn video_filter(o: &Options, codec: Codec, w: Option<u32>, h: Option<u32>) -> Option<String> {
-    if codec == Codec::Copy {
-        return None;
-    }
+const GIF_PALETTE: &str =
+    "split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5";
+
+/// The picture filters before the overlays (frame rate, size, colour) and the one after them
+/// (the hardware upload or the palette of a gif).
+fn video_steps(
+    o: &Options,
+    codec: Codec,
+    w: Option<u32>,
+    h: Option<u32>,
+) -> (Vec<String>, Option<&'static str>) {
     let mut f: Vec<String> = Vec::new();
     if let Some(r) = o.output_fps
         && r != o.fps
@@ -994,20 +1083,23 @@ fn video_filter(o: &Options, codec: Codec, w: Option<u32>, h: Option<u32>) -> Op
         (None, Some(h)) => f.push(format!("scale=-2:{h}:flags=lanczos")),
         (None, None) => {}
     }
-    if codec == Codec::Av1Vaapi {
-        f.push(s("format=nv12"));
-        f.push(s("hwupload"));
+    if let Some(c) = o.color.and_then(|c| c.filter()) {
+        f.push(c);
     }
-    if codec == Codec::Gif {
-        let mut chain = f.join(",");
-        if !chain.is_empty() {
-            chain.push(',');
-        }
-        chain.push_str(
-            "split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5",
-        );
-        return Some(chain);
+    let post = match codec {
+        Codec::Av1Vaapi => Some("format=nv12,hwupload"),
+        Codec::Gif => Some(GIF_PALETTE),
+        _ => None,
+    };
+    (f, post)
+}
+
+fn video_filter(o: &Options, codec: Codec, w: Option<u32>, h: Option<u32>) -> Option<String> {
+    if codec == Codec::Copy {
+        return None;
     }
+    let (mut f, post) = video_steps(o, codec, w, h);
+    f.extend(post.map(s));
     if f.is_empty() {
         None
     } else {
@@ -1015,36 +1107,32 @@ fn video_filter(o: &Options, codec: Codec, w: Option<u32>, h: Option<u32>) -> Op
     }
 }
 
+/// The picture graph with overlays: `[0:v]` through the steps and the overlays to `[vout]`.
+fn video_graph(
+    o: &Options,
+    codec: Codec,
+    w: Option<u32>,
+    h: Option<u32>,
+    og: &OverlayGraph,
+) -> String {
+    let (pre, post) = video_steps(o, codec, w, h);
+    let pre = if pre.is_empty() {
+        s("null")
+    } else {
+        pre.join(",")
+    };
+    let mut parts = vec![format!("[0:v]{pre}[pre]")];
+    parts.extend(og.parts.iter().cloned());
+    parts.push(format!("[ov]{}[vout]", post.unwrap_or("null")));
+    parts.join(";")
+}
+
 /// The sound graph: each file delayed, loudness set and faded on the timeline of the film,
 /// then mixed, padded and cut to exactly the length of the film. The result is `[aout]`.
 pub fn audio_filter(audio: &[AudioInput], duration: f64) -> String {
     let mut parts = Vec::new();
     for (i, a) in audio.iter().enumerate() {
-        let mut chain: Vec<String> = Vec::new();
-        let ms = (a.offset * 1000.0).round() as u64;
-        if ms > 0 {
-            chain.push(format!("adelay={ms}:all=1"));
-        }
-        if (a.volume - 1.0).abs() > 1e-9 {
-            chain.push(format!("volume={}", num(a.volume, 3)));
-        }
-        if a.fade_in > 0.0 {
-            chain.push(format!(
-                "afade=t=in:st={}:d={}",
-                num(a.offset, 3),
-                num(a.fade_in, 3)
-            ));
-        }
-        if a.fade_out > 0.0 {
-            chain.push(format!(
-                "afade=t=out:st={}:d={}",
-                num(duration - a.fade_out, 3),
-                num(a.fade_out, 3)
-            ));
-        }
-        if chain.is_empty() {
-            chain.push(s("anull"));
-        }
+        let chain = audio_chain(a, duration);
         parts.push(format!("[{}:a]{}[a{}]", i + 1, chain.join(","), i + 1));
     }
     let tail = format!("apad=whole_dur={d},atrim=end={d}", d = num(duration, 3));
@@ -1058,4 +1146,35 @@ pub fn audio_filter(audio: &[AudioInput], duration: f64) -> String {
         ));
     }
     parts.join(";")
+}
+
+/// The filters of one sound file on the timeline of a film `duration` seconds long: delay,
+/// loudness and fades (`anull` when nothing is changed).
+pub(crate) fn audio_chain(a: &AudioInput, duration: f64) -> Vec<String> {
+    let mut chain: Vec<String> = Vec::new();
+    let ms = (a.offset * 1000.0).round() as u64;
+    if ms > 0 {
+        chain.push(format!("adelay={ms}:all=1"));
+    }
+    if (a.volume - 1.0).abs() > 1e-9 {
+        chain.push(format!("volume={}", num(a.volume, 3)));
+    }
+    if a.fade_in > 0.0 {
+        chain.push(format!(
+            "afade=t=in:st={}:d={}",
+            num(a.offset, 3),
+            num(a.fade_in, 3)
+        ));
+    }
+    if a.fade_out > 0.0 {
+        chain.push(format!(
+            "afade=t=out:st={}:d={}",
+            num(duration - a.fade_out, 3),
+            num(a.fade_out, 3)
+        ));
+    }
+    if chain.is_empty() {
+        chain.push(s("anull"));
+    }
+    chain
 }

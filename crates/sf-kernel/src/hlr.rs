@@ -89,16 +89,90 @@ pub fn wire_loops(face: &Shape, refine: bool) -> Result<Vec<Vec<[f64; 3]>>, Kern
 
 /// The part of `shape` behind the plane through `point` whose normal is `normal` (the side the
 /// normal points away from), cut with a box `reach` big. An error when nothing is left.
+///
+/// A shape of several bodies (an assembly, a part with more than one body) is cut one body at a
+/// time. The boolean takes for granted that the bodies of one argument do not run into each other;
+/// given a screw standing in its tapped hole as one shape with the housing, it answers with the
+/// housing, the screw or both gone, and says nothing. A body that has something behind the plane
+/// and comes back with nothing, or with more than it had, is an error rather than a hole in the
+/// picture.
 pub fn behind_plane(
     shape: &Shape,
     point: [f64; 3],
     normal: [f64; 3],
     reach: f64,
 ) -> Result<Shape, KernelError> {
-    Ok(Shape::from_ptr(ffi::behind_plane(
+    let pieces = shape.pieces();
+    if pieces.len() < 2 {
+        return one_behind(shape, point, normal, reach);
+    }
+    let mut left = Vec::new();
+    for piece in &pieces {
+        let cut = one_behind(piece, point, normal, reach)?;
+        if has_something(&cut, piece) {
+            left.push(cut);
+        }
+    }
+    if left.is_empty() {
+        return Err(KernelError(
+            "the cut line does not pass through the model".into(),
+        ));
+    }
+    Ok(crate::modeling::compound(&left.iter().collect::<Vec<_>>()))
+}
+
+/// Whether anything is left of `body` in `cut`: faces, or edges of a body that is only edges.
+fn has_something(cut: &Shape, body: &Shape) -> bool {
+    use crate::shape::Kind;
+    !cut.is_null()
+        && (cut.count(Kind::Face) > 0 || body.count(Kind::Face) == 0 && cut.count(Kind::Edge) > 0)
+}
+
+/// Whether the surface of a body comes behind the plane at all: if it does, a cut that keeps that
+/// side and answers with nothing has lost the body. A body whose surface cannot be followed is
+/// taken to come behind it, so that nobody leaves it out without a word.
+pub fn reaches_behind(body: &Shape, point: [f64; 3], normal: [f64; 3]) -> bool {
+    let deep =
+        |p: &[f64]| (0..3).map(|i| (p[i] - point[i]) * normal[i]).sum::<f64>() < -REACH_TOLERANCE;
+    let Ok(mesh) = crate::mesh::mesh_data(body, None) else {
+        return true;
+    };
+    mesh.faces.is_empty()
+        || mesh.faces.iter().any(|f| {
+            f.as_ref()
+                .is_none_or(|f| f.positions.as_chunks::<3>().0.iter().any(|p| deep(p)))
+        })
+}
+
+/// How far behind the plane something must come before its loss counts, in millimetres.
+const REACH_TOLERANCE: f64 = 1e-3;
+
+fn one_behind(
+    shape: &Shape,
+    point: [f64; 3],
+    normal: [f64; 3],
+    reach: f64,
+) -> Result<Shape, KernelError> {
+    let cut = Shape::from_ptr(ffi::behind_plane(
         shape.raw(),
         v3(point),
         v3(normal),
         reach,
-    )?))
+    )?);
+    if !has_something(&cut, shape) {
+        if reaches_behind(shape, point, normal) {
+            return Err(KernelError("the body was lost when it was cut".into()));
+        }
+        return Ok(cut);
+    }
+    let volume = |s: &Shape| s.properties().map(|p| p.volume);
+    if let (Ok(whole), Ok(kept)) = (volume(shape), volume(&cut))
+        && whole > 0.0
+        && !(kept >= 0.0 && kept <= whole * (1.0 + 1e-4))
+    {
+        return Err(KernelError(
+            "the body came out wrong when it was cut".into(),
+        ));
+    }
+    Ok(cut)
 }

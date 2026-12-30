@@ -16,5 +16,7 @@ mod wires;
 
 pub use faces::{sketch_faces, text_faces};
 pub use project::{Projected, project_for_sketch, project_to_plane};
-pub use regions::{Region, sketch_profile, sketch_regions, sketch_regions_faces};
+pub use regions::{
+    Region, open_gap_words, short_number, sketch_profile, sketch_regions, sketch_regions_faces,
+};
 pub use wires::{sketch_edge, sketch_path_wire, sketch_wires, space_path_wire};

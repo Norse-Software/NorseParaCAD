@@ -3,12 +3,13 @@
 
 use std::path::Path;
 
+use sf_assembly::variants::{read_variant, variant_key, variant_of};
 use sf_assembly::{Assembly, DEFAULT_COLUMNS, Row, key_for, placed, property, rows_for};
 use sf_core::model::{DocKind, Document};
 use sf_kernel::Shape;
 use sf_naming::{RefKind, ShapeRef};
 
-use crate::generate::{DrawingReport, Generator, Loaded, Models, State, resolved_orientation};
+use crate::generate::{Generator, Loaded, Models, State, resolved_orientation};
 use crate::hlr::{V3, camera, to_paper};
 use crate::model::{BALLOON, Drawing, Sheet, View};
 
@@ -161,8 +162,17 @@ pub fn snap(
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonTarget {
     pub path: String,
+    /// The variant of the file it is placed as, when it is placed as one.
+    pub variant: Option<String>,
     pub middle: (f64, f64),
     pub corners: Vec<(f64, f64)>,
+}
+
+impl BalloonTarget {
+    /// What a balloon pointing at it keeps, which is what its row in the parts list is found by.
+    pub fn component(&self) -> String {
+        variant_key(&key_for(Path::new(&self.path)), self.variant.as_deref())
+    }
 }
 
 /// The spot on a component a balloon at `seat` should point at: one of the component's own
@@ -214,88 +224,6 @@ pub fn rows_for_document(
 }
 
 impl Generator {
-    /// Put every anchored dimension back where its geometry now is. A dimension snapped to model
-    /// vertices is a statement about the part, not the paper: make the part longer and the
-    /// dimension grows with it. One that can no longer find what it was attached to is marked
-    /// sick and left on the sheet, because silently deleting somebody's dimension is a far worse
-    /// answer than showing it in red.
-    pub(crate) fn reanchor(
-        &mut self,
-        doc: &mut Drawing,
-        sid: i64,
-        state: &State,
-        models: &Models,
-        report: &mut DrawingReport,
-    ) {
-        let count = doc.sheet(sid).map_or(0, |s| s.annotations.len());
-        for n in 0..count {
-            let Some(sheet) = doc.sheet(sid) else { return };
-            let note = &sheet.annotations[n];
-            if !note.anchored() {
-                continue;
-            }
-            let Some(view) = sheet.view(note.view) else {
-                set_sick(doc, sid, n, true);
-                continue;
-            };
-            let origin = doc.view_model(sheet, view);
-            let entry = origin.and_then(|o| models.get(&o.id));
-            let Some(Ok(Some(shape))) = entry.map(|e| &e.shape) else {
-                continue;
-            };
-            let Some(projection) = state.get(&view.id).and_then(|s| s.projection.as_ref()) else {
-                continue;
-            };
-            let scale = doc.view_scale(sheet, view);
-            let (dir, up) = resolved_orientation(doc, sheet, view);
-            let frame = camera(dir, up);
-            let middle = projection.centre;
-            let shape = shape.clone();
-
-            let mut anchors = note.anchors.clone();
-            let points = note.points.clone();
-            let (mut moved, mut lost) = (Vec::new(), false);
-            for (index, slot) in anchors.iter_mut().enumerate() {
-                let Some(reference) = slot else {
-                    moved.push(points.get(index).cloned().unwrap_or_else(|| vec![0.0, 0.0]));
-                    continue;
-                };
-                match reference.rebind(&shape) {
-                    Ok(Some(found)) if reference.resolved => {
-                        let c = found.centre().unwrap_or([0.0; 3]);
-                        let (x, y) = to_paper(c, &frame, middle);
-                        let (x, y) = crate::fx::broken(view, (x * scale, y * scale));
-                        moved.push(vec![x, y]);
-                    }
-                    _ => {
-                        lost = true;
-                        break;
-                    }
-                }
-            }
-            let label = if note.text.is_empty() {
-                note.kind.clone()
-            } else {
-                note.text.clone()
-            };
-            let was_sick = note.sick;
-            let sheet = doc.sheets.iter_mut().find(|s| s.id == sid).expect("listed");
-            let note = &mut sheet.annotations[n];
-            note.anchors = anchors;
-            if lost {
-                if !was_sick {
-                    report.errors.push(format!(
-                        "{label}: what it measured is no longer on the model"
-                    ));
-                }
-                note.sick = true;
-                continue;
-            }
-            note.sick = false;
-            note.points = moved;
-        }
-    }
-
     /// Read the assembly again, so a parts list is never out of date. The rows kept in the file
     /// are the last thing seen, not truth: a drawing opened away from its models keeps the old
     /// ones, which is the whole reason they are written out.
@@ -337,7 +265,36 @@ impl Generator {
             };
             let absolute = std::path::absolute(document.1).unwrap_or_else(|_| document.1.clone());
             let folder = absolute.parent().map(Path::to_path_buf).unwrap_or_default();
-            let rows = rows_for_document(document.0, document.1, &folder, recurse);
+            let mut rows = rows_for_document(document.0, document.1, &folder, recurse);
+            let table = &doc.sheet(sid).expect("listed").parts_lists[n];
+            if table.columns.iter().any(|c| c == "mass") {
+                // (worked out only when the list shows it: it builds the parts)
+                for row in rows.iter_mut().filter(|r| r.mass.is_empty()) {
+                    let variant = row
+                        .variant
+                        .as_deref()
+                        .or_else(|| origin.as_ref().and_then(View::variant));
+                    let grams = sf_assembly::mass::file_mass(
+                        &mut self.library,
+                        Path::new(&row.path),
+                        variant,
+                        None,
+                        1,
+                    );
+                    let mut bare = std::collections::BTreeSet::new();
+                    sf_assembly::massprops::without_material(
+                        Path::new(&row.path),
+                        variant,
+                        1,
+                        &mut bare,
+                    );
+                    row.mass = match grams {
+                        Some(_) if !bare.is_empty() => "no material".to_owned(),
+                        Some(g) => format!("{g:.1} g"),
+                        None => "unknown".to_owned(),
+                    };
+                }
+            }
             state.lists.shift_remove(&id);
             let sheet = doc.sheets.iter_mut().find(|s| s.id == sid).expect("listed");
             sheet.parts_lists[n].rows = rows;
@@ -366,8 +323,12 @@ impl Generator {
             return None;
         }
         let path = origin.reference.resolve(base).filter(|p| p.exists())?;
-        let shape = self.library.shape(&path, 0).map_err(|e| e.0);
-        let document = sf_assembly::read_document(&path).ok();
+        let variant = origin.variant();
+        let shape = self
+            .library
+            .shape_posed(&path, 0, &serde_json::Map::new(), variant)
+            .map_err(|e| e.0);
+        let document = read_variant(&path, variant).ok();
         Some(Loaded {
             shape,
             document,
@@ -375,7 +336,8 @@ impl Generator {
         })
     }
 
-    /// The body a view is drawn from, for snapping and measuring.
+    /// The body a view is drawn from (flat or pulled apart when the view is), for snapping and
+    /// measuring.
     pub fn model_of(
         &mut self,
         doc: &Drawing,
@@ -384,11 +346,7 @@ impl Generator {
         base: &Path,
     ) -> Option<Shape> {
         let origin = doc.view_model(sheet, view)?;
-        if origin.reference.path.is_empty() || base.as_os_str().is_empty() {
-            return None;
-        }
-        let path = origin.reference.resolve(base).filter(|p| p.exists())?;
-        self.library.shape(&path, 0).ok().flatten()
+        self.drawn_model(origin, base)?.shape.ok().flatten()
     }
 
     /// Where each component of a view's assembly sits on the paper: one target per placed
@@ -410,7 +368,7 @@ impl Generator {
         let Some(path) = origin.reference.resolve(base).filter(|p| p.exists()) else {
             return vec![];
         };
-        let Ok(document) = sf_assembly::read_document(&path) else {
+        let Ok(document) = read_variant(&path, origin.variant()) else {
             return vec![];
         };
         if document.kind != DocKind::Assembly {
@@ -425,13 +383,18 @@ impl Generator {
         let frame = camera(dir, up);
         // an exploded view: each component is where the exploded view puts it
         if let Some((name, t)) = origin.fx().exploded {
-            let Ok(parts) = crate::fx::exploded_parts(&mut self.library, &path, &name, t) else {
+            let Ok(parts) =
+                crate::fx::exploded_parts(&mut self.library, &path, origin.variant(), &name, t)
+            else {
                 return vec![];
             };
             let mut out: Vec<BalloonTarget> = Vec::new();
             let mut seen: Vec<String> = Vec::new();
             for part in &parts {
-                let key = part.file.as_deref().map(key_for).unwrap_or_default();
+                let key = variant_key(
+                    &part.file.as_deref().map(key_for).unwrap_or_default(),
+                    part.variant.as_deref(),
+                );
                 if seen.contains(&key) {
                     continue;
                 }
@@ -456,6 +419,7 @@ impl Generator {
                         .file
                         .as_ref()
                         .map_or_else(String::new, |f| f.display().to_string()),
+                    variant: part.variant.clone(),
                     middle: (x * scale, y * scale),
                     corners,
                 });
@@ -483,9 +447,13 @@ impl Generator {
                 continue;
             };
             let file = o.reference.resolve(&inner);
-            let key = file.as_deref().map(key_for).unwrap_or_default();
+            let variant = variant_of(o);
+            let key = variant_key(
+                &file.as_deref().map(key_for).unwrap_or_default(),
+                variant.as_deref(),
+            );
             if seen.contains(&key) {
-                continue; // one balloon per part, not per instance
+                continue; // one balloon per part (and variant), not per instance
             }
             seen.push(key);
             let Ok(c) = at.centre() else { continue };
@@ -504,17 +472,12 @@ impl Generator {
                 .unwrap_or_default();
             out.push(BalloonTarget {
                 path: file.map_or_else(|| o.reference.path.clone(), |f| f.display().to_string()),
+                variant,
                 middle: (x * scale, y * scale),
                 corners,
             });
         }
         out
-    }
-}
-
-fn set_sick(doc: &mut Drawing, sid: i64, n: usize, sick: bool) {
-    if let Some(s) = doc.sheets.iter_mut().find(|s| s.id == sid) {
-        s.annotations[n].sick = sick;
     }
 }
 
@@ -539,7 +502,12 @@ pub fn row_for_key<'a>(rows: &'a [Row], key: &str) -> Option<&'a Row> {
     } else {
         key.to_owned()
     };
-    if let Some(r) = rows.iter().find(|r| r.key == wanted || r.path == key) {
+    // the key first: the variants of one file have the same path
+    if let Some(r) = rows
+        .iter()
+        .find(|r| r.key == wanted || r.key == key)
+        .or_else(|| rows.iter().find(|r| r.path == key))
+    {
         return Some(r);
     }
     let name = Path::new(key)
@@ -547,7 +515,7 @@ pub fn row_for_key<'a>(rows: &'a [Row], key: &str) -> Option<&'a Row> {
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
     rows.iter().find(|r| {
-        Path::new(&r.path)
+        Path::new(&variant_key(&r.path, r.variant.as_deref()))
             .file_name()
             .is_some_and(|n| n.to_string_lossy().to_lowercase() == name)
     })

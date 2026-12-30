@@ -8,7 +8,7 @@ mod common;
 use common::Client;
 use serde_json::json;
 
-const TOOLS: [&str; 11] = [
+const TOOLS: [&str; 13] = [
     "analysis_materials",
     "analysis_material",
     "analysis_setup",
@@ -20,6 +20,8 @@ const TOOLS: [&str; 11] = [
     "analysis_clear",
     "analysis_check",
     "analysis_report",
+    "analysis_frequency",
+    "analysis_stackup",
 ];
 
 #[test]

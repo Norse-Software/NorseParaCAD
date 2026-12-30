@@ -6,6 +6,8 @@
 //! Each feature is opened again with a double click in the tree and has the values it was made
 //! from. Every control is inside its window at both interface sizes. (F13.)
 
+mod dialog_reach;
+use dialog_reach::reach;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -86,7 +88,9 @@ fn volume(h: &Harness<'static, App>) -> f64 {
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -161,6 +165,7 @@ fn cancel(h: &mut Harness<'static, App>) {
 }
 
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    reach(h, Some(egui::accesskit::Role::TextInput), label);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -175,6 +180,25 @@ fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
 }
 
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    // (Operation is a row of picture buttons, named "Operation: <what it does>")
+    let picture = format!("{list}: {entry}");
+    if h.query_by_role_and_label(egui::accesskit::Role::Button, &picture)
+        .is_some()
+    {
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &picture)
+            .scroll_to_me();
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &picture)
+            .click();
+        h.run_steps(3);
+        return;
+    }
+    reach(h, Some(egui::accesskit::Role::ComboBox), list);
+    // (a dialog whose fields scroll opens at its first field: the list is brought into sight
+    // first, as a person would scroll to it)
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
+        .scroll_to_me();
+    h.run_steps(3);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -186,12 +210,14 @@ fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
 }
 
 fn tick(h: &mut Harness<'static, App>, label: &str) {
+    reach(h, Some(egui::accesskit::Role::CheckBox), label);
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
         .click();
     h.run_steps(3);
 }
 
 fn add_edge(h: &mut Harness<'static, App>) {
+    reach(h, Some(egui::accesskit::Role::Button), "Add selected edge");
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected edge")
         .click();
     h.run_steps(3);
@@ -544,6 +570,11 @@ fn a_draft_of_the_four_sides_of_a_box_narrows_it_by_the_angle_from_the_bottom_up
     }
     assert_eq!(h.state().shell.docs[0].selected_set().len(), 4);
     button(&mut h, 1, "Draft");
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected faces",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected faces")
         .click();
     h.run_steps(3);
@@ -647,6 +678,11 @@ fn a_thickened_top_face_grows_a_slab_of_its_area_times_the_thickness() {
     let at = on_screen(&h, [20.0, 15.0, 20.0]);
     click(&mut h, at);
     button(&mut h, 1, "Thicken");
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected face",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
         .click();
     h.run_steps(3);
@@ -931,8 +967,59 @@ fn a_straight_edge_of_the_part_is_the_axis_when_it_is_clicked_and_added() {
     assert!(close(v2[0], ring, 1e-3), "{v2:?}");
 }
 
-/// Every control of the open dialog is inside its window, and the window inside the screen.
-fn controls_are_reachable(h: &Harness<'static, App>, scale: f32) {
+/// The controls named `label` of the kinds a dialog has, once one is in sight: in a short view
+/// the fields of a tall dialog scroll and one under the fold is not drawn, so the wheel turns
+/// over the dialog (down, then up) until it is there; it is then scrolled into sight and left to
+/// come to rest, as a person would scroll to it.
+fn bring(h: &mut Harness<'static, App>, label: &str) -> Vec<egui::Rect> {
+    use egui::accesskit::Role;
+    let found = |h: &Harness<'static, App>| -> Vec<egui::Rect> {
+        h.query_all_by_label(label)
+            .filter(|n| {
+                matches!(
+                    n.accesskit_node().role(),
+                    Role::TextInput | Role::ComboBox | Role::CheckBox | Role::Button
+                )
+            })
+            .map(|n| n.rect())
+            .collect()
+    };
+    let window = egui::Id::new(sf_gui::featureui::DIALOG_WINDOW);
+    for k in 0..90 {
+        if !found(h).is_empty() {
+            break;
+        }
+        if let Some(w) = h.ctx.memory(|m| m.area_rect(window)) {
+            h.hover_at(w.center());
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, if k < 30 { -60.0 } else { 60.0 }),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+            });
+        }
+        h.run_steps(2);
+    }
+    if let Some(n) = h.query_all_by_label(label).next() {
+        n.scroll_to_me();
+    }
+    let mut last = found(h);
+    let mut still = 0;
+    for _ in 0..80 {
+        h.step();
+        let now = found(h);
+        still = if now == last { still + 1 } else { 0 };
+        if still >= 8 {
+            break;
+        }
+        last = now;
+    }
+    last
+}
+
+/// Every control of the open dialog is inside its window once it is scrolled to (the fields of
+/// a dialog taller than the view scroll, OK and Cancel never), and the window inside the screen.
+fn controls_are_reachable(h: &mut Harness<'static, App>, scale: f32) {
     let d = h.state().shell.dialog.as_ref().expect("a dialog");
     let win = h
         .ctx
@@ -952,17 +1039,30 @@ fn controls_are_reachable(h: &Harness<'static, App>, scale: f32) {
         .map(|f| f.label.to_owned())
         .collect();
     labels.extend(["OK".to_owned(), "Cancel".to_owned()]);
+    // (an operation is a row of picture buttons, each named for what it does)
+    for f in sf_gui::featuredlg::visible(d.spec, &d.values) {
+        use sf_gui::featuredlg::{FieldKind, OPERATION, OPERATION_NEW};
+        if let FieldKind::Choice(o) = f.kind
+            && (o == OPERATION || o == OPERATION_NEW)
+        {
+            labels.extend(o.iter().map(|(_, w)| format!("{}: {w}", f.label)));
+        }
+    }
+    let wanted = sf_gui::featuredlg::visible(d.spec, &d.values)
+        .iter()
+        .filter(|f| {
+            use sf_gui::featuredlg::FieldKind::*;
+            matches!(f.kind, Expr(_) | Choice(_) | Check(_) | OptNumber | Text)
+        })
+        .count()
+        + 2;
     let mut seen = 0;
     for l in &labels {
-        for n in h.query_all_by_label(l) {
-            use egui::accesskit::Role;
-            if !matches!(
-                n.accesskit_node().role(),
-                Role::TextInput | Role::ComboBox | Role::CheckBox | Role::Button
-            ) {
-                continue;
-            }
-            let r = n.rect();
+        for r in bring(h, l) {
+            let win = h
+                .ctx
+                .memory(|m| m.area_rect(egui::Id::new(sf_gui::featureui::DIALOG_WINDOW)))
+                .expect("the window");
             seen += 1;
             assert!(
                 r.left() >= win.left() - 1.0
@@ -974,14 +1074,6 @@ fn controls_are_reachable(h: &Harness<'static, App>, scale: f32) {
         }
     }
     // every number, word and tick box of the dialog was found, and OK and Cancel
-    let wanted = sf_gui::featuredlg::visible(d.spec, &d.values)
-        .iter()
-        .filter(|f| {
-            use sf_gui::featuredlg::FieldKind::*;
-            matches!(f.kind, Expr(_) | Choice(_) | Check(_) | OptNumber | Text)
-        })
-        .count()
-        + 2;
     assert!(
         seen >= wanted,
         "{scale}: only {seen} of {wanted} controls seen"
@@ -1045,7 +1137,7 @@ fn every_control_of_the_new_windows_is_inside_them_at_both_interface_sizes() {
                 h.state().shell.dialog.is_some(),
                 "{scale}: {button_label} {picks:?} did not open"
             );
-            controls_are_reachable(&h, scale);
+            controls_are_reachable(&mut h, scale);
             cancel(&mut h);
             assert!(h.state().shell.dialog.is_none());
         }

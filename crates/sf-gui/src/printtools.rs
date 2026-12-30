@@ -9,11 +9,12 @@
 //! keys work only while the Print tab is in front and nobody is typing.
 
 use eframe::egui::{
-    self, Align2, Color32, Key, Modifiers, Pos2, Rect, RichText, Sense, Stroke, WidgetInfo,
+    self, Align2, Color32, Key, Modifiers, Pos2, Rect, RichText, Sense, Stroke, Vec2, WidgetInfo,
     WidgetType, pos2, vec2,
 };
 use serde_json::{Value, json};
 
+use crate::icons::{Place, State, state_of};
 use crate::printsupport::{KINDS, on_plane};
 use crate::shell::Shell;
 
@@ -210,6 +211,24 @@ pub struct ToolsUi {
 
 /// How wide the 3D view has to be, in points, for the bar and its card.
 pub const ROOM: f32 = 150.0;
+
+/// The least size of the 3D view, in points, for the plate strip and the tool bar in full: the
+/// strip with its Body row is about 280 by 65 points and the bar 300 by 40, and together they
+/// must leave most of the view to the model. A smaller view (a small window at a large interface
+/// size) gets the compact row: a Plates button and a Tools button at its top left corner, with
+/// the strip and the bar in their menus.
+pub const FULL_SIZE: Vec2 = vec2(300.0, 240.0);
+
+/// The view is too small for the plate strip in full: it goes into the Plates menu.
+pub fn compact(view: Rect) -> bool {
+    view.width() < FULL_SIZE.x || view.height() < FULL_SIZE.y
+}
+
+/// The view is too low for the tool bar in full (in one or two rows under the strip): it goes
+/// into the Print tools menu. A narrow but tall view keeps the bar, in two rows.
+pub fn compact_bar(view: Rect) -> bool {
+    view.height() < FULL_SIZE.y
+}
 
 /// The two vectors that span the plane a ring about `axis` lies in, right-handed: turning the
 /// first towards the second is a positive turn about the axis.
@@ -676,47 +695,115 @@ impl Shell {
         self.print_selection_outline(ui, view, i);
         self.print_gizmo_paint(ui, view, i);
         let ctx = ui.ctx().clone();
-        // the plate strip (printplates.rs) is at the top of the view: the bar goes under it
-        let top = ctx
+        let compact = compact_bar(view);
+        // the plate strip (printplates.rs) is at the top of the view: the bar goes under it, or
+        // in a small view beside its button
+        let strip = ctx
             .memory(|m| m.area_rect(egui::Id::new(crate::printplates::STRIP)))
-            .filter(|r| view.intersects(*r))
-            .map_or(view.top() + 8.0, |r| r.bottom() + 6.0);
-        let bar = egui::Area::new(egui::Id::new("print_toolbar"))
-            .order(egui::Order::Foreground)
-            .pivot(Align2::CENTER_TOP)
-            .fixed_pos(pos2(view.center().x, top))
-            .show(&ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    // (in a narrow view the buttons go to a second row)
-                    ui.set_max_width((view.width() - 24.0).min(320.0));
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
-                        for t in &TOOLS {
-                            self.print_tool_button(ui, t);
-                        }
-                    });
-                })
+            .filter(|r| view.intersects(*r));
+        let area = egui::Area::new(egui::Id::new("print_toolbar"))
+            .order(crate::printplates::OVERLAY_ORDER)
+            .constrain_to(view);
+        let bar = if compact {
+            let at = strip.map_or(view.left_top() + vec2(6.0, 6.0), |r| {
+                r.right_top() + vec2(6.0, 0.0)
             });
+            let current = self.print.tools.tool;
+            area.pivot(Align2::LEFT_TOP).fixed_pos(at).show(&ctx, |ui| {
+                egui::Frame::popup(ui.style())
+                    .inner_margin(egui::Margin::same(1))
+                    .show(ui, |ui| {
+                        let text = TOOLS
+                            .iter()
+                            .find(|t| Some(t.tool) == current)
+                            .map_or("Tools".to_owned(), |t| t.name.to_owned());
+                        let r = ui.small_button(format!("{text} \u{25be}"));
+                        r.widget_info(|| {
+                            WidgetInfo::labeled(WidgetType::Button, true, "Print tools menu")
+                        });
+                        egui::Popup::menu(&r)
+                            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                            .show(|ui| {
+                                // three to a row: a small square that fits a small view
+                                ui.set_max_width(3.0 * 32.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+                                    for t in &TOOLS {
+                                        if self.print_tool_button(ui, t) {
+                                            ui.close();
+                                        }
+                                    }
+                                });
+                            });
+                        crate::tips::on(r, "print:Print tools menu", "Print tools menu", None);
+                    })
+            })
+        } else {
+            let top = strip.map_or(view.top() + 8.0, |r| r.bottom() + 6.0);
+            area.pivot(Align2::CENTER_TOP)
+                .fixed_pos(pos2(view.center().x, top))
+                .show(&ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        // (in a narrow view the buttons go to a second row)
+                        ui.set_max_width((view.width() - 24.0).min(320.0));
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+                            for t in &TOOLS {
+                                self.print_tool_button(ui, t);
+                            }
+                        });
+                    })
+                })
+        };
         let bar_rect = bar.response.rect;
         self.print.tools.bar = Some(bar_rect);
         self.print.tools.card = None;
         if self.print.tools.tool.is_none() {
             return;
         }
+        // the card under the bar, inside the view; in a small view it scrolls in what is left
+        let below = strip.map_or(bar_rect.bottom(), |r| r.bottom().max(bar_rect.bottom())) + 6.0;
+        let room = (view.bottom() - below - 6.0).max(24.0);
+        let (pivot, at) = if compact {
+            (Align2::LEFT_TOP, pos2(view.left() + 6.0, below))
+        } else {
+            (
+                Align2::CENTER_TOP,
+                pos2(view.center().x, bar_rect.bottom() + 6.0),
+            )
+        };
         let card = egui::Area::new(egui::Id::new("print_tool_card"))
-            .order(egui::Order::Foreground)
-            .pivot(Align2::CENTER_TOP)
-            .fixed_pos(pos2(view.center().x, bar_rect.bottom() + 6.0))
+            .order(crate::printplates::OVERLAY_ORDER)
+            .pivot(pivot)
+            .fixed_pos(at)
+            .constrain_to(view)
             .show(&ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                let frame = if compact {
+                    egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(3))
+                } else {
+                    egui::Frame::popup(ui.style())
+                };
+                frame.show(ui, |ui| {
                     ui.set_max_width((view.width() - 24.0).min(300.0));
-                    self.print_tool_card(ui);
+                    if compact {
+                        // (scrolls both ways: its rows of fields can be wider than a small view)
+                        egui::ScrollArea::both()
+                            .id_salt("print tool card")
+                            .max_width((view.width() - 20.0).max(40.0))
+                            .max_height(room - 10.0)
+                            .min_scrolled_height(16.0)
+                            .min_scrolled_width(40.0)
+                            .show(ui, |ui| self.print_tool_card(ui));
+                    } else {
+                        self.print_tool_card(ui);
+                    }
                 })
             });
         self.print.tools.card = Some(card.response.rect);
     }
 
-    fn print_tool_button(&mut self, ui: &mut egui::Ui, t: &ToolInfo) {
+    /// One button of the bar; true when it was pressed.
+    fn print_tool_button(&mut self, ui: &mut egui::Ui, t: &ToolInfo) -> bool {
         let active = self.print.tools.tool == Some(t.tool)
             || (t.tool == Tool::Measure && self.measuring && self.print.tools.tool.is_none());
         let (rect, r) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
@@ -733,10 +820,18 @@ impl Shell {
         if let Some(f) = fill {
             ui.painter().rect_filled(rect, 4.0, f);
         }
-        self.icons.paint(ui, t.icon, rect.shrink(4.0), false);
-        if crate::tips::on(r, t.tip, &title(t), None).clicked() {
+        self.icons.paint(
+            ui,
+            t.icon,
+            rect.shrink(4.0),
+            Place::Tool,
+            state_of(true, active, r.hovered()),
+        );
+        let pressed = crate::tips::on(r, t.tip, &title(t), None).clicked();
+        if pressed {
             self.print_tool_toggle(t.tool);
         }
+        pressed
     }
 
     /// The corners of the box round the selected body, like the slicer's selection mark.
@@ -768,11 +863,7 @@ impl Shell {
         let r = Rect::from_min_max(lo, hi)
             .expand(5.0)
             .translate(view.min.to_vec2());
-        let ink = if ui.visuals().dark_mode {
-            Color32::WHITE
-        } else {
-            Color32::from_rgb(20, 60, 140)
-        };
+        let ink = crate::theme::tokens_of(ui).text_strong;
         let painter = ui.painter_at(view);
         let l = (r.width().min(r.height()) * 0.25).clamp(6.0, 18.0);
         let stroke = Stroke::new(2.0, ink);
@@ -866,7 +957,8 @@ impl Shell {
         let info = tool.info();
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
-            self.icons.paint(ui, info.icon, rect, false);
+            self.icons
+                .paint(ui, info.icon, rect, Place::Tool, State::Normal);
             ui.label(RichText::new(info.name).strong());
         });
         let stand = self.print_tool_stand();
@@ -889,10 +981,10 @@ impl Shell {
         }
     }
 
-    /// The green Return button every card ends with.
+    /// The Return button (the accent) every card ends with.
     fn return_button(&mut self, ui: &mut egui::Ui, tool: &str) -> bool {
-        let b = egui::Button::new(RichText::new("Return").color(Color32::WHITE))
-            .fill(Color32::from_rgb(0x1f, 0x7a, 0x3a));
+        let t = crate::theme::tokens_of(ui);
+        let b = egui::Button::new(RichText::new("Return").color(t.text_on_accent)).fill(t.accent);
         let r = ui.add(b);
         let label = format!("Return from {tool}");
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label.clone()));
@@ -1125,14 +1217,14 @@ impl Shell {
         self.print.brush.radius = r;
         ui.horizontal(|ui| {
             let mut paint = self.print.brush.paint;
-            let c = ui.checkbox(&mut paint, "Paint");
+            let c = crate::theme::paint::checkbox(ui, &mut paint, "Paint");
             c.widget_info(|| {
                 WidgetInfo::selected(WidgetType::Checkbox, true, paint, "Paint from the card")
             });
             crate::tips::on(c, "print:Tool paint", "Paint", None);
             self.print.brush.paint = paint;
             let mut erase = self.print.brush.erase;
-            let c = ui.checkbox(&mut erase, "Erase");
+            let c = crate::theme::paint::checkbox(ui, &mut erase, "Erase");
             c.widget_info(|| {
                 WidgetInfo::selected(WidgetType::Checkbox, true, erase, "Erase from the card")
             });
@@ -1169,7 +1261,8 @@ impl Shell {
     fn card_check(&mut self, ui: &mut egui::Ui) {
         match self.print.check.clone() {
             Some(c) => {
-                let (text, colour) = crate::printui::check_headline_for(&c, ui.visuals().dark_mode);
+                let (text, colour) =
+                    crate::printui::check_headline_with(&c, &crate::theme::tokens_of(ui));
                 ui.label(RichText::new(text).color(colour).strong());
                 let n = c["issues"].as_array().map_or(0, Vec::len);
                 ui.label(format!("{n} issue(s). Details: Check tab in the sidebar."));

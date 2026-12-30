@@ -363,7 +363,7 @@ impl Shell {
             let cur = interfaces.iter().find(|i| i["body"] == json!(name));
             let mut on = cur.is_some_and(|i| i["enabled"] == json!(true));
             ui.horizontal_wrapped(|ui| {
-                let c = ui.checkbox(&mut on, "Zero gap interface");
+                let c = crate::theme::paint::checkbox(ui, &mut on, "Zero gap interface");
                 c.widget_info(|| {
                     WidgetInfo::selected(
                         WidgetType::Checkbox,
@@ -449,7 +449,7 @@ impl Shell {
         if let Some(p) = r["problem"].as_str() {
             ui.label(
                 RichText::new(format!("Region {id}: {p}"))
-                    .color(egui::Color32::from_rgb(220, 80, 70))
+                    .color(crate::theme::tokens_of(ui).danger)
                     .small(),
             );
         } else if r["points_lost"].as_u64().unwrap_or(0) > 0 {
@@ -483,7 +483,7 @@ impl Shell {
         send: &mut Vec<(&'static str, Value)>,
     ) {
         let mut on = self.print.colour.on_plate;
-        let c = ui.checkbox(&mut on, "Show on plate");
+        let c = crate::theme::paint::checkbox(ui, &mut on, "Show on plate");
         c.widget_info(|| {
             WidgetInfo::selected(WidgetType::Checkbox, true, on, "Show on plate".to_owned())
         });

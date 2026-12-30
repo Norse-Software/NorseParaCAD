@@ -519,7 +519,10 @@ fn the_ends_of_a_sweep_belong_to_it_and_a_polyline_of_three_points_is_not_closed
 }
 
 #[test]
-fn two_points_make_a_line_level_only_when_a_line_joins_them() {
+fn two_points_make_their_line_level_when_a_line_joins_them_and_each_other_level_when_none_does() {
+    // (wave 1, agent 1.3, b7794f7: two points with no line between them are no longer refused;
+    // they are held level or upright with each other, `horizontal`/`vertical` on the points,
+    // which sf-sketch solves since eae974f. Two ends of one line still hold the line itself.)
     let (h, id) = session();
     run(
         &h,
@@ -547,24 +550,55 @@ fn two_points_make_a_line_level_only_when_a_line_joins_them() {
         .find(|e| v.line_ends(e).unwrap().0[0] == 10.0)
         .unwrap();
     assert_eq!(
-        (joined.kind, joined.entities),
-        ("horizontal", vec![line.id])
+        (joined.kind, joined.points, joined.entities),
+        ("horizontal", vec![], vec![line.id]),
+        "the ends of one line hold the line, not the two points"
     );
-    // one end of each of two lines: no line between them
-    assert!(
-        propose(
-            &v,
-            "horizontal",
-            &[Pick::Point(ends(10.0)), Pick::Point(ends(80.0))]
-        )
-        .is_err()
+    // one end of each of two lines: no line between them, so the points themselves
+    let apart = propose(
+        &v,
+        "horizontal",
+        &[Pick::Point(ends(10.0)), Pick::Point(ends(80.0))],
+    )
+    .unwrap();
+    assert_eq!(
+        (apart.kind, apart.points.clone(), apart.entities.clone()),
+        ("horizontal", vec![ends(10.0), ends(80.0)], vec![])
     );
-    assert!(
-        propose(
-            &v,
-            "vertical",
-            &[Pick::Point(ends(10.0)), Pick::Point(ends(50.0))]
-        )
-        .is_err()
+    let upright = propose(
+        &v,
+        "vertical",
+        &[Pick::Point(ends(10.0)), Pick::Point(ends(50.0))],
+    )
+    .unwrap();
+    assert_eq!(
+        (upright.kind, upright.points, upright.entities),
+        ("vertical", vec![ends(10.0), ends(50.0)], vec![])
     );
+    // still refused: one point, three points, a point and a line
+    for sel in [
+        vec![Pick::Point(ends(10.0))],
+        vec![
+            Pick::Point(ends(10.0)),
+            Pick::Point(ends(30.0)),
+            Pick::Point(ends(80.0)),
+        ],
+        vec![Pick::Point(ends(80.0)), Pick::Entity(line.id)],
+    ] {
+        assert!(propose(&v, "horizontal", &sel).is_err(), "{sel:?}");
+        assert!(propose(&v, "vertical", &sel).is_err(), "{sel:?}");
+    }
+    // and what is proposed holds: the two ends end up level
+    let mut args = apart.args(None);
+    args["sketch"] = json!(id);
+    assert_eq!(h.call_as("t", "sketch.constrain", args)["ok"], json!(true));
+    let v = view(&h, id);
+    let y = |pid: u64| v.points.iter().find(|p| p.id == pid).unwrap().at[1];
+    let (a, b) = (apart.points[0], apart.points[1]);
+    assert!((y(a) - y(b)).abs() < 1e-6, "{} and {}", y(a), y(b));
+    assert!(v.constraints.iter().any(|c| c.kind == "horizontal"
+        && c.entities.is_empty()
+        && c.points.len() == 2
+        && c.points.contains(&a)
+        && c.points.contains(&b)));
 }

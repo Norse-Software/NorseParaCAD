@@ -14,7 +14,6 @@ path = "src/main.rs"
 [dependencies]
 eframe = "0.36"
 egui_dock = "0.21"
-egui-file-dialog = "0.15"
 sf-viewport = { path = "../sf-viewport" }
 sf-nav = { path = "../sf-nav" }
 sf-spacemouse = { path = "../sf-spacemouse" }

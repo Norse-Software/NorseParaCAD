@@ -67,12 +67,18 @@ On the first start you see the home screen with the buttons **Open...**, **New P
 Two settings matter here. In the **View** tab, group **Interface**, the **Settings** button opens
 the settings, and **Edition** switches between "Everyday tools" and "Everything" (the default is
 "Everything"). The Machining and Sheet Metal groups are only there in "Everything".
+In **Settings**, **How it looks**, **Look** chooses the colours (Frost, the default, Navy or Rose) and
+**Mode** chooses dark or light; both apply at once.
 
 ### Tip: every button has a long tooltip
 
 Hold the pointer over any button for a short tip. **Press the middle mouse button (the wheel) on the
 button** to open a longer explanation in plain words. This works on ribbon buttons, menu entries
 and the fields of the windows.
+
+Or press the **What is this?** button (the help icon) at the right end of the status bar (Shift+F1): the pointer becomes a
+question mark and a click on any control shows its long tip without pressing it. Esc leaves the
+mode. [`FIRST-HOUR.md`](FIRST-HOUR.md) is a shorter guide for the first sixty minutes.
 
 ## 3. A first part: a plate with a hole
 
@@ -164,8 +170,8 @@ panel.
 Norse ParaCAD is **not a slicer**. It places and checks bodies and writes a **3MF** file that a slicer
 opens.
 
-1. In the **View** tab, group **Interface**, press **Settings** and switch on **Show Print
-   (preview)**. A **Print** tab appears (it needs a part open, not an assembly).
+1. In the **View** tab, group **Interface**, press **Settings** and check that **Show Print
+   (preview)** is on (it is by default). The **Print** tab is shown (it needs a part open, not an assembly).
 2. Open the **Print** tab. The 3D view shows the bed and the part, and a side panel opens at the
    left. Group **Plate**: **Print Setup** brings up the **Printer** section: set the plate size or
    pick a bed profile and press **Apply**.

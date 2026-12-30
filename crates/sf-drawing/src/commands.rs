@@ -13,14 +13,18 @@ use indexmap::IndexMap;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sf_assembly::mass::{assembly_mass, own_density};
+use sf_assembly::variants::variant_key;
 use sf_core::command::{CommandError, CommandKind, CommandRegistry, CommandResult, Output};
 use sf_core::model::{DocKind, Document};
 use sf_core::session::Session;
 
 use crate::annotate::{BalloonTarget, nearest_corner, snap};
 use crate::fields::Context;
+use crate::follow::{self, Tier};
+use crate::fx::VARIANT_KEY;
 use crate::generate::{
-    DrawingReport, Generator, State, cache_of, model_properties, resolved_orientation,
+    DrawingReport, Generator, MASS_NOTE, State, cache_of, model_properties, resolved_orientation,
     state_from_cache,
 };
 use crate::hlr::{camera, to_paper};
@@ -31,13 +35,22 @@ use crate::model::{
     SECTION, Sheet, THIRD_ANGLE, View, WITH_HIDDEN,
 };
 use crate::paint::{PaintOptions, paint};
+use crate::pins::{Lens, Want};
 use crate::projection::{cache_from_json, cache_to_json};
 use crate::scene::Scene;
 use crate::{sheet_dxf, to_pdf, to_png, to_svg};
 
+mod assysteps;
+mod bendtable;
 mod markup;
+mod print;
+mod richnote;
+mod sectionparts;
+mod standards;
 mod symbols;
+mod ties;
 mod viewfx;
+mod viewstyle;
 
 const MODULE: &str = "drawing";
 const CACHE: &str = "cache.json";
@@ -212,8 +225,37 @@ fn compute(session: &mut Session, doc: &str, force: bool) -> Result<Built, Comma
         let Some(path) = view.reference.resolve(&base).filter(|p| p.exists()) else {
             continue;
         };
-        let shape = generator.library.shape(&path, 0).ok().flatten();
-        let document = sf_assembly::read_document(&path).ok();
+        let variant = view.variant();
+        let shape = generator
+            .library
+            .shape_posed(&path, 0, &serde_json::Map::new(), variant)
+            .ok()
+            .flatten();
+        let mut document = sf_assembly::variants::read_variant(&path, variant).ok();
+        // an assembly weighs what its parts weigh, each by its own material
+        if let (Some(d), Some(p)) = (
+            document
+                .as_mut()
+                .filter(|d| d.kind == DocKind::Assembly && own_density(&d.model).is_none()),
+            shape.as_ref().and_then(|s| s.properties().ok()),
+        ) && p.volume > 0.0
+        {
+            let grams = assembly_mass(
+                &mut generator.library,
+                &sf_assembly::Assembly::from_model(&d.model),
+                path.parent().unwrap_or(Path::new("")),
+                0,
+            );
+            let mut bare = std::collections::BTreeSet::new();
+            sf_assembly::massprops::without_material(&path, variant, 0, &mut bare);
+            match grams {
+                Some(grams) if bare.is_empty() => d
+                    .model
+                    .insert("density".into(), json!(grams / p.volume * 1000.0)),
+                Some(_) => d.model.insert(MASS_NOTE.into(), json!("no material")),
+                None => d.model.insert(MASS_NOTE.into(), json!("unknown")),
+            };
+        }
         props.insert(
             sheet.id,
             model_properties(&path, shape.as_ref(), document.as_ref()),
@@ -274,7 +316,8 @@ fn props_json(p: &IndexMap<String, String>) -> Value {
 fn report_json(b: &Built) -> Value {
     let r = &b.report;
     json!({"ok": r.ok, "message": r.message(), "generated": r.generated, "cached": r.cached,
-           "stale": r.stale, "missing": r.missing, "errors": r.errors})
+           "stale": r.stale, "missing": r.missing, "errors": r.errors, "warnings": r.warnings,
+           "sick": follow::marked(&b.drawing), "not_tied": follow::untied(&b.drawing), "changed": r.changed})
 }
 
 fn view_json(b: &Built, d: &Drawing, sheet: &Sheet, v: &View) -> Value {
@@ -286,6 +329,9 @@ fn view_json(b: &Built, d: &Drawing, sheet: &Sheet, v: &View) -> Value {
     });
     if v.kind == BASE {
         out["orientation"] = json!(v.orientation);
+        if let Some(variant) = v.variant() {
+            out["variant"] = json!(variant);
+        }
     }
     if v.kind == SECTION {
         out["cut"] = json!(v.cut);
@@ -295,6 +341,13 @@ fn view_json(b: &Built, d: &Drawing, sheet: &Sheet, v: &View) -> Value {
         out["centre"] = json!(v.centre);
         out["radius"] = json!(v.radius);
         out["letter"] = json!(v.letter);
+    }
+    if let Some(tied) = follow::view_tied(v) {
+        out["tied"] = json!(tied);
+        out["sick"] = json!(follow::view_why(v).is_some());
+        if let Some(why) = follow::view_why(v) {
+            out["why"] = json!(why);
+        }
     }
     if let Some(s) = s {
         if !s.error.is_empty() {
@@ -306,6 +359,21 @@ fn view_json(b: &Built, d: &Drawing, sheet: &Sheet, v: &View) -> Value {
         if let Some(p) = &s.projection {
             out["size"] = json!({"width": p.width(), "height": p.height()});
             out["lines"] = json!(p.lines.len());
+            if !p.parts.is_empty() && matches!(v.kind.as_str(), SECTION | crate::model::BROKEN_OUT)
+            {
+                out["parts"] = sectionparts::parts_json(p);
+            }
+            if !p.warnings.is_empty() {
+                out["warnings"] = json!(p.warnings);
+            }
+            // the thin lines of cosmetic threads, seen and hidden
+            let (seen, hidden) = (
+                p.of_kind(crate::threads::THREAD).len(),
+                p.of_kind(crate::threads::THREAD_HIDDEN).len(),
+            );
+            if seen + hidden > 0 {
+                out["thread_lines"] = json!({"seen": seen, "hidden": hidden});
+            }
         }
     }
     out
@@ -318,7 +386,8 @@ fn note_json(d: &Drawing, sheet: &Sheet, n: &Annotation) -> Value {
         .view(n.view)
         .map_or_else(|| n.clone(), |v| crate::fx::with_true_length(v, n));
     let mut v = json!({"id": n.id, "kind": n.kind, "view": n.view, "points": n.points, "offset": n.offset,
-                       "caption": truth.caption(scale), "anchored": n.anchored(), "sick": n.sick});
+                       "caption": truth.caption(scale), "anchored": n.anchored(),
+                       "sick": n.sick || follow::note_why(n).is_some()});
     if n.kind == BALLOON {
         v["item"] = json!(d.balloon_number(sheet, n));
         v["component"] = json!(n.component);
@@ -337,6 +406,12 @@ fn note_json(d: &Drawing, sheet: &Sheet, n: &Annotation) -> Value {
     }
     if n.kind == CENTRE_MARK {
         v["reach"] = json!(n.value);
+    }
+    if follow::follows(n) {
+        v["tied"] = json!(follow::tied(n));
+    }
+    if let Some(why) = follow::note_why(n) {
+        v["why"] = json!(why);
     }
     v
 }
@@ -369,6 +444,17 @@ fn effect(b: &Built, extra: Value) -> Output {
     let mut o = Output::new(out);
     if !b.report.ok {
         o = o.with_warning(format!("The drawing has a problem: {}", b.report.message()));
+    }
+    for w in &b.report.warnings {
+        o = o.with_warning(format!("{w}."));
+    }
+    if let Some(m) = follow::marked_words(&follow::marked(&b.drawing)) {
+        o = o.with_warning(format!(
+            "{m}. They are drawn in the warning colour, and `report.sick` says why each is marked. Tie one to the model again with drawing.tie_annotation, or remove it and make it anew."
+        ));
+    }
+    for c in &b.report.changed {
+        o = o.with_warning(format!("{c}."));
     }
     for s in &b.report.stale {
         o = o.with_warning(format!(
@@ -495,9 +581,9 @@ fn check_orientation(o: &str) -> Result<(), CommandError> {
 
 fn new_drawing(s: &mut Session, i: NewInput) -> CommandResult {
     let standard = i.standard.unwrap_or_else(|| "ISO".into());
-    if !["ISO", "ANSI"].contains(&standard.as_str()) {
+    if !crate::standards::is_standard(&standard) {
         return Err(invalid(
-            "The standard is `ISO` (first angle) or `ANSI` (third angle).",
+            "The standard is `ISO` or `DIN` (first angle) or `ANSI` (third angle).",
         ));
     }
     let size = i.size.unwrap_or_else(|| "A3".into());
@@ -557,9 +643,9 @@ fn set_properties(session: &mut Session, i: PropertiesInput) -> CommandResult {
         }
     }
     if let Some(s) = i.standard {
-        if !["ISO", "ANSI"].contains(&s.as_str()) {
+        if !crate::standards::is_standard(&s) {
             return Err(invalid(
-                "The standard is `ISO` (first angle) or `ANSI` (third angle).",
+                "The standard is `ISO` or `DIN` (first angle) or `ANSI` (third angle).",
             ));
         }
         d.standard = s;
@@ -866,6 +952,8 @@ struct ViewInput {
     doc: Option<String>,
     sheet: Option<Ref>,
     kind: Kind,
+    /// Which variant of the file's family table a base view shows. As the file has it when left out.
+    variant: Option<String>,
     /// The part or assembly a base view shows: a file, relative to the project folder or absolute; or `open:<id>` (`open:<id>|<name>` to name it) for an open document that has no file yet (a copy of it is drawn, and follows its changes).
     file: Option<String>,
     /// The view this one comes from (a projected, section, detail or auxiliary view), by id or name.
@@ -1060,11 +1148,45 @@ fn frame_middle(d: &Drawing, sheet: &Sheet) -> (f64, f64) {
     ((f.0 + f.2) / 2.0, (f.1 + f.3) / 2.0)
 }
 
+/// Make a base view show a variant of its file (an empty name: the file as it is).
+fn show_variant(
+    session: &Session,
+    doc: &str,
+    v: &mut View,
+    variant: Option<&str>,
+) -> Result<(), CommandError> {
+    let Some(name) = variant.map(str::trim) else {
+        return Ok(());
+    };
+    if v.kind != BASE {
+        return Err(invalid(
+            "Only a base view has a `variant`: the views made from it show the same one.",
+        ));
+    }
+    if name.is_empty() {
+        v.extra.remove(VARIANT_KEY);
+        return Ok(());
+    }
+    let path = v
+        .reference
+        .resolve(&base_dir(session, doc)?)
+        .ok_or_else(|| invalid("The file cannot be found."))?;
+    sf_assembly::variants::read_variant(&path, Some(name))
+        .map_err(|e| CommandError::new("unknown_variant", e.0))?;
+    v.extra.insert(VARIANT_KEY.into(), json!(name));
+    Ok(())
+}
+
 fn add_view(session: &mut Session, i: ViewInput) -> CommandResult {
     let doc = drawing_id(session, i.doc.as_deref())?;
     let (_, prior) = built(session, Some(&doc))?;
     let mut d = load(session, &doc)?;
     let at = sheet_index(&d, i.sheet.as_ref())?;
+    if i.variant.is_some() && i.kind != Kind::Base {
+        return Err(invalid(
+            "Only a base view has a `variant`: the views made from it show the same one.",
+        ));
+    }
     if let Some(p) = i.at {
         finite2("`at`", p)?;
     }
@@ -1123,6 +1245,7 @@ fn add_view(session: &mut Session, i: ViewInput) -> CommandResult {
                 return Err(invalid("A base view shows a model: give `file`."));
             };
             v.reference = file_ref(session, &doc, file)?;
+            show_variant(session, &doc, &mut v, i.variant.as_deref())?;
             v.orientation = i.orientation.clone().unwrap_or_else(|| "front".into());
             if crate::hlr::orientation(&v.orientation).is_none() {
                 let names: Vec<&str> = crate::hlr::ORIENTATIONS.iter().map(|o| o.0).collect();
@@ -1164,6 +1287,7 @@ fn add_view(session: &mut Session, i: ViewInput) -> CommandResult {
             );
             v.hatch = i.hatch.unwrap_or(true);
             v.hatch_pattern = i.hatch_pattern.clone().unwrap_or_default();
+            sectionparts::start(&d, sheet, p, &mut v, &base_dir(session, &doc)?);
             (v.x, v.y) =
                 i.at.map_or((p.x, p.y - (parent_box.3 - parent_box.1) - 30.0), |a| {
                     (a[0], a[1])
@@ -1213,6 +1337,9 @@ fn add_view(session: &mut Session, i: ViewInput) -> CommandResult {
     v.id = d.new_id();
     if v.name.is_empty() {
         v.name = unique_view_name(&d.sheets[at], kind);
+    }
+    if matches!(i.kind, Kind::Section | Kind::Detail) {
+        tie_view(session, &prior, &mut d, at, &mut v);
     }
     let (id, auto_place) = (v.id, i.at.is_none() && i.kind == Kind::Projected);
     let scale_free = i.scale.is_none();
@@ -1348,6 +1475,29 @@ fn add_view(session: &mut Session, i: ViewInput) -> CommandResult {
         }
     }
     Ok(effect(&b, json!({"view": id})))
+}
+
+/// Tie the cut line of a section or the circle of a detail to what it goes through or round on its
+/// parent, so that it goes with the model.
+fn tie_view(session: &mut Session, prior: &Built, d: &mut Drawing, at: usize, v: &mut View) {
+    let tier = prior.drawing.sheet(d.sheets[at].id).and_then(|s| {
+        let parent = s.view(v.parent)?;
+        tier_of(session, prior, s, parent)
+    });
+    let Some(t) = tier else {
+        follow::accept_view(v);
+        return;
+    };
+    let tied = if v.kind == SECTION {
+        follow::tie_cut(v, &t.marks, &t.lens)
+    } else {
+        t.marks
+            .shape()
+            .is_some_and(|s| follow::tie_circle(v, &t.marks, s, &t.lens, false))
+    };
+    if tied {
+        follow::remember(d, t.origin, &t.marks);
+    }
 }
 
 /// Where a detail circle of the radius is best put when nobody said: the middle or a corner of
@@ -1669,6 +1819,8 @@ struct EditViewInput {
     radius: Option<f64>,
     hatch: Option<bool>,
     hatch_pattern: Option<String>,
+    /// Which variant of its file's family table a base view shows; empty text for the file as it is.
+    variant: Option<String>,
 }
 
 fn set_view(session: &mut Session, i: EditViewInput) -> CommandResult {
@@ -1714,9 +1866,23 @@ fn set_view(session: &mut Session, i: EditViewInput) -> CommandResult {
         || i.centre.is_some()
         || i.radius.is_some()
         || i.hatch.is_some()
-        || i.hatch_pattern.is_some();
+        || i.hatch_pattern.is_some()
+        || i.variant.is_some();
     let id = d.sheets[at].views[vi].id;
+    let scales: Vec<(i64, f64)> = {
+        let s = &d.sheets[at];
+        s.views.iter().map(|v| (v.id, d.view_scale(s, v))).collect()
+    };
+    let moves_line = i.cut.is_some() || i.centre.is_some() || i.radius.is_some();
+    let turned = i.orientation.is_some() || i.variant.is_some();
+    // (the parent as it is drawn, for what a new cut line or circle is tied to)
+    let prior = if moves_line {
+        Some(built(session, Some(&doc))?.1)
+    } else {
+        None
+    };
     let v = &mut d.sheets[at].views[vi];
+    show_variant(session, &doc, v, i.variant.as_deref())?;
     if let Some(n) = i.name {
         v.name = n;
     }
@@ -1755,6 +1921,21 @@ fn set_view(session: &mut Session, i: EditViewInput) -> CommandResult {
     if let Some(p) = i.hatch_pattern {
         v.hatch_pattern = p;
     }
+    if let Some(prior) = &prior
+        && matches!(d.sheets[at].views[vi].kind.as_str(), SECTION | DETAIL)
+    {
+        let mut v = d.sheets[at].views[vi].clone();
+        tie_view(session, prior, &mut d, at, &mut v);
+        d.sheets[at].views[vi] = v;
+    }
+    // what is written on a view is in its own millimetres: at another scale it is somewhere else
+    for (view, was) in scales {
+        let s = &d.sheets[at];
+        let now = s.view(view).map_or(was, |v| d.view_scale(s, v));
+        if was > 0.0 && now > 0.0 && (now / was - 1.0).abs() > 1e-12 {
+            follow::rescale(&mut d.sheets[at], view, now / was);
+        }
+    }
     // its children come from it
     let mut stale_ids = vec![id];
     if redraw {
@@ -1765,6 +1946,9 @@ fn set_view(session: &mut Session, i: EditViewInput) -> CommandResult {
                 queue.push(c.id);
             }
         }
+    }
+    if turned {
+        follow::doubt(&mut d.sheets[at], &stale_ids);
     }
     store(session, &doc, &d)?;
     // forget the lines of what changed so they are drawn again (a moved projected view may also look another way)
@@ -1898,6 +2082,28 @@ type Frame = (
     crate::hlr::V3,
 );
 
+/// The model of a view as something to tie notes to; nothing when the view shows its model as it
+/// was (the model has changed since), or when the drawing has not seen the change yet.
+fn tier_of(session: &mut Session, b: &Built, sheet: &Sheet, view: &View) -> Option<Tier> {
+    if b.state.get(&view.id).is_none_or(|s| s.stale) {
+        return None;
+    }
+    let lens = Lens::of(&b.drawing, sheet, view, &b.state)?;
+    let origin = b.drawing.view_model(sheet, view)?.id;
+    let mut generator = std::mem::take(&mut session.ext::<DrawCache>().generator);
+    let marks = generator
+        .model_of(&b.drawing, sheet, view, &b.base)
+        .and_then(|s| generator.marks_of(&s));
+    session.ext::<DrawCache>().generator = generator;
+    marks
+        .filter(|m| follow::up_to_date(&b.drawing, origin, m))
+        .map(|marks| Tier {
+            marks,
+            lens,
+            origin,
+        })
+}
+
 fn view_frame(b: &Built, sheet: &Sheet, v: &View) -> Result<Frame, CommandError> {
     let Some(p) = b.state.get(&v.id).and_then(|s| s.projection.as_ref()) else {
         return Err(CommandError::new(
@@ -1907,9 +2113,11 @@ fn view_frame(b: &Built, sheet: &Sheet, v: &View) -> Result<Frame, CommandError>
         .with_hint("See drawing.info for why; a view needs its model."));
     };
     let (dir, up) = resolved_orientation(&b.drawing, sheet, v);
+    // (a detail shows its parent's paper: its own lines were centred on the circle)
+    let centre = Lens::of(&b.drawing, sheet, v, &b.state).map_or(p.centre, |l| l.middle());
     Ok((
         camera(dir, up),
-        p.centre,
+        centre,
         b.drawing.view_scale(sheet, v),
         dir,
         up,
@@ -1993,6 +2201,29 @@ fn add_dimension(session: &mut Session, i: DimensionInput) -> CommandResult {
     } else {
         None
     };
+    let tier = tier_of(session, &prior, sheet, view);
+    // the circle itself, when it is an edge of the model: the dimension is then held by that
+    let mut ring = round.and_then(|(c, radius, _)| {
+        let c = crate::fx::broken(view, c);
+        tier.as_ref()?.ring(c, Want::Exactly(radius))
+    });
+    let mut exact = None;
+    if round.is_none()
+        && matches!(kind, RADIUS | DIAMETER)
+        && let [Some(c), Some(q)] = [0, 1].map(|k| {
+            let (x, y) = to_paper(i.points[k].model?, &frame, centre);
+            Some((x * scale, y * scale))
+        })
+    {
+        // two places of the model that are the middle of a circle and a point on it
+        ring = tier.as_ref().and_then(|t| {
+            t.ring(
+                crate::fx::broken(view, c),
+                Want::Exactly((q.0 - c.0).hypot(q.1 - c.1)),
+            )
+        });
+        exact = ring.as_ref().map(|_| [c, q]);
+    }
     for (n, p) in i.points.iter().enumerate() {
         let paper = match (p.model, p.at) {
             (Some(m), None) => {
@@ -2012,15 +2243,28 @@ fn add_dimension(session: &mut Session, i: DimensionInput) -> CommandResult {
             };
             let q = crate::fx::broken(view, at);
             points.push(vec![q.0, q.1]);
-            anchors.push(None);
+            anchors.push(if n == 0 { ring.clone() } else { None });
+            continue;
+        }
+        if let Some(e) = exact {
+            let q = crate::fx::broken(view, e[n]);
+            points.push(vec![q.0, q.1]);
+            anchors.push(if n == 0 { ring.clone() } else { None });
             continue;
         }
         match &shape {
             Some(s) => {
                 let (q, r) = snap(s, dir, up, paper, centre, scale, reach);
                 let q = crate::fx::broken(view, (q[0], q[1]));
-                points.push(vec![q.0, q.1]);
-                anchors.push(r);
+                let mut put = (vec![q.0, q.1], r);
+                if !matches!(kind, RADIUS | DIAMETER)
+                    && let Some(t) = &tier
+                {
+                    let asked = crate::fx::broken(view, paper);
+                    put = markup::nearer_middle(t, asked, put, reach);
+                }
+                points.push(put.0);
+                anchors.push(put.1);
             }
             None => {
                 let q = crate::fx::broken(view, paper);
@@ -2041,6 +2285,12 @@ fn add_dimension(session: &mut Session, i: DimensionInput) -> CommandResult {
     n.prefix = i.prefix.unwrap_or_default();
     n.suffix = i.suffix.unwrap_or_default();
     markup::apply_tolerance(&mut n, i.tolerance.as_ref(), i.fit.as_deref(), scale)?;
+    let on_edge = |r: &sf_naming::ShapeRef| r.kind == sf_naming::RefKind::Edge;
+    if let Some(t) = &tier
+        && n.anchors.iter().flatten().any(on_edge)
+    {
+        follow::remember(&mut d, t.origin, &t.marks);
+    }
     let id = n.id;
     d.sheets[at].annotations.push(n);
     store(session, &doc, &d)?;
@@ -2062,7 +2312,7 @@ struct BalloonInput {
     sheet: Option<Ref>,
     /// The view of the assembly the balloon is on.
     view: Ref,
-    /// The component the balloon points at: its file, as in the parts list (a path, or just the file name).
+    /// The component the balloon points at: its file, as in the parts list (a path, or just the file name). One placed as a variant has the variant after a `#`: `plate.sforge#drilled`.
     component: String,
     /// Where the bubble sits, in millimetres from the view's middle. Up and to the right of the component when left out.
     at: Option<[f64; 2]>,
@@ -2104,27 +2354,28 @@ fn add_balloon(session: &mut Session, i: BalloonInput) -> CommandResult {
         )
         .with_hint("Balloons go on a view of an assembly; see drawing.info."));
     }
+    // a component as a person names it: the file's name, and the variant after a `#`
+    let called = |t: &BalloonTarget| {
+        let file = Path::new(&t.path)
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        variant_key(&file, t.variant.as_deref())
+    };
+    let whole = |t: &BalloonTarget| variant_key(&t.path, t.variant.as_deref());
     let wanted = Path::new(&i.component)
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase());
     let target = targets
         .iter()
-        .find(|t| {
-            t.path == i.component
-                || Path::new(&t.path)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_lowercase())
-                    == wanted
+        .find(|t| whole(t) == i.component || t.component() == i.component)
+        .or_else(|| {
+            targets.iter().find(|t| {
+                let name = called(t).to_lowercase();
+                Some(&name) == wanted.as_ref() || name == i.component.to_lowercase()
+            })
         })
         .ok_or_else(|| {
-            let names: Vec<String> = targets
-                .iter()
-                .map(|t| {
-                    Path::new(&t.path)
-                        .file_name()
-                        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-                })
-                .collect();
+            let names: Vec<String> = targets.iter().map(called).collect();
             CommandError::new(
                 "unknown_component",
                 format!("The view shows no component `{}`.", i.component),
@@ -2144,7 +2395,7 @@ fn add_balloon(session: &mut Session, i: BalloonInput) -> CommandResult {
     n.view = view.id;
     n.points = vec![vec![tip.0, tip.1]];
     n.offset = vec![seat.0 - tip.0, seat.1 - tip.1];
-    n.component = sf_assembly::key_for(Path::new(&target.path));
+    n.component = target.component();
     n.text = i.text.unwrap_or_default();
     n.shape = shape.to_owned();
     let id = n.id;
@@ -2213,6 +2464,20 @@ fn add_note(session: &mut Session, i: NoteInput) -> CommandResult {
     }
     if let Some(s) = i.size {
         n.value = s;
+    }
+    if i.kind == NoteKind::CentreMark {
+        // a cross at the middle of a circle belongs to it
+        let (_, prior) = built(session, Some(&doc))?;
+        let tier = prior
+            .drawing
+            .sheet(d.sheets[at].id)
+            .and_then(|s| tier_of(session, &prior, s, s.view(n.view)?));
+        if let Some(t) = &tier
+            && let Some(r) = t.ring((i.at[0], i.at[1]), Want::Any)
+        {
+            n.anchors = vec![Some(r)];
+            follow::remember(&mut d, t.origin, &t.marks);
+        }
     }
     let id = n.id;
     d.sheets[at].annotations.push(n);
@@ -2287,7 +2552,11 @@ fn set_annotation(session: &mut Session, i: EditNoteInput) -> CommandResult {
         n.offset = o.to_vec();
     }
     if let Some(t) = i.text {
-        n.text = t;
+        // (taking typed words off a hole or chamfer note brings back the ones made from the model)
+        n.text = match follow::auto_text(n) {
+            Some(own) if t.is_empty() => own.to_owned(),
+            _ => t,
+        };
     }
     if let Some(p) = i.prefix {
         n.prefix = p;
@@ -2522,14 +2791,36 @@ fn scene_of(b: &Built, sheet: &Sheet, selection: Vec<i64>) -> Scene {
 
 /// The active sheet of a drawing as things to draw, for a window: what a picture of it would be
 /// made of (no paper under it), with the sheets, views and notes as `drawing.info` lists them.
+/// `marks` says where each symbol of the active sheet is drawn (`id`, `kind`, `bounds`, `offset`,
+/// `at`, `free`, `fixed`, as [`crate::scene::Mark`]).
 pub fn active_sheet(session: &mut Session, doc: &str) -> Result<(Scene, Value), CommandError> {
     let (_, b) = built(session, Some(doc))?;
     let sheet = pick_sheet(&b, None)?;
-    let scene = scene_of(&b, sheet, vec![]);
+    let model = b.props.get(&sheet.id).cloned().unwrap_or_default();
+    let (scene, marks) = crate::paint::paint_marked(
+        &b.drawing,
+        sheet,
+        &b.state,
+        &b.ctx,
+        &model,
+        &PaintOptions {
+            with_paper: false,
+            selection: vec![],
+            on_screen: false,
+        },
+    );
+    let marks: Vec<Value> = marks
+        .iter()
+        .map(|m| {
+            json!({"id": m.id, "kind": m.kind, "bounds": m.bounds, "offset": m.offset,
+                   "at": m.at, "free": m.free, "fixed": m.fixed})
+        })
+        .collect();
     let info = json!({
         "standard": b.drawing.standard, "properties": props_json(&b.drawing.properties),
         "active_sheet": b.drawing.active_sheet, "report": report_json(&b),
         "sheets": b.drawing.sheets.iter().map(|s| sheet_json(&b, s)).collect::<Vec<_>>(),
+        "marks": marks,
     });
     Ok((scene, info))
 }
@@ -2584,6 +2875,11 @@ struct ExportInput {
     overwrite: bool,
     /// For a picture: dots to the inch, 25 to 1200. 150 when left out.
     dpi: Option<f64>,
+    /// For a picture: the width in pixels, 100 to 10000, instead of `dpi` (the height follows
+    /// the sheet). The resolution is written into the file.
+    width: Option<u32>,
+    /// For DXF: the version. Only `r12` (the default) is written.
+    version: Option<String>,
 }
 
 fn target(
@@ -2608,20 +2904,29 @@ fn target(
 }
 
 fn write(path: &Path, bytes: &[u8]) -> Result<(), CommandError> {
-    std::fs::write(path, bytes).map_err(|e| {
-        CommandError::new(
-            "file_error",
-            format!("could not write {}: {e}", path.display()),
-        )
-    })
+    let what = path.extension().map_or_else(
+        || "export".to_owned(),
+        |e| e.to_string_lossy().to_uppercase(),
+    );
+    sf_io::exportfmt::write_export(&what, path, bytes)
 }
 
 fn warnings(mut o: Output, b: &Built) -> Output {
+    if b.drawing.sheets.iter().all(|s| s.views.is_empty()) {
+        o = o.with_warning(
+            "The drawing has no views yet: the file holds only the frame and the title block. Add views with drawing.add_view or drawing.add_standard_views.",
+        );
+    }
     for s in &b.report.stale {
         o = o.with_warning(format!("{s} is out of date: its model has changed. The file shows the old lines; use drawing.update first."));
     }
     for e in &b.report.errors {
         o = o.with_warning(e.clone());
+    }
+    if let Some(m) = follow::marked_words(&follow::marked(&b.drawing)) {
+        o = o.with_warning(format!(
+            "{m}. The file shows them as they stood, which may be wrong: see `report.sick` of drawing.info."
+        ));
     }
     o
 }
@@ -2662,18 +2967,49 @@ fn export_svg(session: &mut Session, i: ExportInput) -> CommandResult {
 
 fn export_png(session: &mut Session, i: ExportInput) -> CommandResult {
     let path = target(session, &i.path, "png", i.overwrite)?;
-    let dpi = i.dpi.unwrap_or(150.0);
-    if !(25.0..=1200.0).contains(&dpi) {
-        return Err(invalid("`dpi` is 25 to 1200."));
+    if i.width.is_some() && i.dpi.is_some() {
+        return Err(invalid("Give `width` or `dpi`, not both.")
+            .with_hint("`width` is the picture's width in pixels; `dpi` is dots to the inch."));
     }
+    if let Some(w) = i.width
+        && !(100..=10_000).contains(&w)
+    {
+        return Err(invalid(format!(
+            "`width` {w} is outside 100 to 10000 pixels."
+        )));
+    }
+    if let Some(d) = i.dpi
+        && !(25.0..=1200.0).contains(&d)
+    {
+        return Err(invalid(format!("`dpi` {d} is outside 25 to 1200.")));
+    }
+    sf_io::exportfmt::check_destination("PNG", &path)?;
     let (doc, b) = built(session, i.doc.as_deref())?;
     let sheet = pick_sheet(&b, i.sheet.as_ref())?;
-    let png = to_png(&scene_of(&b, sheet, vec![]), dpi)
-        .map_err(|e| CommandError::new("render_failed", e))?;
+    let scene = scene_of(&b, sheet, vec![]);
+    // a width in pixels fixes the resolution: the sheet is `scene.width` millimetres wide
+    let dpi = match i.width {
+        Some(w) => (f64::from(w) + 1e-3) * 25.4 / scene.width,
+        None => i.dpi.unwrap_or(150.0),
+    };
+    let png = to_png(&scene, dpi).map_err(|e| {
+        CommandError::new("render_failed", format!("Could not draw the picture: {e}"))
+            .with_hint("Try a smaller `width` or a lower `dpi`.")
+    })?;
+    let shown_dpi = match i.width {
+        Some(w) => f64::from(w) * 25.4 / scene.width,
+        None => dpi,
+    };
+    let png = sf_io::exportfmt::png_with_dpi(&png, shown_dpi);
     write(&path, &png)?;
+    let pixels = (
+        (scene.width * dpi / 25.4) as u32,
+        (scene.height * dpi / 25.4) as u32,
+    );
     Ok(warnings(
         Output::new(
-            json!({"doc": doc, "path": path.display().to_string(), "sheet": sheet.name, "dpi": dpi}),
+            json!({"doc": doc, "path": path.display().to_string(), "sheet": sheet.name,
+                   "dpi": shown_dpi, "width": pixels.0, "height": pixels.1}),
         ),
         &b,
     ))
@@ -2681,16 +3017,21 @@ fn export_png(session: &mut Session, i: ExportInput) -> CommandResult {
 
 fn export_dxf(session: &mut Session, i: ExportInput) -> CommandResult {
     let path = target(session, &i.path, "dxf", i.overwrite)?;
+    if let Some(v) = i.version.as_deref()
+        && !["r12", "ac1009"].contains(&v.trim().to_lowercase().as_str())
+    {
+        return Err(invalid(format!("DXF version `{v}` is not written.")).with_hint(
+            "Only r12 (AC1009) is written: every program that reads DXF opens it. Leave `version` out.",
+        ));
+    }
+    sf_io::exportfmt::check_destination("DXF", &path)?;
     let (doc, b) = built(session, i.doc.as_deref())?;
     let sheet = pick_sheet(&b, i.sheet.as_ref())?;
     let model = b.props.get(&sheet.id).cloned().unwrap_or_default();
     let document = sheet_dxf(&b.drawing, sheet, &b.state, &b.ctx, &model);
-    document.save(&path).map_err(|e| {
-        CommandError::new(
-            "file_error",
-            format!("could not write {}: {e}", path.display()),
-        )
-    })?;
+    document
+        .save(&path)
+        .map_err(|e| sf_io::exportfmt::write_failure("DXF", &path, &e))?;
     Ok(warnings(
         Output::new(
             json!({"doc": doc, "path": path.display().to_string(), "sheet": sheet.name,
@@ -2714,11 +3055,11 @@ fn update(session: &mut Session, i: UpdateInput) -> CommandResult {
     // a view whose model has changed is drawn again; with `all`, every view is
     let b = {
         let b0 = compute(session, &doc, false)?;
-        if i.all || !b0.report.stale.is_empty() {
-            settle(session, &doc, true)?
-        } else {
-            settle(session, &doc, false)?
-        }
+        // (this is also when the notes of an older drawing are tied to what they stand on)
+        session.ext::<DrawCache>().generator.adopt = true;
+        let done = settle(session, &doc, i.all || !b0.report.stale.is_empty());
+        session.ext::<DrawCache>().generator.adopt = false;
+        done?
     };
     Ok(effect(&b, json!({"redrawn": b.report.generated})))
 }
@@ -2759,20 +3100,20 @@ pub fn register(r: &mut CommandRegistry) {
         "Show the roughness of the sheet's \"all other surfaces\" symbol in the title block: adds a label and a field with the property Drawing.RestRoughness to the sheet's title block, which reads the Ra of that symbol each time the sheet is drawn, so changing the symbol changes the title block. Does nothing twice. `remove: true` takes the fields out again. Example: {\"sheet\": 1}",
         link_rest_roughness);
     r.add(MODULE, "drawing.add_view", CommandKind::Write,
-        "Put a view on a sheet. A `base` view shows a part or assembly file from a direction (front, back, left, right, top, bottom, iso, or an own direction). The others come from a `parent` view: `projected` (turned a quarter, on the `side` given), `section` (the model cut open on a line across the parent, with the cut faces hatched), `detail` (a circle of the parent, enlarged) and `auxiliary` (square onto an edge at an angle). Lines are drawn at once and kept in the drawing; the answer says what came of it.",
+        "Put a view on a sheet. A `base` view shows a part or assembly file (or one `variant` of it) from a direction (front, back, left, right, top, bottom, iso, or an own direction). The others come from a `parent` view: `projected` (turned a quarter, on the `side` given), `section` (the model cut open on a line across the parent, with the cut faces hatched), `detail` (a circle of the parent, enlarged) and `auxiliary` (square onto an edge at an angle). Lines are drawn at once and kept in the drawing; the answer says what came of it.",
         add_view);
     r.add(MODULE, "drawing.add_standard_views", CommandKind::Write,
         "Put the classic arrangement on a sheet: the plan (top) view of a part or assembly with the front under it, the end beside it and an isometric, at the largest standard scale that fits, leaving room for the title block.",
         add_standard_views);
     r.add(MODULE, "drawing.set_view", CommandKind::Write,
-        "Change a view: move it, name it, rescale it, show or hide hidden lines, turn it, move a section's cut line or a detail's circle, change the hatching. What it changes in the lines is drawn again, and so are the views made from it.",
+        "Change a view: move it, name it, rescale it, show or hide hidden lines, turn it, move a section's cut line or a detail's circle, change the hatching, or show another `variant` of the file in a base view. What it changes in the lines is drawn again, and so are the views made from it. A cut line through the middle of holes, and a detail's circle, are tied to what they are drawn on and follow it at drawing.update.",
         set_view);
     r.add(MODULE, "drawing.remove_view", CommandKind::Write,
         "Take a view off the sheet, with the views made from it (unless `children` is false) and everything written on it.",
         remove_view);
     r.mark_destructive("drawing.remove_view");
     r.add(MODULE, "drawing.add_dimension", CommandKind::Write,
-        "Dimension a view: linear (along the axis two points are further apart on), aligned, angular (three points), radius, diameter or ordinate. Give each point as a point of the model (`model`: [x, y, z]) or a place on the view (`at`); one at a corner of the model is fixed to that corner, so the dimension follows the part when it changes and is marked sick if the corner is gone. The answer gives the value it reads.",
+        "Dimension a view: linear (along the axis two points are further apart on), aligned, angular (three points), radius, diameter or ordinate. Give each point as a point of the model (`model`: [x, y, z]) or a place on the view (`at`); one at a corner of the model or at the middle of a hole is fixed to it, and a radius or diameter to its circle, so the dimension follows the part when it changes and is marked sick if that is gone. The answer gives the value it reads.",
         add_dimension);
     r.add(MODULE, "drawing.add_balloon", CommandKind::Write,
         "Put a balloon on a view of an assembly, pointing at one of its components (a file, as in the parts list). It shows the item number the sheet's parts list gives that component, and follows the list when it is renumbered.",
@@ -2794,14 +3135,22 @@ pub fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "drawing.add_parts_list", CommandKind::Write,
         "Put a parts list on a sheet: a table of what the assembly (or part) of a view is made of, one row a file with how many times it is placed, its part number, description and material. It is read from the models each time the drawing is drawn.",
         add_parts_list);
+    assysteps::register(r);
+    bendtable::register(r);
     markup::register(r);
+    richnote::register(r);
+    sectionparts::register(r);
+    print::register(r);
+    standards::register(r);
     symbols::register(r);
+    ties::register(r);
     viewfx::register(r);
+    viewstyle::register(r);
     r.add(MODULE, "drawing.update", CommandKind::Write,
-        "Draw again the views whose model has changed since they were drawn (they are marked out of date until then), or every view with `all`.",
+        "Draw again the views whose model has changed since they were drawn (they are marked out of date until then), or every view with `all`. What is written on them goes with the model: dimensions, centre marks and lines, hole and chamfer notes, a section's cut line, a detail's circle and the hole table take their new places, sizes and words; words that were typed are kept. What can no longer be found on the model is listed in `report.sick` with why, and drawn in the warning colour; `report.not_tied` counts what is tied to nothing, and is marked when the model changes.",
         update);
     r.add(MODULE, "drawing.info", CommandKind::Read,
-        "Report the drawing: its sheets, every view (what it shows, where, at what scale, how big it came out, why it could not be drawn, whether its model has changed), every dimension (what it reads, whether it is fixed to the model or sick), balloons, parts lists with their rows, and whether the whole drawing is sound.",
+        "Report the drawing: its sheets, every view (what it shows, where, at what scale, how big it came out, why it could not be drawn, whether its model has changed), every dimension and note (what it reads, whether it is `tied` to the model, or `sick` and `why`), balloons, parts lists with their rows, and whether the whole drawing is sound.",
         info);
     r.add(MODULE, "drawing.render", CommandKind::Read,
         "Draw a sheet as a picture to look at: the frame, title block, views with hatching, dimensions, balloons and parts lists.",

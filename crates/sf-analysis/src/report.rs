@@ -1216,6 +1216,7 @@ pub fn write(
             overlay: true,
             method: which.method,
             all_bodies: which.all_bodies,
+            without_loads: false,
         },
         &job,
     )?;

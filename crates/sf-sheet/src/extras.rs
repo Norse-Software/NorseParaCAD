@@ -148,6 +148,9 @@ pub enum CornerKind {
     Closed,
     /// The flanges are cut back so that a seam of `gap` is left between them.
     Open,
+    /// The leg of the first flange runs on past the corner and covers the end of the second,
+    /// which stops `gap` short of it (see `corner_overlap`). Both flanges are bent 90 degrees.
+    Overlap,
 }
 
 impl CornerKind {
@@ -155,6 +158,7 @@ impl CornerKind {
         match self {
             CornerKind::Closed => "closed",
             CornerKind::Open => "open",
+            CornerKind::Overlap => "overlap",
         }
     }
 
@@ -162,6 +166,7 @@ impl CornerKind {
         match text.trim().to_ascii_lowercase().as_str() {
             "closed" => Some(CornerKind::Closed),
             "open" => Some(CornerKind::Open),
+            "overlap" | "overlapping" => Some(CornerKind::Overlap),
             _ => None,
         }
     }
@@ -208,6 +213,7 @@ impl Tree {
     /// Add a corner between two flanges (see [`Corner`]). The tree is left alone when it is refused.
     pub fn add_corner(&mut self, c: Corner) -> Result<(), SheetError> {
         c.validate()?;
+        self.check_overlap_corner(&c)?;
         if self.corners.iter().any(|o| o.id == c.id) {
             return fail(format!("there is already a corner with id {}", c.id));
         }
@@ -283,7 +289,7 @@ impl Tree {
                 Some(sel) => self.resolve_edge(sel)?,
                 None => return fail(format!("flange {other} has no edge")),
             };
-            let half = c.gap / 2.0;
+            let half = c.cut_back(self, f);
             // the corner at the end of this edge (the other flange is on the next edge), or at its start
             let (at_end, corner) = if oe == (edge + 1) % n {
                 (true, (edge + 1) % n)
@@ -481,6 +487,11 @@ impl Tree {
                     "the corner {cid} of a corner relief does not exist"
                 ));
             };
+            if c.kind == CornerKind::Overlap {
+                return fail(
+                    "an overlapping corner has no corner relief: the bends leave a square hole under the legs already",
+                );
+            }
             let find = |id: i64| {
                 layout
                     .placed

@@ -153,12 +153,17 @@ pub fn paint_underlays(
     }
 }
 
+/// The id of the Image window.
+pub const IMAGE_WINDOW: &str = "sketch-image-window";
+
+/// The footer's hint of the Image window: Esc closes it once no picture is being placed.
+pub const ESC_CLOSES: &str = "Esc closes";
+
 impl Shell {
     pub fn sketch_image_window(&mut self, ctx: &egui::Context, e: &mut SketchEdit) {
         if !e.image.open {
             return;
         }
-        let mut open = true;
         let mut ask_file = false;
         let mut place = false;
         let mut sends: Vec<(&'static str, serde_json::Value)> = Vec::new();
@@ -171,106 +176,135 @@ impl Shell {
             .map(|v| v.underlays.clone())
             .unwrap_or_default();
         let d = &mut e.image;
-        egui::Window::new("Image")
-            .id(egui::Id::new("sketch-image-window"))
-            .collapsible(false)
-            .resizable(false)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label("A picture to trace over. It stays behind the grid and is not part of the shape.");
+        let id = egui::Id::new(IMAGE_WINDOW);
+        // (at the right of the view, as a tool's window: the canvas stays free for the clicks)
+        let win = self.at_view_right(egui::Window::new("Image").resizable(false));
+        let head = crate::dialogshell::Head::new("Image")
+            .purpose(Some(
+                "A picture to trace over. It is not part of the shape.",
+            ))
+            .closable();
+        let shown = crate::dialogshell::show(ctx, id, win, &head, |ui| {
+            ui.horizontal(|ui| {
+                let t = crate::theme::paint::field(
+                    ui,
+                    egui::TextEdit::singleline(&mut d.path).desired_width(240.0),
+                    "",
+                );
+                t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Picture file"));
+                let b = ui.button("Browse...");
+                b.widget_info(|| {
+                    WidgetInfo::labeled(WidgetType::Button, true, "Browse for picture")
+                });
+                if crate::tips::on(b, "dialog:Browse", "Browse...", None).clicked() {
+                    ask_file = true;
+                }
+            });
+            if !d.error.is_empty() {
+                ui.colored_label(crate::theme::tokens_of(ui).danger, &d.error);
+            }
+            for u in &pictures {
+                crate::dialogshell::section(
+                    ui,
+                    &format!("{} ({:.1} x {:.1} mm)", u.name, u.width, u.height),
+                );
                 ui.horizontal(|ui| {
-                    let t = ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(240.0));
-                    t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Picture file"));
-                    let b = ui.button("Browse...");
-                    b.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, true, "Browse for picture")
+                    let mut shown = u.visible;
+                    let s = crate::theme::paint::checkbox(ui, &mut shown, "Shown");
+                    s.widget_info(|| {
+                        WidgetInfo::selected(WidgetType::Checkbox, true, shown, "Picture shown")
                     });
-                    if crate::tips::on(b, "dialog:Browse", "Browse...", None).clicked() {
-                        ask_file = true;
+                    if s.changed() {
+                        sends.push((
+                            "sketch.set_underlay",
+                            json!({"underlay": u.id, "visible": shown}),
+                        ));
+                    }
+                    let mut o = u.opacity;
+                    let slider = crate::theme::paint::slider(
+                        ui,
+                        egui::Slider::new(&mut o, 0.0..=1.0).text("Opacity"),
+                    );
+                    slider.widget_info(|| WidgetInfo::slider(true, o, "Picture opacity"));
+                    if slider.drag_stopped() || (slider.changed() && !slider.dragged()) {
+                        sends.push((
+                            "sketch.set_underlay",
+                            json!({"underlay": u.id, "opacity": o}),
+                        ));
                     }
                 });
-                let p = ui.button("Place picture");
-                p.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Place picture"));
-                if crate::tips::on(p, "sketch:Image", "Image", None).clicked() {
-                    place = true;
-                }
-                if !d.error.is_empty() {
-                    ui.colored_label(Color32::from_rgb(220, 70, 60), &d.error);
-                }
-                for u in &pictures {
-                    ui.separator();
-                    ui.label(format!(
-                        "{} ({:.1} x {:.1} mm)",
-                        u.name, u.width, u.height
-                    ));
-                    ui.horizontal(|ui| {
-                        let mut shown = u.visible;
-                        let s = ui.checkbox(&mut shown, "Shown");
-                        s.widget_info(|| {
-                            WidgetInfo::selected(WidgetType::Checkbox, true, shown, "Picture shown")
-                        });
-                        if s.changed() {
-                            sends.push((
-                                "sketch.set_underlay",
-                                json!({"underlay": u.id, "visible": shown}),
-                            ));
-                        }
-                        let mut o = u.opacity;
-                        let slider = ui.add(egui::Slider::new(&mut o, 0.0..=1.0).text("Opacity"));
-                        slider.widget_info(|| {
-                            WidgetInfo::slider(true, o, "Picture opacity")
-                        });
-                        if slider.drag_stopped() || (slider.changed() && !slider.dragged()) {
-                            sends.push((
-                                "sketch.set_underlay",
-                                json!({"underlay": u.id, "opacity": o}),
-                            ));
-                        }
+                ui.horizontal(|ui| {
+                    let s = ui.button("Set scale");
+                    s.widget_info(|| {
+                        WidgetInfo::labeled(WidgetType::Button, true, "Picture set scale")
                     });
-                    ui.horizontal(|ui| {
-                        let s = ui.button("Set scale");
-                        s.widget_info(|| {
-                            WidgetInfo::labeled(WidgetType::Button, true, "Picture set scale")
-                        });
-                        if crate::tips::on(s, "sketch:Image scale", "Set scale", None).clicked() {
-                            scale_for = Some(u.id);
-                        }
-                        let r = ui.button("Remove");
-                        r.widget_info(|| {
-                            WidgetInfo::labeled(WidgetType::Button, true, "Picture remove")
-                        });
-                        if crate::tips::on(r, "sketch:Image remove", "Remove", None).clicked() {
-                            sends.push(("sketch.remove_underlay", json!({"underlay": u.id})));
-                        }
+                    if crate::tips::on(s, "sketch:Image scale", "Set scale", None).clicked() {
+                        scale_for = Some(u.id);
+                    }
+                    let r = ui.button("Remove");
+                    r.widget_info(|| {
+                        WidgetInfo::labeled(WidgetType::Button, true, "Picture remove")
                     });
-                    if d.scaling == Some(u.id) {
-                        ui.label(if d.picks.len() < 2 {
+                    if crate::tips::on(r, "sketch:Image remove", "Remove", None).clicked() {
+                        sends.push(("sketch.remove_underlay", json!({"underlay": u.id})));
+                    }
+                });
+                if d.scaling == Some(u.id) {
+                    crate::theme::panel::note(
+                        ui,
+                        if d.picks.len() < 2 {
                             "Click two places on the picture whose distance you know."
                         } else {
                             "Type the real distance between the two places."
+                        },
+                    );
+                    ui.horizontal(|ui| {
+                        ui.label("Distance between them");
+                        let unit = "mm";
+                        let t = crate::theme::paint::field(
+                            ui,
+                            egui::TextEdit::singleline(&mut d.distance)
+                                .desired_width(70.0 + crate::dialogshell::unit_room(ui, unit)),
+                            unit,
+                        );
+                        t.widget_info(|| {
+                            WidgetInfo::labeled(WidgetType::TextEdit, true, "Real distance")
                         });
-                        ui.horizontal(|ui| {
-                            ui.label("Real distance (mm)");
-                            let t = ui.add(
-                                egui::TextEdit::singleline(&mut d.distance).desired_width(70.0),
-                            );
-                            t.widget_info(|| {
-                                WidgetInfo::labeled(WidgetType::TextEdit, true, "Real distance")
-                            });
-                            let a = ui.add_enabled(d.picks.len() == 2, egui::Button::new("Apply scale"));
-                            a.widget_info(|| {
-                                WidgetInfo::labeled(WidgetType::Button, true, "Apply picture scale")
-                            });
-                            if a.clicked() {
-                                apply_scale = true;
-                            }
-                            if ui.button("Cancel").clicked() {
-                                cancel_scale = true;
-                            }
+                        let a = crate::dialogshell::secondary_button(
+                            ui,
+                            "Apply scale",
+                            d.picks.len() == 2,
+                        );
+                        a.widget_info(|| {
+                            WidgetInfo::labeled(
+                                WidgetType::Button,
+                                d.picks.len() == 2,
+                                "Apply picture scale",
+                            )
                         });
-                    }
+                        let why = (d.picks.len() < 2).then_some("Click two places first.");
+                        if crate::tips::on(a, "sketch:Image scale", "Apply scale", why).clicked() {
+                            apply_scale = true;
+                        }
+                        let c = crate::dialogshell::secondary_button(ui, "Cancel", true);
+                        c.widget_info(|| {
+                            WidgetInfo::labeled(WidgetType::Button, true, "Cancel picture scale")
+                        });
+                        if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
+                            cancel_scale = true;
+                        }
+                    });
+                }
+            }
+            // the footer: the hint, and placing a picture as the one primary
+            crate::dialogshell::footer(ui, Some(ESC_CLOSES), |ui| {
+                let p = crate::dialogshell::primary_button(ui, "Place picture", true);
+                if crate::tips::on(p, "sketch:Image", "Image", None).clicked() {
+                    place = true;
                 }
             });
+        });
+        let open = !shown.closed;
         let mut said = None;
         if place {
             if e.image.path.trim().is_empty() {

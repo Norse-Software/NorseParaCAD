@@ -64,6 +64,13 @@ pub struct ScaleFields {
     /// For `about` point: x, y and z, in millimetres.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<[Expr; 3]>,
+    /// For stretch: a coordinate along `axis` (mm). Only the material beyond it is stretched, about
+    /// that plane, so the cut face keeps its size and place. Everything is stretched when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<Expr>,
+    /// With `limit`: `above` (the material at larger coordinates, default) or `below`.
+    #[serde(default = "above", skip_serializing_if = "is_above")]
+    pub limit_side: String,
     /// The body to scale. Every body when left out.
     #[serde(default)]
     pub body_name: String,
@@ -75,6 +82,14 @@ fn one() -> Expr {
 
 fn two() -> Expr {
     Expr::of("2")
+}
+
+fn above() -> String {
+    "above".to_owned()
+}
+
+fn is_above(s: &String) -> bool {
+    s == "above"
 }
 
 fn z() -> String {
@@ -101,6 +116,18 @@ impl FeatureFields for ScaleFields {
                 "`axis` of a stretch must be X, Y or Z.",
             ));
         }
+        if self.limit.is_some() && self.mode != ScaleMode::Stretch {
+            return Err(CommandError::new(
+                "invalid_input",
+                "`limit` goes with the stretch mode only.",
+            ));
+        }
+        if !["above", "below"].contains(&self.limit_side.as_str()) {
+            return Err(CommandError::new(
+                "invalid_input",
+                "`limit_side` must be above or below.",
+            ));
+        }
         if self.about == ScaleAbout::Point && self.point.is_none() {
             return Err(CommandError::new(
                 "invalid_input",
@@ -115,6 +142,6 @@ pub fn register(r: &mut CommandRegistry) {
     super::add::register_add::<ScaleFields>(
         r,
         "feature.add_scale",
-        "Scale or stretch the part: `mode` uniform (one `factor` all round), axes (`sx`, `sy`, `sz`, a factor on each world axis) or stretch (`factor` along `axis` X, Y or Z only), about the origin, the `centre` of the bodies, or a `point`. `body_name` limits it to one body; otherwise every body is scaled. Factors must be above zero. Flat faces stay flat; curved faces of a non-uniformly scaled body become free-form surfaces. Bending a bar or plate is feature.add_bend_body. Example: {\"mode\": \"axes\", \"sx\": 2, \"sy\": 1, \"sz\": 3}",
+        "Scale or stretch the part: `mode` uniform (one `factor` all round), axes (`sx`, `sy`, `sz`, a factor on each world axis) or stretch (`factor` along `axis` X, Y or Z only), about the origin, the `centre` of the bodies, or a `point`. `limit` (stretch only, a coordinate along `axis`) stretches just the material beyond that plane, `limit_side` above (default) or below; `body_name` limits it to one body; otherwise every body is scaled. Factors must be above zero. Flat faces stay flat; curved faces of a non-uniformly scaled body become free-form surfaces. Bending a bar or plate is feature.add_bend_body. Example: {\"mode\": \"axes\", \"sx\": 2, \"sy\": 1, \"sz\": 3}",
     );
 }

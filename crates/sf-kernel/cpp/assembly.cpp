@@ -19,9 +19,11 @@
 
 #include <BRepBuilderAPI_GTransform.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
+#include <DESTEP_Parameters.hxx>
 #include <IFSelect_ReturnStatus.hxx>
 #include <Quantity_Color.hxx>
 #include <STEPCAFControl_Reader.hxx>
+#include <STEPCAFControl_Writer.hxx>
 #include <Standard_Failure.hxx>
 #include <TCollection_AsciiString.hxx>
 #include <TCollection_ExtendedString.hxx>
@@ -33,6 +35,7 @@
 #include <TopExp_Explorer.hxx>
 #include <TopLoc_Location.hxx>
 #include <TopoDS_Shape.hxx>
+#include <UnitsMethods_LengthUnit.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_ColorType.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
@@ -265,6 +268,144 @@ std::unique_ptr<Shape> transformed_copy(const Shape& a, rust::Slice<const double
   } catch (const Standard_Failure& e) {
     const char* text = e.GetMessageString();
     fail(text != nullptr && *text != '\0' ? std::string(text) : std::string(e.DynamicType()->Name()));
+  }
+}
+
+// ------------------------------------------------------------------ writing
+
+struct StepOut::Doc {
+  Handle(TDocStd_Document) document;
+  Handle(XCAFDoc_ShapeTool) shapes;
+  Handle(XCAFDoc_ColorTool) colours;
+  std::vector<TDF_Label> labels;  // the products made, by number
+  std::vector<bool> assemblies;   // which of them are assemblies
+};
+
+StepOut::StepOut() = default;
+StepOut::~StepOut() = default;
+
+namespace {
+
+[[noreturn]] void fail_occt(const Standard_Failure& e) {
+  const char* text = e.GetMessageString();
+  fail(text != nullptr && *text != '\0' ? std::string(text) : std::string(e.DynamicType()->Name()));
+}
+
+void name_label(const TDF_Label& label, rust::Str name) {
+  const std::string text(name);
+  if (!text.empty()) TDataStd_Name::Set(label, TCollection_ExtendedString(text.c_str(), Standard_True));
+}
+
+// "#rrggbb" (sRGB, as the reader gives it back), or nothing
+void paint_label(StepOut::Doc& d, const TDF_Label& label, rust::Str colour) {
+  const std::string hex(colour);
+  if (hex.size() != 7 || hex[0] != '#') return;
+  unsigned int r = 0, g = 0, b = 0;
+  if (std::sscanf(hex.c_str() + 1, "%02x%02x%02x", &r, &g, &b) != 3) return;
+  const Quantity_Color c(r / 255.0, g / 255.0, b / 255.0, Quantity_TOC_sRGB);
+  d.colours->SetColor(label, c, XCAFDoc_ColorSurf);
+}
+
+StepOut::Doc& doc_of(StepOut& out) {
+  if (!out.doc) fail("the STEP document was not started");
+  return *out.doc;
+}
+
+const TDF_Label& product_of(StepOut::Doc& d, std::size_t index) {
+  if (index >= d.labels.size()) fail("no such product in the STEP document");
+  return d.labels[index];
+}
+
+}  // namespace
+
+std::unique_ptr<StepOut> step_out_new() {
+  try {
+    auto out = std::make_unique<StepOut>();
+    out->doc = std::make_unique<StepOut::Doc>();
+    out->doc->document = new TDocStd_Document(TCollection_ExtendedString("XmlOcaf"));
+    out->doc->shapes = XCAFDoc_DocumentTool::ShapeTool(out->doc->document->Main());
+    out->doc->colours = XCAFDoc_DocumentTool::ColorTool(out->doc->document->Main());
+    // the shapes are in millimetres; the writer converts to the unit asked for
+    XCAFDoc_DocumentTool::SetLengthUnit(out->doc->document, 1.0, UnitsMethods_LengthUnit_Millimeter);
+    return out;
+  } catch (const Standard_Failure& e) {
+    fail_occt(e);
+  }
+}
+
+std::size_t step_out_part(StepOut& out, const Shape& shape, rust::Str name, rust::Str colour) {
+  try {
+    StepOut::Doc& d = doc_of(out);
+    if (shape.s.IsNull()) fail("a part to write has no shape");
+    // not an assembly: a compound stays one part with several solids in it
+    const TDF_Label label = d.shapes->AddShape(shape.s, Standard_False);
+    if (label.IsNull()) fail("the part could not be added to the STEP document");
+    name_label(label, name);
+    paint_label(d, label, colour);
+    d.labels.push_back(label);
+    d.assemblies.push_back(false);
+    return d.labels.size() - 1;
+  } catch (const Standard_Failure& e) {
+    fail_occt(e);
+  }
+}
+
+std::size_t step_out_assembly(StepOut& out, rust::Str name) {
+  try {
+    StepOut::Doc& d = doc_of(out);
+    const TDF_Label label = d.shapes->NewShape();
+    name_label(label, name);
+    d.labels.push_back(label);
+    d.assemblies.push_back(true);
+    return d.labels.size() - 1;
+  } catch (const Standard_Failure& e) {
+    fail_occt(e);
+  }
+}
+
+void step_out_component(StepOut& out, std::size_t assembly, std::size_t product,
+                        rust::Slice<const double> matrix, rust::Slice<const double> translation,
+                        rust::Str name) {
+  try {
+    StepOut::Doc& d = doc_of(out);
+    if (matrix.size() != 9 || translation.size() != 3) fail("a placement needs 9 and 3 numbers");
+    const TDF_Label parent = product_of(d, assembly);
+    const TDF_Label child = product_of(d, product);
+    // (an assembly starts as an empty shape: the document tool makes it an assembly with its
+    // first component, so which products are assemblies is kept here)
+    if (!d.assemblies[assembly]) fail("components go into an assembly, not a part");
+    gp_Trsf t;
+    t.SetValues(matrix[0], matrix[1], matrix[2], translation[0], matrix[3], matrix[4], matrix[5],
+                translation[1], matrix[6], matrix[7], matrix[8], translation[2]);
+    if (t.IsNegative() || std::abs(t.ScaleFactor() - 1.0) > 1e-9) {
+      fail("a STEP placement is a rotation and a shift only (mirror the part into a copy first)");
+    }
+    const TDF_Label component = d.shapes->AddComponent(parent, child, TopLoc_Location(t));
+    if (component.IsNull()) fail("the component could not be added to the STEP document");
+    name_label(component, name);
+  } catch (const Standard_Failure& e) {
+    fail_occt(e);
+  }
+}
+
+void step_out_write(const StepOut& out, rust::Str path, bool inch) {
+  try {
+    if (!out.doc) fail("the STEP document was not started");
+    StepOut::Doc& d = *out.doc;
+    d.shapes->UpdateAssemblies();
+    DESTEP_Parameters params;
+    params.WriteSchema = DESTEP_Parameters::WriteMode_StepSchema_AP214IS;
+    params.WriteUnit = inch ? UnitsMethods_LengthUnit_Inch : UnitsMethods_LengthUnit_Millimeter;
+    params.WriteAssembly = DESTEP_Parameters::WriteMode_Assembly_Auto;
+    params.WriteName = true;
+    params.WriteColor = true;
+    STEPCAFControl_Writer writer;
+    writer.SetNameMode(true);
+    writer.SetColorMode(true);
+    if (!writer.Transfer(d.document, params, STEPControl_AsIs)) fail("STEP transfer failed");
+    if (writer.Write(std::string(path).c_str()) != IFSelect_RetDone) fail("could not write STEP file");
+  } catch (const Standard_Failure& e) {
+    fail_occt(e);
   }
 }
 

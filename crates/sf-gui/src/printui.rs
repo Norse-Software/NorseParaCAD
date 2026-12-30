@@ -16,13 +16,14 @@ use crate::shell::Shell;
 pub const TAB: &str = "Print";
 
 /// The buttons of the tab: label and the key of its tooltip.
-pub const BUTTONS: [(&str, &str); 6] = [
+pub const BUTTONS: [(&str, &str); 7] = [
     ("Print Setup", "print:Print Setup"),
     ("Lay Flat", "print:Lay Flat"),
     ("Supports", "print:Supports"),
     ("Filament", "print:Filament"),
     ("Print Check", "print:Print Check"),
     ("Export 3MF", "print:Export 3MF"),
+    (crate::slicerui::BUTTON, "print:Send to Slicer"),
 ];
 
 /// The colours a slot can be shown in: name and `#RRGGBB`.
@@ -44,6 +45,11 @@ pub const SLOTS: u32 = 8;
 #[derive(Default)]
 pub struct PrintUi {
     pub open: bool,
+    /// The right-hand panel was asked for once since the Print tab came to the front (it can be
+    /// closed again by the person and stays closed until the tab is left and entered again).
+    pub right_asked: bool,
+    /// The panel was closed and the tab opened it: it is closed again when the tab is left.
+    pub right_opened: bool,
     /// The document the window is about.
     pub doc: Option<String>,
     /// The last answer of `print.get` (or of a command that changed the recipe).
@@ -303,6 +309,7 @@ impl Shell {
                 self.status = "Print Check...".into();
             }
             "Export 3MF" => self.ask_file(crate::files::Purpose::ExportPrint),
+            crate::slicerui::BUTTON => self.slicer_open(),
             _ => {}
         }
         true
@@ -342,6 +349,9 @@ impl Shell {
             return false;
         }
         self.print.answers += 1;
+        if name == "print.export" && self.slicer_answered(result) {
+            return true;
+        }
         if self.print_plates_answered(name, result) || self.print_support_answered(name, result) {
             return true;
         }
@@ -597,35 +607,25 @@ pub fn check_headline(c: &Value) -> (&'static str, Color32) {
 /// As [`check_headline`], in the colours that read on the light or the dark window (4.5:1, held
 /// by `tests/contrast_sweep.rs`).
 pub fn check_headline_for(c: &Value, dark: bool) -> (&'static str, Color32) {
+    check_headline_with(
+        c,
+        &crate::theme::Tokens::of_dark(crate::theme::Look::Frost, dark),
+    )
+}
+
+/// As [`check_headline`], in the status colours of the tokens the window shows now.
+pub fn check_headline_with(c: &Value, t: &crate::theme::Tokens) -> (&'static str, Color32) {
     let status = match c["status"].as_str() {
         Some(s) => s,
         None if c["ready"] == json!(true) => "ready",
         None => "stopped",
     };
     match status {
-        "ready" => (
-            "Ready: nothing to warn about",
-            if dark {
-                Color32::from_rgb(90, 180, 100)
-            } else {
-                Color32::from_rgb(20, 105, 40)
-            },
-        ),
+        "ready" => ("Ready: nothing to warn about", t.success),
         "needs_attention" => (
             "Needs attention: the print is possible, see the notes",
-            if dark {
-                Color32::from_rgb(220, 170, 60)
-            } else {
-                Color32::from_rgb(135, 75, 0)
-            },
+            t.warning,
         ),
-        _ => (
-            "Stopped: see the issues",
-            if dark {
-                Color32::from_rgb(220, 80, 70)
-            } else {
-                Color32::from_rgb(185, 30, 30)
-            },
-        ),
+        _ => ("Stopped: see the issues", t.danger),
     }
 }

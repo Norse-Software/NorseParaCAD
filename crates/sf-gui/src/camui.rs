@@ -166,18 +166,15 @@ impl Shell {
             pos2(rect.min.x + x as f32, rect.min.y + y as f32)
         };
         let painter = ui.painter_at(rect);
-        painter.rect_filled(
-            rect,
-            0.0,
-            Color32::from_gray(if self.dark { 38 } else { 225 }),
-        );
+        let t = crate::theme::tokens_of(ui);
+        painter.rect_filled(rect, 0.0, t.raised);
         // the stock, and the margin the clamps keep
         let stock = egui::Rect::from_two_pos(at([0.0, 0.0]), at([pic.width, pic.height]));
         painter.rect_filled(stock, 0.0, Color32::from_rgb(196, 202, 210));
         painter.rect_stroke(
             stock,
             0.0,
-            Stroke::new(1.5, Color32::from_gray(90)),
+            Stroke::new(1.5, t.border_strong),
             egui::StrokeKind::Middle,
         );
         if pic.margin > 0.0 {
@@ -193,7 +190,7 @@ impl Shell {
                     m.left_bottom(),
                     m.left_top(),
                 ],
-                Stroke::new(1.0, Color32::from_rgb(190, 60, 60)),
+                Stroke::new(1.0, t.danger),
                 6.0,
                 4.0,
             ));
@@ -218,17 +215,17 @@ impl Shell {
                     if pts.len() > 2 && is_convex(&l.points) {
                         painter.add(Shape::convex_polygon(
                             std::mem::take(&mut ring),
-                            Color32::from_rgb(126, 160, 205).gamma_multiply(0.6),
+                            t.info.gamma_multiply(0.45),
                             Stroke::NONE,
                         ));
                     }
                 }
                 let colour = if part.suppressed {
-                    Color32::from_gray(140)
+                    t.text_disabled
                 } else if picked {
-                    Color32::from_rgb(240, 170, 40)
+                    t.accent
                 } else {
-                    Color32::from_rgb(40, 70, 130)
+                    t.info
                 };
                 painter.add(Shape::line(
                     pts,
@@ -246,18 +243,14 @@ impl Shell {
                     Align2::LEFT_BOTTOM,
                     &part.name,
                     FontId::proportional(11.0),
-                    Color32::from_gray(40),
+                    Color32::BLACK,
                 );
             }
         }
         // the tool's path, in the order it cuts
         if self.show_toolpath {
             for c in &pic.cuts {
-                let colour = if c.ok {
-                    Color32::from_rgb(230, 110, 20)
-                } else {
-                    Color32::from_rgb(210, 40, 40)
-                };
+                let colour = if c.ok { t.accent } else { t.danger };
                 for line in &c.lines {
                     let pts: Vec<Pos2> = line.iter().map(|q| at(*q)).collect();
                     painter.add(Shape::line(
@@ -271,7 +264,7 @@ impl Shell {
                         Align2::CENTER_CENTER,
                         c.order.to_string(),
                         FontId::proportional(10.0),
-                        Color32::from_rgb(120, 40, 0),
+                        Color32::BLACK,
                     );
                 }
             }
@@ -282,18 +275,18 @@ impl Shell {
     pub fn cam_panel_ui(&mut self, ui: &mut egui::Ui) {
         let a = self.active;
         let Some(pic) = self.docs[a].cam.clone() else {
-            ui.label("Reading the sheet...");
+            crate::theme::panel::empty(ui, "Reading the sheet...");
             return;
         };
-        ui.label(RichText::new(format!("Cutting sheet: {}", self.docs[a].title)).strong());
+        crate::theme::panel::title(ui, format!("Cutting sheet: {}", self.docs[a].title));
         let colour = if pic.ok {
-            Color32::from_rgb(60, 170, 90)
+            crate::theme::tokens_of(ui).success
         } else {
-            Color32::from_rgb(220, 70, 60)
+            crate::theme::tokens_of(ui).danger
         };
         ui.colored_label(colour, pic.message.clone());
         for e in pic.errors.iter().chain(pic.warnings.iter()) {
-            ui.label(RichText::new(e).weak());
+            crate::theme::panel::note(ui, e.as_str());
         }
         ui.label(format!(
             "Stock {} x {} x {} mm, margin {} mm; {:.0} % used",
@@ -322,10 +315,9 @@ impl Shell {
                 cmd = Some(("cam.arrange", json!({})));
             }
         });
-        ui.add_space(4.0);
-        ui.label(RichText::new("Parts").weak());
+        crate::theme::panel::section(ui, "Parts");
         if pic.parts.is_empty() {
-            ui.label("None yet. Add a part.");
+            crate::theme::panel::empty(ui, "None yet. Add a part.");
         }
         for p in &pic.parts {
             ui.vertical(|ui| {
@@ -335,9 +327,9 @@ impl Shell {
                     text = text.weak();
                 }
                 if p.error.is_some() {
-                    text = text.color(Color32::from_rgb(220, 70, 60));
+                    text = text.color(crate::theme::tokens_of(ui).danger);
                 }
-                let r = ui.selectable_label(on, text);
+                let r = crate::theme::paint::selectable_row(ui, on, text);
                 r.widget_info(|| {
                     WidgetInfo::selected(WidgetType::SelectableLabel, true, on, p.name.clone())
                 });
@@ -349,7 +341,7 @@ impl Shell {
                     pick = Some(p.id);
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(16.0);
+                    crate::theme::panel::indent(ui, 1);
                     for (k, axis, value) in [(0usize, "X", p.position[0]), (1, "Y", p.position[1])]
                     {
                         ui.label(axis);
@@ -419,9 +411,9 @@ impl Shell {
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(16.0);
+                    crate::theme::panel::indent(ui, 1);
                     let mut mirror = p.mirror;
-                    let m = ui.checkbox(&mut mirror, "Mirror");
+                    let m = crate::theme::paint::checkbox(ui, &mut mirror, "Mirror");
                     m.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -434,7 +426,7 @@ impl Shell {
                         cmd = Some(("cam.move_part", json!({"part": p.id, "mirror": mirror})));
                     }
                     let mut sup = p.suppressed;
-                    let s = ui.checkbox(&mut sup, "Left out");
+                    let s = crate::theme::paint::checkbox(ui, &mut sup, "Left out");
                     s.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -446,21 +438,24 @@ impl Shell {
                     if s.changed() {
                         cmd = Some(("cam.set_part", json!({"part": p.id, "suppressed": sup})));
                     }
-                    let x = ui.small_button("x");
-                    x.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, true, format!("Remove {}", p.name))
-                    });
-                    if x.clicked() {
+                    let name = format!("Remove {}", p.name);
+                    if crate::dialogshell::remove_button_for(ui, &name, "cam:Remove part", None)
+                        .clicked()
+                    {
                         cmd = Some(("cam.remove_part", json!({"part": p.id})));
                     }
                 });
             });
         }
         // the cuts, in the order they are made
-        ui.add_space(4.0);
+        ui.add_space(crate::theme::space::MD);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Cuts").weak());
-            let c = ui.checkbox(&mut self.show_toolpath, "Show the toolpath");
+            ui.label(
+                RichText::new("Cuts")
+                    .size(crate::theme::text::CAPTION)
+                    .color(crate::theme::tokens_of(ui).text_muted),
+            );
+            let c = crate::theme::paint::checkbox(ui, &mut self.show_toolpath, "Show the toolpath");
             c.widget_info(|| {
                 WidgetInfo::selected(
                     WidgetType::Checkbox,
@@ -471,14 +466,14 @@ impl Shell {
             });
         });
         if pic.cuts.is_empty() {
-            ui.label("None yet.");
+            crate::theme::panel::empty(ui, "None yet.");
         }
         for c in &pic.cuts {
             let text = format!("{}. {}: {}", c.order, c.part, c.summary);
             if c.ok {
                 ui.label(text);
             } else {
-                ui.colored_label(Color32::from_rgb(220, 70, 60), text);
+                ui.colored_label(crate::theme::tokens_of(ui).danger, text);
             }
         }
         if let Some(id) = pick {

@@ -4,9 +4,8 @@
 //! what is left of the strip after the other half.
 
 use crate::geom::{self, P2};
-use crate::model::{
-    Direction, EdgeSel, Flange, SheetError, Tree, bend_allowance, edge_geometry, fail,
-};
+use crate::layout::Placed;
+use crate::model::{Direction, EdgeSel, Flange, SheetError, Tree, edge_geometry, fail};
 
 /// What a bend took from the plate, for the part that builds the solid.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +20,10 @@ pub struct BendCut {
     pub leg: f64,
     /// The bend allowance of the bend.
     pub allowance: f64,
+    /// The flanges that sat on the folded edge, and the flanges on them, as they were placed before
+    /// the bend: they now ride on the bend's leg, so their old solids are taken away and built
+    /// again in their new place.
+    pub riding: Vec<Placed>,
 }
 
 fn dot(a: P2, b: P2) -> f64 {
@@ -35,7 +38,8 @@ impl Tree {
     /// Fold the plate about `line`. `id` is the number the bend's flange is known by. The edge
     /// that is bent is the one parallel to the line and nearest to it, or the farthest one when
     /// `far_side` is set. Its two neighbours must be square to it (a strip across the plate), and
-    /// no flange may sit on it or its neighbours.
+    /// no flange may sit on the neighbours. Flanges on the edge itself (without relief or corner)
+    /// ride on the bend: they move to its free end. Cuts and forms on what folds are refused.
     pub fn bend_across(
         &mut self,
         id: i64,
@@ -103,7 +107,7 @@ impl Tree {
         let Some(&(edge, reach)) = pick else {
             return fail("the bend line does not meet the plate");
         };
-        let allowance = bend_allowance(angle, r, self.def.k_factor, self.def.thickness);
+        let allowance = self.allowance_of(angle, r);
         let leg = reach - allowance / 2.0;
         if leg <= 1e-9 {
             return fail(format!(
@@ -112,11 +116,42 @@ impl Tree {
             ));
         }
         let layout = self.layout()?;
-        let beside = [(edge + n - 1) % n, edge, (edge + 1) % n];
+        let beside = [(edge + n - 1) % n, (edge + 1) % n];
         if layout.placed.iter().any(|p| beside.contains(&p.edge)) {
             return fail(
-                "a flange is already on this edge or beside it: add the bend before the flanges there",
+                "a flange is on an edge beside the strip that folds: add the bend before the flanges there",
             );
+        }
+        if self.flanges.iter().any(|f| f.id == id) {
+            return fail(format!("there is already a flange with id {id}"));
+        }
+        // the flanges on the folded edge (and the flanges on them) ride on the bend's leg
+        let riding: Vec<Placed> = layout
+            .placed
+            .iter()
+            .filter(|p| p.edge == edge)
+            .cloned()
+            .collect();
+        let rides = |fid: i64| riding.iter().any(|p| p.id == fid);
+        if let Some((fid, _)) = self.reliefs.iter().find(|(fid, _)| rides(*fid)) {
+            return fail(format!(
+                "flange {fid} on the edge that folds has a bend relief: a flange on a bend's leg has none; add the bend before it"
+            ));
+        }
+        if let Some(c) = self
+            .corners
+            .iter()
+            .find(|c| rides(c.flange1) || rides(c.flange2))
+        {
+            return fail(format!(
+                "flange {} on the edge that folds is in corner {}: add the bend before the corner",
+                if rides(c.flange1) {
+                    c.flange1
+                } else {
+                    c.flange2
+                },
+                c.id
+            ));
         }
         let (a, d, len, nrm) = edge_geometry(&self.base, edge)?;
         let b = [a[0] + d[0] * len, a[1] + d[1] * len];
@@ -138,6 +173,24 @@ impl Tree {
                 "the bend line is too close to the other side of the plate: nothing would be left of it",
             );
         }
+        // what was cut or stamped on the part that folds would be lost from the folded solid
+        let strip = geom::ccw(&[a_new, b_new, b, a]);
+        let tol = 1e-6 * (1.0 + len);
+        let mut folding: Vec<Vec<P2>> = vec![strip.clone()];
+        folding.extend(riding.iter().map(|p| geom::ccw(&p.flat_rect())));
+        let on_fold = |poly: &[P2]| folding.iter().any(|f| geom::overlap_area(poly, f) > tol);
+        if let Some(h) = layout.holes.iter().find(|h| on_fold(&h.polygon)) {
+            return fail(format!(
+                "cut {} lies on the part that folds: add the bend before the cut",
+                h.id
+            ));
+        }
+        if let Some(f) = layout.forms.iter().find(|f| on_fold(&f.footprint)) {
+            return fail(format!(
+                "form {} lies on the strip that folds: add the bend before the form",
+                f.id
+            ));
+        }
         let old = std::mem::replace(&mut self.base.points, moved);
         let flange = Flange {
             id,
@@ -150,8 +203,32 @@ impl Tree {
             radius: Some(r),
             direction,
         };
-        if let Err(e) = self.add_flange(flange) {
+        if let Err(e) = flange.validate(&self.def) {
             self.base.points = old;
+            return Err(e);
+        }
+        // the bend comes before the flanges that ride on it; those that sat on the edge now sit
+        // on the bend's free end, over the same stretch (the bend covers the whole edge, so the
+        // distances along it are kept), and the flat pattern keeps its length
+        let old_flanges = self.flanges.clone();
+        let mut order: Vec<Flange> = old_flanges
+            .iter()
+            .filter(|f| !rides(f.id))
+            .cloned()
+            .collect();
+        order.push(flange);
+        for f in old_flanges.iter().filter(|f| rides(f.id)) {
+            let mut f = f.clone();
+            if f.parent.is_none() {
+                f.parent = Some(id);
+                f.edge = None;
+            }
+            order.push(f);
+        }
+        self.flanges = order;
+        if let Err(e) = self.layout() {
+            self.base.points = old;
+            self.flanges = old_flanges;
             return Err(e);
         }
         Ok(BendCut {
@@ -160,6 +237,7 @@ impl Tree {
             reach,
             leg,
             allowance,
+            riding,
         })
     }
 }

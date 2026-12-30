@@ -190,6 +190,36 @@ pub fn project_with(
     hatch: &[Shape],
     refine: bool,
 ) -> Projection {
+    let faces: Vec<(usize, &Shape)> = hatch.iter().map(|f| (0, f)).collect();
+    let mut p = projected(shape, direction, up, hidden, tangents, &faces, refine);
+    // (one body: there is nobody to tell the cut lines apart for)
+    p.cut_of.clear();
+    p
+}
+
+/// As `project`, with each cut face told which part it belongs to: the number comes back in
+/// `cut_of`, one for each `cut` line.
+pub fn project_parts(
+    shape: &Shape,
+    direction: V3,
+    up: V3,
+    hidden: bool,
+    tangents: bool,
+    hatch: &[(usize, Shape)],
+) -> Projection {
+    let faces: Vec<(usize, &Shape)> = hatch.iter().map(|(n, f)| (*n, f)).collect();
+    projected(Some(shape), direction, up, hidden, tangents, &faces, true)
+}
+
+fn projected(
+    shape: Option<&Shape>,
+    direction: V3,
+    up: V3,
+    hidden: bool,
+    tangents: bool,
+    hatch: &[(usize, &Shape)],
+    refine: bool,
+) -> Projection {
     let fail = |m: &str| Projection {
         error: m.to_owned(),
         ..Projection::default()
@@ -217,8 +247,10 @@ pub fn project_with(
             .to_owned(),
         })
         .collect();
-    for face in hatch {
+    let mut cut_of = Vec::new();
+    for (owner, face) in hatch {
         for wire in loops_of(face, &frame, refine) {
+            cut_of.push(*owner);
             lines.push(Polyline {
                 points: wire,
                 kind: CUT.to_owned(),
@@ -253,7 +285,7 @@ pub fn project_with(
         hatch: String::new(),
         centre: (cx, cy),
         error: String::new(),
-        shade: Vec::new(),
-        trails: Vec::new(),
+        cut_of,
+        ..Projection::default()
     }
 }

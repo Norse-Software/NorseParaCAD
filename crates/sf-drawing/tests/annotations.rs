@@ -76,6 +76,7 @@ fn a_point_snaps_to_the_nearest_corner_inside_the_reach() {
 fn a_balloon_points_at_the_corner_of_the_part_nearest_it() {
     let t = BalloonTarget {
         path: "p".into(),
+        variant: None,
         middle: (5.0, 5.0),
         corners: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)],
     };

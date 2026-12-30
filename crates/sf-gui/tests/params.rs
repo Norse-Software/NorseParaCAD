@@ -122,6 +122,70 @@ fn a_parameter_is_made_in_the_table_and_a_feature_that_uses_it_follows_its_chang
 }
 
 #[test]
+fn a_name_with_a_space_and_enter_says_what_is_wrong_and_the_window_goes_on() {
+    // the tester typed `outer raduis`, then `diameter/2` and Enter: nothing happened and nothing
+    // said why, so the window seemed frozen. Now the reason is shown, and the window answers.
+    let mut h = window();
+    call(
+        &h,
+        "param.set",
+        json!({"name": "diameter", "expression": "20"}),
+    );
+    settle(&mut h, "the first parameter", |a| {
+        a.shell.docs[0].params.iter().any(|p| p.name == "diameter")
+    });
+    type_in(&mut h, "New parameter name", "outer raduis");
+    let said = "Parameter names cannot contain spaces: use _ (outer_raduis).";
+    assert!(
+        h.query_by_label(said).is_some(),
+        "the reason is shown under the table"
+    );
+    type_in(&mut h, "New parameter expression", "diameter/2");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert_eq!(
+        h.state().shell.status,
+        said,
+        "and in the status line after Enter"
+    );
+    let shown = h.query_all_by_label(said).count();
+    // the Add button gives the same reason
+    let add = h.get_by_role_and_label(egui::accesskit::Role::Button, "Add parameter");
+    assert!(add.accesskit_node().is_disabled());
+    // the window still answers: the name is mended and Enter adds the parameter
+    type_in(&mut h, "New parameter name", "outer_radius");
+    assert!(
+        h.query_all_by_label(said).count() < shown,
+        "the reason under the table goes when the name is good"
+    );
+    h.get_by_label("New parameter expression").click();
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h, "the parameter added with Enter", |a| {
+        a.shell.docs[0]
+            .params
+            .iter()
+            .any(|p| p.name == "outer_radius" && p.value == 10.0)
+    });
+}
+
+#[test]
+fn the_reasons_a_parameter_name_is_refused_are_said_in_words() {
+    use sf_gui::params::name_problem;
+    let have = ["width".to_owned()];
+    assert_eq!(name_problem("width2", &have), None);
+    assert_eq!(name_problem("_x", &have), None);
+    assert!(name_problem("a b", &have).unwrap().contains("use _ (a_b)"));
+    assert!(
+        name_problem("1x", &have)
+            .unwrap()
+            .contains("start with a digit")
+    );
+    assert!(name_problem("a/b", &have).unwrap().contains("`/`"));
+    assert!(name_problem("width", &have).unwrap().contains("already"));
+}
+
+#[test]
 fn an_expression_that_is_wrong_is_kept_with_a_warning_and_leaving_the_box_without_enter_changes_nothing()
  {
     let mut h = window();
@@ -199,13 +263,29 @@ fn rename_changes_the_name_and_the_expressions_that_use_it_and_remove_refuses_wh
     assert_eq!(d["expression"], "width * 2");
     // removing width is refused while d uses it, and says why
     h.run_steps(3);
+    h.state_mut().shell.status.clear();
     h.get_by_label("Parameter width").click_secondary();
     h.run_steps(3);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Remove parameter")
         .click();
+    // (said in plain words, as a failure with its reason, not by the command's name)
     settle(&mut h, "the refusal", |a| {
-        a.shell.status.starts_with("param.remove")
+        a.shell.status.starts_with("Could not ")
     });
+    assert!(
+        h.state()
+            .shell
+            .status
+            .split_once(": ")
+            .is_some_and(|(_, why)| !why.trim().is_empty()),
+        "no reason: {}",
+        h.state().shell.status
+    );
+    assert!(
+        !h.state().shell.status.contains("param.remove"),
+        "{}",
+        h.state().shell.status
+    );
     assert_eq!(h.state().shell.docs[0].params.len(), 2);
     // d is not used by anything: it goes
     h.run_steps(3);
@@ -310,4 +390,102 @@ fn the_bracket_follows_its_length_when_it_is_changed_in_the_table() {
     // (6 x 40 x 6)
     assert!((height - 36.0).abs() < 1e-6, "{height}");
     assert!((volume(&h) - 21600.0).abs() < 1e-6, "{}", volume(&h));
+}
+
+/// 6.4: a name clicked in the table goes into the number field that was typed in, and the "fx"
+/// list beside a field does the same.
+#[test]
+fn a_parameter_name_is_put_into_the_number_field_with_the_mouse() {
+    use egui::accesskit::Role;
+    let mut h = window();
+    call(&h, "param.set", json!({"name": "outer", "expression": 40}));
+    let sketch = call(&h, "sketch.new", json!({"plane": "XY"}))["result"]["sketch"].clone();
+    call(
+        &h,
+        "sketch.add_rectangle",
+        json!({"sketch": sketch, "corner1": [0, 0], "corner2": [40, 30]}),
+    );
+    settle(&mut h, "the sketch and the parameter", |a| {
+        a.shell.docs[0].params.len() == 1 && !a.shell.docs[0].features.is_empty()
+    });
+    h.state_mut().shell.ribbon_tab = 1;
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Extrude").click();
+    h.run_steps(8);
+    let value = |h: &Harness<'static, App>| {
+        h.state().shell.dialog.as_ref().unwrap().values["distance"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    h.get_by_role_and_label(Role::TextInput, "Distance (mm)")
+        .click();
+    h.run_steps(3);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run_steps(2);
+    h.get_by_label("Parameter outer").click();
+    h.run_steps(6);
+    assert_eq!(
+        value(&h),
+        "outer",
+        "the selected number is replaced by the name"
+    );
+    // the "fx" list beside the field does the same, after what is typed
+    h.get_by_role_and_label(Role::TextInput, "Distance (mm)")
+        .type_text(" + ");
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Parameters for Distance (mm)")
+        .click();
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "Insert outer")
+        .click();
+    h.run_steps(6);
+    assert_eq!(value(&h), "outer + outer");
+}
+
+/// 6.4: while a parameter name is typed in a number field, the names that begin with what is
+/// typed are offered under it, and a click puts the whole name in place of the beginning.
+#[test]
+fn typing_the_start_of_a_parameter_name_offers_it_and_a_click_completes_it() {
+    use egui::accesskit::Role;
+    let mut h = window();
+    call(
+        &h,
+        "param.set",
+        json!({"name": "outer_radius", "expression": 40}),
+    );
+    call(&h, "param.set", json!({"name": "layout", "expression": 5}));
+    let sketch = call(&h, "sketch.new", json!({"plane": "XY"}))["result"]["sketch"].clone();
+    call(
+        &h,
+        "sketch.add_rectangle",
+        json!({"sketch": sketch, "corner1": [0, 0], "corner2": [40, 30]}),
+    );
+    settle(&mut h, "the sketch and the parameters", |a| {
+        a.shell.docs[0].params.len() == 2 && !a.shell.docs[0].features.is_empty()
+    });
+    h.state_mut().shell.ribbon_tab = 1;
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Extrude").click();
+    h.run_steps(8);
+    let value = |h: &Harness<'static, App>| {
+        h.state().shell.dialog.as_ref().unwrap().values["distance"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    h.get_by_role_and_label(Role::TextInput, "Distance (mm)")
+        .click();
+    h.run_steps(3);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_role_and_label(Role::TextInput, "Distance (mm)")
+        .type_text("2*out");
+    h.run_steps(4);
+    assert!(
+        h.query_by_label("Complete layout").is_none(),
+        "only names that begin with the typed word are offered"
+    );
+    h.get_by_label("Complete outer_radius").click();
+    h.run_steps(6);
+    assert_eq!(value(&h), "2*outer_radius");
 }

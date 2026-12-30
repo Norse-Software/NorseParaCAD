@@ -7,9 +7,9 @@
 [[series]]
 id = "bolt_lengths"
 unit = "mm"
-what = "nominal lengths of bolts and screws"
-values = [5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0, 220.0, 240.0, 260.0, 280.0, 300.0]
-source = ["iso4017", "iso4014", "iso4762", "iso10642"]
+what = "nominal lengths of bolts, screws and studs"
+values = [2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 180.0, 200.0, 220.0, 240.0, 260.0, 280.0, 300.0, 320.0, 340.0, 360.0, 380.0, 400.0, 420.0, 440.0, 460.0, 480.0, 500.0]
+source = ["iso4017", "iso4014", "iso4762", "iso10642", "iso7380-1", "iso1207", "iso1580", "iso4026", "iso4029", "din938", "din835"]
 licence = "facts"
 verified = "unverified"
 
@@ -18,7 +18,7 @@ id = "pin_lengths"
 unit = "mm"
 what = "nominal lengths of pins"
 values = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0]
-source = ["iso2338", "iso8734", "iso2339"]
+source = ["iso2338", "iso8734", "iso2339", "iso8752", "iso13337"]
 licence = "facts"
 verified = "unverified"
 
@@ -38,6 +38,17 @@ id = "profile_lengths"
 unit = "mm"
 what = "suggested cut lengths of profiles"
 values = [100.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 6000.0]
+source = ["own"]
+licence = "MIT"
+verified = "unverified"
+
+# Threaded rod is sold in stock lengths and cut to any length: these are the lengths the program
+# suggests (its own choice; DIN 976-1 gives the thread, not the lengths).
+[[series]]
+id = "rod_lengths"
+unit = "mm"
+what = "suggested lengths of threaded rod"
+values = [50.0, 100.0, 150.0, 200.0, 250.0, 300.0, 500.0, 1000.0, 2000.0, 3000.0]
 source = ["own"]
 licence = "MIT"
 verified = "unverified"

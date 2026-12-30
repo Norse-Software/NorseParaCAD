@@ -14,6 +14,7 @@
 use crate::V3;
 use crate::frame::{Frame, FrameKind, Param};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 /// A place on the frame: grid coordinates (see the module text for what they mean per frame).
 pub type Anchor = [u32; 3];
@@ -29,6 +30,75 @@ pub struct Skin {
     /// For a skin built by its frame (`from_parts`): the parameter of each anchor, by anchor
     /// number.
     params: Option<Vec<Param>>,
+    /// Who is next to whom, made the first time it is asked for (see `links`).
+    links: OnceLock<Links>,
+}
+
+/// For every point of a skin, by number: the points it shares an edge with, in the order a walk
+/// over the triangles meets them, and the triangles it is a corner of, in the order of the
+/// triangles (a triangle with a corner twice is listed twice). Two flat lists, made once for
+/// a skin.
+pub struct Links {
+    near_start: Vec<u32>,
+    near: Vec<u32>,
+    tri_start: Vec<u32>,
+    tris: Vec<u32>,
+}
+
+impl Links {
+    fn of(skin: &Skin) -> Links {
+        let mut nb: Vec<Vec<u32>> = vec![Vec::new(); skin.len()];
+        for t in &skin.triangles {
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                if !nb[a as usize].contains(&b) {
+                    nb[a as usize].push(b);
+                }
+                if !nb[b as usize].contains(&a) {
+                    nb[b as usize].push(a);
+                }
+            }
+        }
+        let mut near_start = Vec::with_capacity(skin.len() + 1);
+        near_start.push(0);
+        for l in &nb {
+            near_start.push(near_start.last().copied().unwrap_or(0) + l.len() as u32);
+        }
+        let near: Vec<u32> = nb.into_iter().flatten().collect();
+        let mut tri_start = vec![0u32; skin.len() + 1];
+        for t in &skin.triangles {
+            for &i in t {
+                tri_start[i as usize + 1] += 1;
+            }
+        }
+        for i in 0..skin.len() {
+            tri_start[i + 1] += tri_start[i];
+        }
+        let mut fill = tri_start.clone();
+        let mut tris = vec![0u32; skin.triangles.len() * 3];
+        for (k, t) in skin.triangles.iter().enumerate() {
+            for &i in t {
+                tris[fill[i as usize] as usize] = k as u32;
+                fill[i as usize] += 1;
+            }
+        }
+        Links {
+            near_start,
+            near,
+            tri_start,
+            tris,
+        }
+    }
+
+    /// The points that share an edge with point `i`.
+    pub fn neighbours(&self, i: usize) -> &[u32] {
+        &self.near[self.near_start[i] as usize..self.near_start[i + 1] as usize]
+    }
+
+    /// The triangles point `i` is a corner of.
+    pub fn triangles(&self, i: usize) -> &[u32] {
+        &self.tris[self.tri_start[i] as usize..self.tri_start[i + 1] as usize]
+    }
 }
 
 impl Skin {
@@ -64,6 +134,7 @@ impl Skin {
             index,
             triangles,
             params: None,
+            links: OnceLock::new(),
         }
     }
 
@@ -89,6 +160,7 @@ impl Skin {
             index,
             triangles,
             params: Some(params),
+            links: OnceLock::new(),
         }
     }
 
@@ -120,6 +192,21 @@ impl Skin {
             FrameKind::Sphere => [a / (4.0 * n), b / (2.0 * n), 1.0],
             FrameKind::Brep => [0.0; 3],
         }
+    }
+
+    /// The parameter of anchor number `i` (the same as `param(anchors[i])`, without looking the
+    /// anchor up).
+    pub fn param_at(&self, i: usize) -> Param {
+        match &self.params {
+            Some(table) => table[i],
+            None => self.param(self.anchors[i]),
+        }
+    }
+
+    /// Who is next to whom (see [`Links`]), made the first time it is asked for. The triangles
+    /// of a skin are not changed after it is made, so the links stay right.
+    pub fn links(&self) -> &Links {
+        self.links.get_or_init(|| Links::of(self))
     }
 
     /// The anchor as a unit-cube position (same as `param`; the name from the box prototype).

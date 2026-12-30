@@ -406,6 +406,9 @@ pub struct Ask {
     /// Check all the bodies of the part together (finite elements, joined where they touch by
     /// the setup's `contact`), not one body.
     pub all_bodies: bool,
+    /// The setup's loads are not needed (the natural frequencies, `analysis.frequency`, use
+    /// only the supports).
+    pub without_loads: bool,
 }
 
 /// The body that is checked.
@@ -738,7 +741,7 @@ pub fn prepare(s: &mut Session, doc: Option<&str>, ask: &Ask) -> Result<Common, 
         )
         .with_hint("analysis.add_support with the face that is clamped or rests on something."));
     }
-    if setup.loads.is_empty() {
+    if setup.loads.is_empty() && !ask.without_loads {
         return Err(
             CommandError::new("no_load", "There is no load to check against.")
                 .with_hint("analysis.add_load: a force, a pressure, a moment or gravity."),
@@ -851,7 +854,7 @@ pub fn prepare(s: &mut Session, doc: Option<&str>, ask: &Ask) -> Result<Common, 
             names.join(", ")
         )));
     }
-    if used_loads.is_empty() {
+    if used_loads.is_empty() && !ask.without_loads {
         let other: Vec<&str> = setup.loads.iter().map(|x| x.id.as_str()).collect();
         return Err(CommandError::new(
             "no_load",

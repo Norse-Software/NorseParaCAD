@@ -51,6 +51,12 @@ pub struct EmbossFields {
     pub depth: Expr,
     #[serde(default)]
     pub mode: EmbossMode,
+    /// Wrap the loops round a cylindrical `face` instead of projecting them: the sketch, on a
+    /// plane parallel to the cylinder's axis, is rolled onto the cylinder from the line where the
+    /// plane faces it, so a width across the axis becomes the same length of arc (a loop 2 pi r
+    /// wide would go once round). Less than a full turn.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrap: bool,
 }
 
 fn one() -> Expr {
@@ -101,6 +107,6 @@ pub fn register(r: &mut CommandRegistry) {
     super::add::register_add::<EmbossFields>(
         r,
         "feature.add_emboss",
-        "Emboss or engrave: the closed loops of the sketch `sketch_id` (pick regions with `regions`) are projected along the sketch's normal onto the `face` and raised from it (`mode` emboss, the default) or sunk into it (`mode` engrave) by `depth`, measured along the face's normal. Works on a flat face and on a curved one; the relief stops at the face's edges. The name of the feature is Emboss or Engrave. Sketch text will give loops the same way once it exists. Example: {\"sketch_id\": 4, \"face\": {\"near\": [20, 15, 20]}, \"depth\": 1.5, \"mode\": \"engrave\"}",
+        "Emboss or engrave: the closed loops of the sketch `sketch_id` (pick regions with `regions`) are projected along the sketch's normal onto the `face` and raised from it (`mode` emboss, the default) or sunk into it (`mode` engrave) by `depth`, measured along the face's normal. Works on a flat face and on a curved one; the relief stops at the face's edges. With `wrap` true on a cylindrical face the loops are rolled round it instead (a width across the axis becomes the same length of arc; the sketch plane must be parallel to the axis). The name of the feature is Emboss or Engrave. Sketch text will give loops the same way once it exists. Example: {\"sketch_id\": 4, \"face\": {\"near\": [20, 15, 20]}, \"depth\": 1.5, \"mode\": \"engrave\"}",
     );
 }

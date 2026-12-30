@@ -108,17 +108,23 @@ pub fn register(r: &mut CommandRegistry) {
                 && std::fs::metadata(&path).is_ok_and(|m| m.permissions().readonly());
             s.set_locked(&id, locked);
             crate::doccmds::take_baseline(s, &id);
-            Ok(Output::new(json!({
+            // a file inside a project folder brings its project along
+            let project = crate::project::pick_up(s, &path);
+            let mut out = json!({
                 "doc": id, "kind": kind, "features": features,
                 "converted_from_old_format": converted,
-            })))
+            });
+            if let Some(p) = project {
+                out["project"] = json!(p.display().to_string());
+            }
+            Ok(Output::new(out))
         },
     );
     r.add(
         MODULE,
         "document.save",
         CommandKind::Session,
-        "Save a document as a .sforge file. Saves to the file it came from when no path is given; refuses to replace a different existing file unless `overwrite` is true. Files are only written inside the project folder.",
+        "Save a document as a .sforge file. Saves to the file it came from when no path is given; refuses to replace a different existing file unless `overwrite` is true. Files are only written inside the project folder. A part or assembly with a print file chosen (document.set_print_file) also gets that file written beside it (never over a file it did not write).",
         |s: &mut Session, i: SaveInput| {
             let id = s.resolve(i.doc.as_deref())?;
             let own_file = s.entry(Some(&id))?.1.path.clone();
@@ -170,10 +176,16 @@ pub fn register(r: &mut CommandRegistry) {
             s.mark_saved(&id, target.clone());
             track::saved(s, &id);
             crate::doccmds::take_baseline(s, &id);
-            Ok(Output::new(json!({"doc": id, "path": target.display().to_string()})))
+            let mut out = Output::new(json!({"doc": id, "path": target.display().to_string()}));
+            // the print file the document asks for (the save itself is done)
+            crate::printfile::after_save(s, &id, &target, &mut out);
+            Ok(out)
         },
     );
     r.mark_destructive("document.save");
     r.mark_writes_files("document.save");
     crate::doccmds::register(r);
+    crate::printfile::register(r);
+    crate::project::register(r);
+    crate::examples::register(r);
 }

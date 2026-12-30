@@ -376,3 +376,30 @@ fn an_agent_naming_the_part_renames_its_tab() {
     assert_eq!(r["ok"], json!(false), "{r}");
     assert_eq!(h.state().shell.docs[0].title, "Lid");
 }
+
+/// Wish 6.12 (2026-12-09): F2 renames the feature selected in the tree.
+#[test]
+fn f2_renames_the_selected_feature_and_says_what_to_do_when_none_is_selected() {
+    let mut h = window();
+    make_part(&mut h);
+    h.key_press(egui::Key::F2);
+    h.run_steps(3);
+    assert!(h.query_by_label("New name").is_none(), "nothing selected");
+    assert!(
+        h.state().shell.status.contains("F2"),
+        "{}",
+        h.state().shell.status
+    );
+    row(&h, "Cylinder").click();
+    h.run_steps(3);
+    h.key_press(egui::Key::F2);
+    h.run_steps(3);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_label("New name").type_text("Pin");
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h, "the new name", |a| {
+        a.shell.docs[0].features[2].name == "Pin"
+    });
+    assert_eq!(features(&h)[2].0, "Pin");
+}

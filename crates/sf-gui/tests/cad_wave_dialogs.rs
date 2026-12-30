@@ -134,6 +134,12 @@ fn cancel(h: &mut Harness<'static, App>) {
 }
 
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    // (a tall dialog held under the view cube scrolls its fields: the field is scrolled into
+    // sight first, as a person would)
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
+        .scroll_to_me();
+    // (egui scrolls there over a few frames)
+    h.run_steps(10);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -148,6 +154,10 @@ fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
 }
 
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
+        .scroll_to_me();
+    // (egui scrolls there over a few frames)
+    h.run_steps(10);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -298,6 +308,12 @@ fn add_face(h: &mut Harness<'static, App>, n: usize) {
     nodes
         .get(n)
         .unwrap_or_else(|| panic!("face button {n} of {}", nodes.len()))
+        .scroll_to_me();
+    drop(nodes);
+    h.run_steps(10);
+    h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
+        .nth(n)
+        .unwrap()
         .click();
     h.run_steps(3);
 }

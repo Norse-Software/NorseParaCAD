@@ -160,6 +160,27 @@ pub const MORE_SPECS: &[Spec] = &[
         target: Target::Assembly,
     },
     Spec {
+        button: "Adaptive",
+        feature_type: "component:adaptive",
+        command: "assembly.adaptive",
+        fixed: &[],
+        fields: &[
+            req("occurrence", "Part", FieldKind::Component),
+            req(
+                "parameter",
+                "Parameter the assembly may set",
+                FieldKind::Text,
+            ),
+            f(
+                "least",
+                "Least value (blank: no limit)",
+                FieldKind::OptNumber,
+            ),
+            f("most", "Most value (blank: no limit)", FieldKind::OptNumber),
+        ],
+        target: Target::Assembly,
+    },
+    Spec {
         button: "Variant",
         feature_type: "component:variant",
         command: "assembly.set_variant",

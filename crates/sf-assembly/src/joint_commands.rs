@@ -252,6 +252,7 @@ fn side_attachment(
         occurrence: side.occurrence.clone(),
         face: side.face.clone(),
         edge: side.edge.clone(),
+        datum: None,
     };
     let mut att = attach(asm, now, &plain)?;
     if as_point {

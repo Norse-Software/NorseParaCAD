@@ -133,7 +133,12 @@ fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
     h.run_steps(3);
 }
 
+/// Click a button of the window, scrolled into sight first (the window scrolls when it is
+/// taller than the view).
 fn click(h: &mut Harness<'static, App>, label: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+        .scroll_to_me();
+    h.run_steps(8);
     h.get_by_role_and_label(egui::accesskit::Role::Button, label)
         .click();
     h.run_steps(3);

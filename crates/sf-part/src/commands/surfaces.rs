@@ -294,6 +294,14 @@ struct SetSurfaceInput {
     opacity: Option<f64>,
     /// 0 to 1. Wins over the appearance's.
     gloss: Option<f64>,
+    /// A material from material.list (library or your own): its colour, gloss and pattern are
+    /// painted on this body or face, an appearance override that changes no mass. The fields
+    /// above win over it.
+    material: Option<String>,
+    /// A procedural pattern: none, brushed, wood_grain, checker or noise. Wins over the material's.
+    pattern: Option<String>,
+    /// One repeat of the pattern in mm.
+    pattern_scale_mm: Option<f64>,
 }
 
 /// The `surfaces` object of a model, made if it is not there.
@@ -364,6 +372,13 @@ fn target(
             if name != "*" {
                 let (_, built) = rebuilt(s, Some(doc))?;
                 let names = body_names(&built);
+                if built.meshes.iter().any(|m| m.name == name) {
+                    return Err(CommandError::new(
+                        "not_a_solid",
+                        format!("`{name}` is a reference mesh, and a mesh has one colour here: it cannot be given a surface."),
+                    )
+                    .with_hint("The bodies of the part can."));
+                }
                 if !names.contains(&name) {
                     return Err(CommandError::new(
                         "unknown_body",
@@ -403,9 +418,25 @@ fn entries_at(part: Option<&PartShape>, faces: &[Value], index: usize) -> Vec<us
 
 fn set_surface(s: &mut Session, i: SetSurfaceInput) -> CommandResult {
     let doc = part_id(s, i.doc.as_deref())?;
+    let from_material = match &i.material {
+        Some(name) => Some(super::materials::look_of(name).ok_or_else(|| {
+            CommandError::new("unknown_material", format!("`{name}` is not a material."))
+                .with_hint("See material.list.")
+        })?),
+        None => None,
+    };
     let surface = Surface {
         appearance: i.appearance,
-        colour: i.colour,
+        colour: i.colour.or(from_material.map(|l| l.colour)),
+        gloss: i.gloss.or(from_material.map(|l| l.gloss)),
+        pattern: i.pattern.or_else(|| {
+            from_material
+                .and_then(|l| l.pattern)
+                .map(|p| p.0.id().to_owned())
+        }),
+        pattern_scale_mm: i
+            .pattern_scale_mm
+            .or_else(|| from_material.and_then(|l| l.pattern).map(|p| p.1)),
         texture: i.texture,
         projection: i
             .projection
@@ -414,7 +445,6 @@ fn set_surface(s: &mut Session, i: SetSurfaceInput) -> CommandResult {
         rotation_deg: i.rotation_deg.unwrap_or(0.0),
         offset_mm: i.offset_mm.unwrap_or([0.0, 0.0]),
         opacity: i.opacity,
-        gloss: i.gloss,
     };
     if !surface.says_something() {
         return Err(invalid(
@@ -559,12 +589,52 @@ fn part_look(model: &Map<String, Value>) -> PartLook {
         Some(text)
     };
     let lib = name.and_then(sf_core::materials::appearance);
+    // a material of the person's own brings its whole look; a library material brings its
+    // pattern (wood grain, brushing) when the part says no appearance of its own
+    let own = (text.is_empty() || text == "Generic")
+        .then(|| super::materials::look_of(material))
+        .flatten();
+    let own_user = own.filter(|_| {
+        super::materials::user_materials()
+            .iter()
+            .any(|u| u.name == material)
+    });
     PartLook {
-        colour,
-        gloss: lib.map(|a| 1.0 - a.roughness),
-        metallic: lib.map(|a| f64::from(u8::from(a.metallic))),
+        colour: own_user.map(|l| l.colour).or(colour),
+        gloss: own_user.map(|l| l.gloss).or(lib.map(|a| 1.0 - a.roughness)),
+        metallic: own_user
+            .map(|l| l.metallic)
+            .or(lib.map(|a| f64::from(u8::from(a.metallic)))),
         opacity: lib.map(|a| a.opacity),
+        pattern: own.and_then(|l| l.pattern),
     }
+}
+
+/// Body names with a colour each (`None`: nothing says one).
+pub type BodyColours = Vec<(String, Option<[u8; 3]>)>;
+
+/// The colour each valid body of a part is shown in (its own surface, else the one for every
+/// body, else the part's appearance or material), by name; `None` where nothing says one. What
+/// a STEP file of the part carries as the colour of each body. Colours on single faces are not
+/// in it.
+pub fn body_colours(s: &mut Session, doc: Option<&str>) -> Result<BodyColours, CommandError> {
+    let (id, built) = rebuilt(s, doc)?;
+    let model = &s.entry(Some(&id))?.1.doc.model;
+    let look = part_look(model);
+    let body_map = model
+        .get("surfaces")
+        .and_then(|v| v.get("body"))
+        .and_then(Value::as_object);
+    Ok(body_names(&built)
+        .into_iter()
+        .map(|n| {
+            let own = body_map
+                .and_then(|m| m.get(n.as_str()).or_else(|| m.get("*")))
+                .and_then(read_surface);
+            let colour = ap::effective(&look, own.as_ref(), None).colour;
+            (n, colour)
+        })
+        .collect())
 }
 
 fn read_surface(v: &Value) -> Option<Surface> {

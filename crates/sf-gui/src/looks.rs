@@ -80,86 +80,110 @@ impl Shell {
             .map(|d| d.material.clone())
             .unwrap_or_default();
         let mut chosen: Option<(String, Option<f64>)> = None;
-        self.centred(egui::Window::new("Material"))
-            .open(&mut open)
-            .collapsible(false)
-            .default_width(320.0)
-            .show(ctx, |ui| {
-                if target.is_none() {
-                    ui.label("Open a part to choose what it is made of.");
-                    return;
-                }
-                let f = ui
-                    .add(egui::TextEdit::singleline(&mut self.material_filter).hint_text("Search"));
-                f.widget_info(|| {
-                    WidgetInfo::labeled(WidgetType::TextEdit, true, "Search materials")
-                });
-                let q = self.material_filter.to_lowercase();
-                egui::ScrollArea::vertical()
-                    .max_height(300.0)
-                    .show(ui, |ui| {
-                        let mut category = "";
-                        for m in MATERIALS.iter().filter(|m| {
-                            q.is_empty()
-                                || m.name.to_lowercase().contains(&q)
-                                || m.category.to_lowercase().contains(&q)
-                        }) {
-                            if m.category != category {
-                                category = m.category;
-                                ui.label(RichText::new(category).weak());
-                            }
-                            let text = format!("{}   {:.2} g/cm³", m.name, m.density);
-                            let r = ui.selectable_label(current == m.name, text.as_str());
-                            r.widget_info(|| {
-                                WidgetInfo::selected(
-                                    WidgetType::SelectableLabel,
-                                    true,
-                                    current == m.name,
-                                    format!("{} {:.2} g/cm³", m.name, m.density),
-                                )
-                            });
-                            if r.clicked() {
-                                chosen = Some((m.name.to_owned(), None));
-                            }
+        let mut open_library = false;
+        let head = crate::dialogshell::Head::new("Material")
+            .purpose(crate::dialogshell::purpose_of("Material"))
+            .closable();
+        // (kept whole in a low window: at 125 and 150 % in 1280x720 it is taller than the view,
+        // so the list gives up what the rest of the window needs: search, Materials..., own)
+        let list_high = (self.centred_body_room(ctx) - 150.0).clamp(120.0, 300.0);
+        let win = self
+            .centred_fitting(
+                ctx,
+                egui::Window::new("Material"),
+                egui::Id::new("Material"),
+            )
+            .default_width(320.0);
+        let shown = crate::dialogshell::show(ctx, egui::Id::new("Material"), win, &head, |ui| {
+            if target.is_none() {
+                ui.label("Open a part to choose what it is made of.");
+                return;
+            }
+            let f =
+                ui.add(egui::TextEdit::singleline(&mut self.material_filter).hint_text("Search"));
+            f.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Search materials"));
+            let q = self.material_filter.to_lowercase();
+            egui::ScrollArea::vertical()
+                .max_height(list_high)
+                .show(ui, |ui| {
+                    let mut category = "";
+                    for m in MATERIALS.iter().filter(|m| {
+                        q.is_empty()
+                            || m.name.to_lowercase().contains(&q)
+                            || m.category.to_lowercase().contains(&q)
+                    }) {
+                        if m.category != category {
+                            category = m.category;
+                            ui.label(RichText::new(category).weak());
                         }
-                    });
-                ui.separator();
-                ui.label(RichText::new("Your own").weak());
-                ui.horizontal(|ui| {
-                    let n = ui.add(
-                        egui::TextEdit::singleline(&mut self.custom_material.0)
-                            .desired_width(120.0)
-                            .hint_text("name"),
-                    );
-                    n.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::TextEdit, true, "Own material name")
-                    });
-                    let d = ui.add(
-                        egui::TextEdit::singleline(&mut self.custom_material.1)
-                            .desired_width(70.0)
-                            .hint_text("g/cm³"),
-                    );
-                    d.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::TextEdit, true, "Own material density")
-                    });
-                    let density = self
-                        .custom_material
-                        .1
-                        .trim()
-                        .replace(',', ".")
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|d| d.is_finite() && *d >= 0.0);
-                    let can = !self.custom_material.0.trim().is_empty() && density.is_some();
-                    let b = ui.add_enabled(can, egui::Button::new("Use"));
-                    b.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, can, "Use own material")
-                    });
-                    if b.clicked() {
-                        chosen = Some((self.custom_material.0.trim().to_owned(), density));
+                        let text = format!("{}   {:.2} g/cm³", m.name, m.density);
+                        let r = ui.selectable_label(current == m.name, text.as_str());
+                        r.widget_info(|| {
+                            WidgetInfo::selected(
+                                WidgetType::SelectableLabel,
+                                true,
+                                current == m.name,
+                                format!("{} {:.2} g/cm³", m.name, m.density),
+                            )
+                        });
+                        if r.clicked() {
+                            chosen = Some((m.name.to_owned(), None));
+                        }
                     }
                 });
+            let mut library = false;
+            if crate::tips::button(
+                ui,
+                "Materials...",
+                Some("Open the Materials window"),
+                "Materials",
+                None,
+            )
+            .clicked()
+            {
+                library = true;
+            }
+            if library {
+                self.materials_open = true;
+                open_library = true;
+            }
+            crate::dialogshell::section(ui, "Your own");
+            ui.horizontal(|ui| {
+                let n = ui.add(
+                    egui::TextEdit::singleline(&mut self.custom_material.0)
+                        .desired_width(120.0)
+                        .hint_text("name"),
+                );
+                n.widget_info(|| {
+                    WidgetInfo::labeled(WidgetType::TextEdit, true, "Own material name")
+                });
+                let d = ui.add(
+                    egui::TextEdit::singleline(&mut self.custom_material.1)
+                        .desired_width(70.0)
+                        .hint_text("g/cm³"),
+                );
+                d.widget_info(|| {
+                    WidgetInfo::labeled(WidgetType::TextEdit, true, "Own material density")
+                });
+                let density = self
+                    .custom_material
+                    .1
+                    .trim()
+                    .replace(',', ".")
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|d| d.is_finite() && *d >= 0.0);
+                let can = !self.custom_material.0.trim().is_empty() && density.is_some();
+                let why = (!can).then_some("Type a name and a density first.");
+                let name = Some("Use own material");
+                if crate::tips::button(ui, "Use", name, "material:Use own", why).clicked() {
+                    chosen = Some((self.custom_material.0.trim().to_owned(), density));
+                }
             });
+        });
+        if shown.closed || open_library {
+            open = false;
+        }
         if let (Some((name, density)), Some(doc)) = (chosen, target) {
             let mut args = json!({"doc": doc, "material": name});
             if let Some(d) = density {

@@ -93,6 +93,73 @@ impl Shape {
         })
     }
 
+    /// [`Shape::face_eval`] at many places at once: the same numbers, place by place, in one
+    /// call into the kernel (the face's surface is set up once where that changes no bit of the
+    /// answer).
+    pub fn face_eval_many(&self, uv: &[[f64; 2]]) -> Result<Vec<FaceEval>, KernelError> {
+        let flat: Vec<f64> = uv.iter().flatten().copied().collect();
+        let r = ffi::face_eval_many(self.raw(), &flat)?;
+        if r.len() != uv.len() * 13 {
+            return Err(KernelError(
+                "the kernel answered with too few numbers".to_owned(),
+            ));
+        }
+        Ok(r.as_chunks::<13>()
+            .0
+            .iter()
+            .map(|a| FaceEval {
+                point: [a[0], a[1], a[2]],
+                du: [a[3], a[4], a[5]],
+                dv: [a[6], a[7], a[8]],
+                normal: [a[9], a[10], a[11]],
+                singular: a[12] != 0.0,
+            })
+            .collect())
+    }
+
+    /// [`Shape::face_project`] of many points at once: the same answer point by point, None
+    /// where `face_project` fails.
+    pub fn face_project_many(
+        &self,
+        points: &[[f64; 3]],
+    ) -> Result<Vec<Option<FaceProjection>>, KernelError> {
+        let flat: Vec<f64> = points.iter().flatten().copied().collect();
+        let r = ffi::face_project_many(self.raw(), &flat)?;
+        if r.len() != points.len() * 6 {
+            return Err(KernelError(
+                "the kernel answered with too few numbers".to_owned(),
+            ));
+        }
+        Ok(r.as_chunks::<6>()
+            .0
+            .iter()
+            .map(|a| {
+                (!a.iter().all(|x| x.is_nan())).then_some(FaceProjection {
+                    u: a[0],
+                    v: a[1],
+                    distance: a[2],
+                    point: [a[3], a[4], a[5]],
+                })
+            })
+            .collect())
+    }
+
+    /// [`Shape::contains_point`] of many points of a planar face at once (the face's classifier
+    /// is made once).
+    pub fn face_contains_many(&self, points: &[[f64; 3]]) -> Result<Vec<bool>, KernelError> {
+        let flat: Vec<f64> = points.iter().flatten().copied().collect();
+        let r = ffi::face_contains_many(self.raw(), &flat)?;
+        Ok(r.iter().map(|&b| b != 0).collect())
+    }
+
+    /// For many places (u, v) of a face: whether each lies inside the face's trimmed area, not
+    /// on its boundary nor outside it, by the face's classifier.
+    pub fn face_inside_uv_many(&self, uv: &[[f64; 2]]) -> Result<Vec<bool>, KernelError> {
+        let flat: Vec<f64> = uv.iter().flatten().copied().collect();
+        let r = ffi::face_inside_uv_many(self.raw(), &flat)?;
+        Ok(r.iter().map(|&b| b != 0).collect())
+    }
+
     /// Whether a face lies on a plane.
     pub fn face_is_planar(&self) -> Result<bool, KernelError> {
         Ok(self.surface_type()? == SurfaceType::Plane)

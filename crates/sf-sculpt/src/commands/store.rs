@@ -5,6 +5,11 @@
 //! sculpts, each in its document form (frame, resolution, layers with their strokes). Because
 //! it sits inside the document, undo and redo carry it, a save writes it, and a file without
 //! the member simply has no sculpts.
+//!
+//! In memory the member is kept as the typed [`Store`] (see `sf_core::extra`): a command reads
+//! and changes the typed store, and the JSON is made from it only when something asks for the
+//! JSON (a save). A store read from a file is parsed once, by the first command that looks at
+//! it. The copies of the document an undo step keeps share the store until it changes.
 
 use crate::export::Mesh;
 use crate::frame::{BoxFrame, CylinderFrame, FrameSpec, SphereFrame};
@@ -15,6 +20,7 @@ use serde_json::{Value, json};
 use sf_core::command::CommandError;
 use sf_core::model::Document as Doc;
 use sf_core::session::Session;
+use std::sync::Arc;
 
 /// The name of the member in the document's extra map.
 pub const MEMBER: &str = "sculpt.json";
@@ -58,39 +64,49 @@ fn bad_data(detail: impl std::fmt::Display) -> CommandError {
 }
 
 impl Store {
-    /// The sculpts a document holds (none when it has no member).
-    pub fn read(doc: &Doc) -> Result<Store, CommandError> {
-        let Some(value) = doc.extra.get(MEMBER) else {
-            return Ok(Store::default());
+    /// The sculpts a document holds (none when it has no member), shared with the document:
+    /// nothing is copied or parsed again.
+    pub fn shared(doc: &Doc) -> Result<Arc<Store>, CommandError> {
+        let Some(read) = doc.extra.typed::<Store>(MEMBER) else {
+            return Ok(Arc::new(Store::default()));
         };
-        let store: Store = serde_json::from_value(value.clone()).map_err(bad_data)?;
-        if store.version > STORE_VERSION {
+        let store = read.map_err(bad_data)?;
+        store.check()?;
+        Ok(store)
+    }
+
+    /// The sculpts a document holds (none when it has no member), as a copy to change.
+    pub fn read(doc: &Doc) -> Result<Store, CommandError> {
+        Store::shared(doc).map(Arc::unwrap_or_clone)
+    }
+
+    fn check(&self) -> Result<(), CommandError> {
+        if self.version > STORE_VERSION {
             return Err(bad_data(format!(
                 "version {} is newer than {STORE_VERSION}",
-                store.version
+                self.version
             )));
         }
-        for e in &store.sculpts {
+        for e in &self.sculpts {
             if e.sculpt.n == 0 {
                 return Err(bad_data(format!("sculpt `{}` has resolution zero", e.name)));
             }
         }
-        Ok(store)
+        Ok(())
     }
 
     /// Put the sculpts back; a document without any has no member at all.
     pub fn write(&self, doc: &mut Doc) -> Result<(), CommandError> {
+        self.clone().put(doc)
+    }
+
+    /// As `write`, without a copy.
+    pub fn put(self, doc: &mut Doc) -> Result<(), CommandError> {
         if self.sculpts.is_empty() {
             doc.extra.shift_remove(MEMBER);
             return Ok(());
         }
-        let value = serde_json::to_value(self).map_err(|e| {
-            CommandError::new(
-                "internal_error",
-                format!("The sculpt cannot be stored: {e}"),
-            )
-        })?;
-        doc.extra.insert(MEMBER.to_owned(), value);
+        doc.extra.insert_typed(MEMBER.to_owned(), self);
         Ok(())
     }
 
@@ -141,11 +157,15 @@ pub fn edit<R>(
     f: impl FnOnce(&mut Entry) -> Result<R, CommandError>,
 ) -> Result<R, CommandError> {
     let d = s.document_mut(doc)?;
-    let mut store = Store::read(d)?;
-    let at = store.find(sculpt)?;
-    let r = f(&mut store.sculpts[at])?;
-    store.write(d)?;
-    Ok(r)
+    let at = Store::shared(d)?.find(sculpt)?;
+    // the store is changed where it is kept: the copies of the document (the state before the
+    // command, the undo steps) keep the version they share
+    let store = d
+        .extra
+        .typed_mut::<Store>(MEMBER)
+        .ok_or_else(|| bad_data("the sculpts went while they were changed"))?
+        .map_err(bad_data)?;
+    f(&mut store.sculpts[at])
 }
 
 /// The frame and skin of one sculpt: made from the document for a box, cylinder or sphere, and
@@ -158,25 +178,29 @@ pub fn rig_for(
     let id = s.resolve(doc)?;
     let (name, light) = {
         let (_, entry) = s.entry(Some(&id))?;
-        let store = Store::read(&entry.doc)?;
+        let store = Store::shared(&entry.doc)?;
         let at = store.find(sculpt)?;
         let e = &store.sculpts[at];
-        let light = Sculpt {
-            layers: Vec::new(),
-            ..e.sculpt.clone()
-        };
-        (e.name.clone(), light)
+        (e.name.clone(), without_layers(&e.sculpt))
     };
     rig_of(s, &id, &name, &light)
 }
 
+/// A sculpt without its layers (what a rig is made from), made without copying the layers.
+fn without_layers(sc: &Sculpt) -> Sculpt {
+    Sculpt {
+        version: sc.version,
+        frame: sc.frame,
+        n: sc.n,
+        layers: Vec::new(),
+        brep: sc.brep.clone(),
+        rest: sc.rest,
+    }
+}
+
 /// The rig of an entry already read from a document.
 pub fn rig_of_entry(s: &mut Session, doc: &str, e: &Entry) -> Result<Rig, CommandError> {
-    let light = Sculpt {
-        layers: Vec::new(),
-        ..e.sculpt.clone()
-    };
-    rig_of(s, doc, &e.name, &light)
+    rig_of(s, doc, &e.name, &without_layers(&e.sculpt))
 }
 
 /// As `edit`, with the rig of the sculpt. On a body the offsets whose place has gone are
@@ -188,13 +212,24 @@ pub fn edit_rig<R>(
     f: impl FnOnce(&mut Entry, &Rig) -> Result<R, CommandError>,
 ) -> Result<R, CommandError> {
     let rig = rig_for(s, doc, sculpt)?;
+    edit_on(s, doc, sculpt, &rig, f)
+}
+
+/// As `edit_rig`, with a rig the caller has made already.
+pub fn edit_on<R>(
+    s: &mut Session,
+    doc: Option<&str>,
+    sculpt: Option<&str>,
+    rig: &Rig,
+    f: impl FnOnce(&mut Entry, &Rig) -> Result<R, CommandError>,
+) -> Result<R, CommandError> {
     edit(s, doc, sculpt, |e| {
         if rig.is_body() {
             for l in &mut e.sculpt.layers {
                 l.update_loose(&rig.skin, &*rig.frame);
             }
         }
-        f(e, &rig)
+        f(e, rig)
     })
 }
 
@@ -206,7 +241,7 @@ pub fn look<R>(
     f: impl FnOnce(&Entry) -> Result<R, CommandError>,
 ) -> Result<R, CommandError> {
     let (_, entry) = s.entry(doc)?;
-    let store = Store::read(&entry.doc)?;
+    let store = Store::shared(&entry.doc)?;
     let at = store.find(sculpt)?;
     f(&store.sculpts[at])
 }
@@ -345,15 +380,31 @@ pub fn layer_json(l: &Layer, rig: &Rig) -> Value {
 /// The short description of a sculpt every answer carries.
 pub fn summary(name: &str, sc: &Sculpt, rig: &Rig) -> Value {
     let mesh = mesh_of(sc, rig);
-    json!({
+    summary_of(name, sc, rig, mesh.triangles.len(), mesh.signed_volume())
+}
+
+/// As `summary`, with the number of triangles and the volume already known (a brush command
+/// keeps them up to date, see `live`).
+pub fn summary_of(name: &str, sc: &Sculpt, rig: &Rig, triangles: usize, volume: f64) -> Value {
+    let mut out = json!({
         "sculpt": name,
         "frame": frame_json(sc),
         "resolution": sc.n,
         "anchors": rig.skin.len(),
-        "triangles": mesh.triangles.len(),
-        "volume": mesh.signed_volume(),
+        "triangles": triangles,
+        "volume": volume,
         "layers": sc.layers.iter().map(|l| layer_json(l, rig)).collect::<Vec<_>>(),
-    })
+    });
+    // a skin over bodies that touch is one skin over their union: say which bodies it covers
+    let covers = rig.frame.covers();
+    if !covers.is_empty() {
+        out["covers"] = json!(covers);
+    }
+    let not_fused = rig.frame.not_fused();
+    if !not_fused.is_empty() {
+        out["not_fused"] = json!(not_fused);
+    }
+    out
 }
 
 /// A number that must be above zero and finite.
@@ -454,7 +505,10 @@ pub fn place(
             }
         }
         (None, Some(p)) => {
-            let q = rig.frame.param_of(finite3("point", p)?);
+            // the point is on the shape as it is seen: a part pulled away from the frame is
+            // found where it came from (see `pick`)
+            let q =
+                crate::pick::frame_place(&rig.skin, &*rig.frame, &sc.layers, finite3("point", p)?);
             if rig.frame.exists_at(q) {
                 Ok(q)
             } else {

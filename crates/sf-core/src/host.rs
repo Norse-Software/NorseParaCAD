@@ -85,6 +85,12 @@ pub struct SessionHost {
 /// The origin of a command nobody said anything about.
 pub const LOCAL: &str = "local";
 
+/// The origin of the commands the person's own window gives. What the person chose in the
+/// window (a file in its file dialog) is theirs to choose, so it is not kept to the project
+/// folder the way an agent's commands are (see [`Session::resolve_path`]). Only the window
+/// uses it: an agent is `agent#N` (over the socket) or `mcp` (over stdio).
+pub const PERSON: &str = "gui";
+
 fn diff(before: &SessionSnapshot, after: &SessionSnapshot) -> Vec<DocChange> {
     let mut out = Vec::new();
     for (id, generation, dirty) in &after.docs {

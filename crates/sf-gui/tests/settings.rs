@@ -17,6 +17,19 @@ fn settings_are_written_and_read_back_and_damage_means_the_defaults() {
     let s = Settings {
         ui_scale: 1.5,
         dark: false,
+        look: sf_gui::theme::Look::Navy,
+        layout: sf_gui::theme::Layout::Floating,
+        panels: serde_json::json!({"main": {"tabs": ["View"], "active": 0}, "windows": []}),
+        cards: {
+            let mut c = sf_gui::floating::Cards::default();
+            c.model.rect = Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::pos2(12.0, 150.0),
+                eframe::egui::vec2(240.0, 380.0),
+            ));
+            c.properties.collapsed = true;
+            c.agent.docked = true;
+            c
+        },
         edition: ribbon::Edition::Basic,
         show_edges: false,
         wire: sf_viewport::WireMode::WireOnly,
@@ -32,11 +45,22 @@ fn settings_are_written_and_read_back_and_damage_means_the_defaults() {
             .unwrap();
             k
         },
+        ribbon: {
+            let mut r = sf_gui::ribboncustom::RibbonCustom::default();
+            r.hide("Coil").unwrap();
+            r.add_quick("Fillet").unwrap();
+            r
+        },
         show_print: true,
         radial_menu: false,
+        radial_opening: sf_gui::quickmenu::Opening::Hold,
         sketch_snap: true,
         sketch_show_grid: false,
         sketch_free_colour: false,
+        sketch_formulas: false,
+        sketch_infer: false,
+        sketch_if_over: sf_gui::overconstrain::IfOver::Ask,
+        popup: sf_gui::messages::Popup::ErrorsOnly,
         sections: {
             let mut o = sf_gui::settings::Sections::default();
             o.set_open("Keys", true);
@@ -46,6 +70,34 @@ fn settings_are_written_and_read_back_and_damage_means_the_defaults() {
     };
     assert!(s.save(&path));
     assert_eq!(Settings::load(&path), s);
+    // the look and the layout are words in the file; an old file without them gets Frost and the
+    // classic layout, a word that is none of them leaves the default
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"look\": \"navy\"") && text.contains("\"layout\": \"floating\""));
+    std::fs::write(&path, r#"{"dark": false, "look": "plaid", "layout": 3}"#).unwrap();
+    let old = Settings::load(&path);
+    assert_eq!(old.look, sf_gui::theme::Look::Frost);
+    assert_eq!(old.layout, sf_gui::theme::Layout::Classic);
+    // every look reads back from its word; files written before Rose (frost, navy or no look)
+    // load as they did, and Rose is kept as "rose"
+    for look in sf_gui::theme::Look::ALL {
+        std::fs::write(&path, format!(r#"{{"look": "{}"}}"#, look.key())).unwrap();
+        assert_eq!(Settings::load(&path).look, look);
+    }
+    std::fs::write(&path, r#"{"dark": true}"#).unwrap();
+    assert_eq!(Settings::load(&path).look, sf_gui::theme::Look::Frost);
+    let rose = Settings {
+        look: sf_gui::theme::Look::Rose,
+        ..s.clone()
+    };
+    assert!(rose.save(&path));
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("\"look\": \"rose\"")
+    );
+    assert_eq!(Settings::load(&path), rose);
+    assert!(s.save(&path));
     // the wire mode is a word in the file, and a word that is no mode leaves it as it was
     assert!(
         std::fs::read_to_string(&path)
@@ -57,10 +109,16 @@ fn settings_are_written_and_read_back_and_damage_means_the_defaults() {
     assert!(text.contains("\"sketch_snap\": true"));
     assert!(text.contains("\"sketch_show_grid\": false"));
     assert!(text.contains("\"sketch_free_colour\": false"));
-    // an old file without them gives the defaults: snap off, grid shown, free colour on
+    assert!(text.contains("\"sketch_infer\": false"));
+    // P2 error UX: what pops up, and what an over-constraining dimension becomes
+    assert!(text.contains("\"popup\": \"errors\""));
+    assert!(text.contains("\"sketch_if_over\": \"ask\""));
+    // an old file without them gives the defaults: snap off, grid shown, free colour on,
+    // constraints inferred while drawing
     std::fs::write(&path, r#"{"dark": false}"#).unwrap();
     let old = Settings::load(&path);
     assert!(!old.sketch_snap && old.sketch_show_grid && old.sketch_free_colour);
+    assert!(old.sketch_infer);
     assert!(s.save(&path));
     // the open sections of the Settings window are names in the file; unknown names are left out
     let text = std::fs::read_to_string(&path).unwrap();

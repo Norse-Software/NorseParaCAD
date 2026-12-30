@@ -76,7 +76,40 @@ fn the_sources_command_lists_every_standard_the_kinds_cite_with_an_allowed_licen
     ] {
         assert!(cited.contains(&std), "{std} is cited");
     }
-    assert_eq!(sources.len(), 21 + 7, "{cited:?}");
+    // and the 19 standards of the kinds of P2, ISO 898-1 for the property classes, and the
+    // second source the rows were compared with (cross-check only)
+    for std in [
+        "ISO 7380-1",
+        "ISO 1207",
+        "ISO 1580",
+        "ISO 4026",
+        "ISO 4029",
+        "ISO 4033",
+        "ISO 7040",
+        "EN 1661",
+        "ISO 7090",
+        "ISO 7091",
+        "ISO 7092",
+        "ISO 7093-1",
+        "ISO 7094",
+        "DIN 127",
+        "DIN 976-1",
+        "DIN 938",
+        "DIN 835",
+        "ISO 8752",
+        "ISO 13337",
+        "ISO 898-1",
+    ] {
+        assert!(cited.contains(&std), "{std} is cited");
+    }
+    let check = sources
+        .iter()
+        .find(|x| x["id"] == "xcheck-open-tables")
+        .unwrap();
+    assert_eq!(check["use"], "cross-check only");
+    assert_eq!(check["licence"], "Apache-2.0");
+    assert!(check["rows"].as_u64().unwrap() > 300, "{check}");
+    assert_eq!(sources.len(), 21 + 7 + 20 + 1 + 5, "{cited:?}");
     let allowed = [
         "facts",
         "MIT",
@@ -95,16 +128,18 @@ fn the_sources_command_lists_every_standard_the_kinds_cite_with_an_allowed_licen
     // the bolt standards are used by their kind and by the series of lengths
     let iso4017 = sources.iter().find(|x| x["id"] == "iso4017").unwrap();
     assert_eq!(iso4017["kinds"], json!(["iso4017"]));
-    assert_eq!(iso4017["rows"], 11);
+    assert_eq!(iso4017["rows"], 25);
     assert_eq!(iso4017["series"], json!(["bolt_lengths"]));
     assert_eq!(iso4017["licence"], "facts");
     assert_eq!(iso4017["use"], "values re-keyed");
     let own = sources.iter().find(|x| x["id"] == "own").unwrap();
     assert_eq!(own["licence"], "MIT");
-    assert_eq!(own["series"], json!(["profile_lengths"]));
-    // every row there is, all unverified
-    assert!(all["rows"].as_u64().unwrap() > 250);
-    assert_eq!(all["rows"], all["unverified_rows"]);
+    assert_eq!(own["series"], json!(["profile_lengths", "rod_lengths"]));
+    // every row there is; those not compared with the second source are unverified
+    let rows = all["rows"].as_u64().unwrap();
+    let unverified = all["unverified_rows"].as_u64().unwrap();
+    assert!(rows > 600, "{rows}");
+    assert_eq!(rows - unverified, check["rows"].as_u64().unwrap());
 }
 
 #[test]
@@ -150,11 +185,28 @@ fn list_and_dimensions_say_the_source_and_that_the_row_is_unverified() {
     let (r, mut s) = setup();
     let list = ok(&r, &mut s, "catalog.list", json!({}));
     let kinds = list["kinds"].as_array().unwrap();
-    // the 21 kinds of the tables and the 8 generator kinds (whose source is the standard whose
+    // the 49 kinds of the tables and the 8 generator kinds (whose source is the standard whose
     // formulas they apply)
-    assert_eq!(kinds.len(), 21 + 8);
+    assert_eq!(kinds.len(), 49 + 8);
     for k in kinds {
-        assert_eq!(k["verified"], "unverified", "{}", k["id"]);
+        // the least checked of its sizes: cross-checked only when every size was
+        let flag = k["verified"].as_str().unwrap();
+        let all_checked = k["sources"].as_array().unwrap().len() == 2
+            && sf_standards::data::table(k["id"].as_str().unwrap()).is_some_and(|t| {
+                t.rows
+                    .iter()
+                    .all(|r| r.provenance.verified == "cross-checked")
+            });
+        assert_eq!(
+            flag,
+            if all_checked {
+                "cross-checked"
+            } else {
+                "unverified"
+            },
+            "{}",
+            k["id"]
+        );
         let first = k["sources"][0].as_str().unwrap();
         // a standard's source id is its designation, written small and without spaces
         let want = k["standard"]
@@ -170,12 +222,32 @@ fn list_and_dimensions_say_the_source_and_that_the_row_is_unverified() {
         "catalog.dimensions",
         json!({"kind": "ISO 4017", "size": "m8", "length": 30}),
     );
-    assert_eq!(d["verified"], "unverified");
-    assert_eq!(d["source"]["summary"], "ISO 4017 (values re-keyed)");
+    assert_eq!(d["verified"], "cross-checked");
+    assert_eq!(
+        d["source"]["summary"],
+        "ISO 4017 (values re-keyed), cross-checked with Independent open fastener tables"
+    );
     assert_eq!(d["source"]["licence"], "facts");
-    assert_eq!(d["source"]["checked"], "");
+    assert!(
+        d["source"]["checked"]
+            .as_str()
+            .unwrap()
+            .contains("s, k agree with xcheck-open-tables"),
+        "{d}"
+    );
     assert_eq!(d["source"]["sources"][0]["cites"], "ISO 4017");
-    assert_eq!(d["lengths_source"]["sources"].as_array().unwrap().len(), 4);
+    assert_eq!(d["source"]["sources"][1]["use"], "cross-check only");
+    // the bolt and screw standards whose lengths the series holds
+    assert_eq!(d["lengths_source"]["sources"].as_array().unwrap().len(), 11);
+    // a row the second source does not have stays unverified
+    let n = ok(
+        &r,
+        &mut s,
+        "catalog.dimensions",
+        json!({"kind": "iso7040", "size": "M8"}),
+    );
+    assert_eq!(n["verified"], "unverified");
+    assert_eq!(n["source"]["checked"], "");
     // the numbers are as before
     assert_eq!(d["dimensions"]["s"], 13.0);
     assert_eq!(d["dimensions"]["k"], 5.3);
@@ -205,11 +277,24 @@ fn a_made_part_carries_its_source_and_flag_in_its_properties() {
         "catalog.make",
         json!({"kind": "iso4032", "size": "M10"}),
     );
-    assert_eq!(made["verified"], "unverified");
-    assert_eq!(made["source"]["summary"], "ISO 4032 (values re-keyed)");
+    // (P2: the row was compared with the second source)
+    let summary = "ISO 4032 (values re-keyed), cross-checked with Independent open fastener tables";
+    assert_eq!(made["verified"], "cross-checked");
+    assert_eq!(made["source"]["summary"], summary);
     let doc = made["doc"].as_str().unwrap().to_owned();
     let model = s.entry(Some(&doc)).unwrap().1.doc.model.clone();
-    assert_eq!(model["properties"]["Source"], "ISO 4032 (values re-keyed)");
-    assert_eq!(model["properties"]["Verified"], "unverified");
+    assert_eq!(model["properties"]["Source"], summary);
+    assert_eq!(model["properties"]["Verified"], "cross-checked");
     assert_eq!(model["properties"]["Standard"], "ISO 4032");
+    // a row that was not compared says so
+    let made = ok(
+        &r,
+        &mut s,
+        "catalog.make",
+        json!({"kind": "iso7040", "size": "M10"}),
+    );
+    let doc = made["doc"].as_str().unwrap().to_owned();
+    let model = s.entry(Some(&doc)).unwrap().1.doc.model.clone();
+    assert_eq!(model["properties"]["Source"], "ISO 7040 (values re-keyed)");
+    assert_eq!(model["properties"]["Verified"], "unverified");
 }

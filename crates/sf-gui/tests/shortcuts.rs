@@ -3,6 +3,8 @@
 //! is changed by pressing the new one, two actions cannot share a key, what is changed is kept,
 //! and the About window carries the credit line.
 
+mod dialog_reach;
+
 use eframe::egui::{self, Key};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -88,6 +90,15 @@ fn two_actions_cannot_share_a_key_a_change_back_to_the_default_is_no_change_and_
     assert_eq!(back.keys, s.keys);
 }
 
+/// The Settings window scrolls its body (it is kept between the ribbon and the status bar, and
+/// holds the look, the Sketch section and the keys): a control is scrolled into sight first, as
+/// a person would, before it is clicked.
+/// (egui leaves a control scrolled wholly out of sight out of the accessibility tree: the wheel
+/// is turned over the window until it is there.)
+fn into_sight(h: &mut Harness<'static, App>, role: egui::accesskit::Role, label: &str) {
+    dialog_reach::reach_in(h, egui::Id::new("Settings"), Some(role), label);
+}
+
 fn window() -> Harness<'static, App> {
     let mut d = Doc::new("Part1.sforge", Kind::Part, vec![], vec![]);
     d.session = true;
@@ -112,8 +123,14 @@ fn a_key_does_its_action_and_a_changed_key_does_it_instead_of_the_old_one() {
     h.state_mut().shell.run_command("Settings");
     h.run_steps(3);
     // the list of keys is a section of its own, closed at first: its header opens it
+    dialog_reach::reach_in(&mut h, egui::Id::new("Settings"), None, "Keys");
     h.get_by_label("Keys").click();
     h.run_steps(5);
+    into_sight(
+        &mut h,
+        egui::accesskit::Role::Button,
+        "Key for New document",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Key for New document")
         .click();
     h.run_steps(3);
@@ -242,6 +259,7 @@ fn the_settings_window_changes_the_look_and_the_about_window_has_the_credit_line
     h.state_mut().shell.set_scale(1.5);
     h.run_steps(3);
     assert!((h.state().shell.settings().ui_scale - 1.5).abs() < 1e-6);
+    into_sight(&mut h, egui::accesskit::Role::Button, "SpaceMouse settings");
     h.get_by_role_and_label(egui::accesskit::Role::Button, "SpaceMouse settings")
         .click();
     h.run_steps(3);

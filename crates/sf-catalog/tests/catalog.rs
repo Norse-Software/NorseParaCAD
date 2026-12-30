@@ -80,6 +80,42 @@ fn chamfer_ring(d: f64, c: f64) -> f64 {
 /// What the groove of an external metric thread takes out of a shaft in one turn: the space
 /// between the ridges of the basic profile (root flat P/4 at the minor diameter d - 1.0825 P,
 /// 30 degree flanks), from the root to the shaft's surface, turned round the axis.
+/// A spherical cap of base diameter dk and height k.
+fn cap(dk: f64, k: f64) -> f64 {
+    let r = (dk * dk / 4.0 + k * k) / (2.0 * k);
+    PI * k * k * (3.0 * r - k) / 3.0
+}
+
+/// The area of a circle of radius r on one side of the line x = 0 and between y = -a and y = a
+/// (a strip of half-width a, the half of it with x > 0).
+fn half_strip(r: f64, a: f64) -> f64 {
+    a * (r * r - a * a).sqrt() + r * r * (a / r).asin()
+}
+
+/// What a hexagonal socket s across, t deep, cut down from the top of a spherical cap of base dk
+/// and height k takes out: the prism less the part of it above the dome, by summing over a fine
+/// grid of the hexagon (the dome is lower than the top away from the axis).
+fn socket_in_dome(dk: f64, k: f64, s: f64, t: f64) -> f64 {
+    let r = (dk * dk / 4.0 + k * k) / (2.0 * k);
+    let corner = s / 3f64.sqrt();
+    let n = 600;
+    let step = 2.0 * corner / f64::from(n);
+    let mut v = 0.0;
+    for i in 0..n {
+        for j in 0..n {
+            let x = -corner + (f64::from(i) + 0.5) * step;
+            let y = -corner + (f64::from(j) + 0.5) * step;
+            // inside the hexagon with corners on X: |y| <= s/2 and the slanted flats
+            if y.abs() > s / 2.0 || 3f64.sqrt() * x.abs() + y.abs() > 3f64.sqrt() * corner {
+                continue;
+            }
+            let drop = r - (r * r - x * x - y * y).sqrt();
+            v += (t - drop).max(0.0) * step * step;
+        }
+    }
+    v
+}
+
 fn space_per_turn(d: f64, p: f64) -> f64 {
     let r1 = (d - 1.0825 * p) / 2.0;
     let k = 2.0 * (PI / 6.0).tan();
@@ -119,10 +155,14 @@ fn bbox(made: &Value) -> ([f64; 3], [f64; 3]) {
 }
 
 fn assert_box(made: &Value, min: [f64; 3], max: [f64; 3], what: &str) {
+    assert_box_within(made, min, max, what, 1e-3);
+}
+
+fn assert_box_within(made: &Value, min: [f64; 3], max: [f64; 3], what: &str, tol: f64) {
     let (lo, hi) = bbox(made);
     for i in 0..3 {
         assert!(
-            (lo[i] - min[i]).abs() < 1e-3 && (hi[i] - max[i]).abs() < 1e-3,
+            (lo[i] - min[i]).abs() < tol && (hi[i] - max[i]).abs() < tol,
             "{what}: box {lo:?} {hi:?}, wanted {min:?} {max:?}"
         );
     }
@@ -151,14 +191,71 @@ fn expected(kind: &str, size: &str, l: f64) -> (f64, [f64; 3], [f64; 3]) {
                 - chamfer_ring(d, p);
             (v, [-dk / 2.0, -dk / 2.0, -l], [dk / 2.0, dk / 2.0, 0.0])
         }
-        "iso4032" | "iso4035" => {
+        "iso4032" | "iso4033" | "iso4035" | "iso7040" => {
             let (s, m) = (t.s.unwrap(), t.m.unwrap());
             let drill = Thread::find(size).unwrap().tap_drill;
             let v = hex_area(s) * m - cyl(drill, m);
             let e = s / 3f64.sqrt();
             (v, [-e, -s / 2.0, 0.0], [e, s / 2.0, m])
         }
-        "iso7089" => {
+        "en1661" => {
+            // a disc dc across and c thick under a hexagon m high
+            let (s, m, dc, c) = (t.s.unwrap(), t.m.unwrap(), t.dc.unwrap(), t.c.unwrap());
+            let drill = Thread::find(size).unwrap().tap_drill;
+            let v = cyl(dc, c) + hex_area(s) * (m - c) - cyl(drill, m);
+            (v, [-dc / 2.0, -dc / 2.0, 0.0], [dc / 2.0, dc / 2.0, m])
+        }
+        "din976-1" => {
+            let v = cyl(d, l) - 2.0 * chamfer_ring(d, p);
+            (v, [-d / 2.0, -d / 2.0, 0.0], [d / 2.0, d / 2.0, l])
+        }
+        "din938" | "din835" => {
+            let bm = t.bm.unwrap();
+            let v = cyl(d, l + bm) - 2.0 * chamfer_ring(d, p);
+            (v, [-d / 2.0, -d / 2.0, -bm], [d / 2.0, d / 2.0, l])
+        }
+        "iso7380-1" => {
+            let (dk, k, sk, tk) = (t.dk.unwrap(), t.k.unwrap(), t.s.unwrap(), t.t.unwrap());
+            let v = cap(dk, k) + cyl(d, l) - socket_in_dome(dk, k, sk, tk) - chamfer_ring(d, p);
+            // the socket takes the top of the dome away: the highest point left is on the dome
+            // over the middle of a socket flat, s / 2 from the axis
+            let r = ((dk / 2.0).powi(2) + k * k) / (2.0 * k);
+            let top = k - r + (r * r - (sk / 2.0).powi(2)).sqrt();
+            (v, [-dk / 2.0, -dk / 2.0, -l], [dk / 2.0, dk / 2.0, top])
+        }
+        "iso1207" | "iso1580" => {
+            // a cylinder head with a slot n wide and t deep across it
+            let (dk, k, n, tk) = (t.dk.unwrap(), t.k.unwrap(), t.n.unwrap(), t.t.unwrap());
+            let slot = 2.0 * half_strip(dk / 2.0, n / 2.0) * tk;
+            let v = cyl(dk, k) + cyl(d, l) - slot - chamfer_ring(d, p);
+            (v, [-dk / 2.0, -dk / 2.0, -l], [dk / 2.0, dk / 2.0, k])
+        }
+        "iso4026" | "iso4029" => {
+            // the socket from the top, the point chamfered down to dp at 45 degrees, and for a
+            // cup point a cone a quarter of dp across and deep
+            let (sk, tk, dp) = (t.s.unwrap(), t.t.unwrap(), t.dp.unwrap());
+            let mut v = cyl(d, l) - hex_area(sk) * tk - chamfer_ring(d, (d - dp) / 2.0);
+            if kind == "iso4029" {
+                v -= PI * (dp / 4.0).powi(2) * (dp / 4.0) / 3.0;
+            }
+            (v, [-d / 2.0, -d / 2.0, -l], [d / 2.0, d / 2.0, 0.0])
+        }
+        "din127" => {
+            // a flat ring d1 to d1 + 2 b, h thick, with a gap h wide on the +X side
+            let (d1, b, h) = (t.d1.unwrap(), t.b.unwrap(), t.h.unwrap());
+            let outer = d1 + 2.0 * b;
+            // the gap is h wide (y from -h/2 to h/2) on the x > 0 side only, through all h
+            let gap = (half_strip(outer / 2.0, h / 2.0) - half_strip(d1 / 2.0, h / 2.0)) * h;
+            let v = (cyl(outer, h) - cyl(d1, h)) - gap;
+            // the gap is on +X: the ring still reaches -outer/2 on X, and +/- outer/2 on Y
+            let x_max = ((outer / 2.0).powi(2) - (h / 2.0).powi(2)).sqrt();
+            (
+                v,
+                [-outer / 2.0, -outer / 2.0, 0.0],
+                [x_max, outer / 2.0, h],
+            )
+        }
+        "iso7089" | "iso7090" | "iso7091" | "iso7092" | "iso7093-1" | "iso7094" => {
             let (d1, d2, h) = (t.d1.unwrap(), t.d2.unwrap(), t.h.unwrap());
             let v = cyl(d2, h) - cyl(d1, h);
             (v, [-d2 / 2.0, -d2 / 2.0, 0.0], [d2 / 2.0, d2 / 2.0, h])
@@ -197,14 +294,35 @@ fn every_kind_in_every_size_and_length_builds_one_solid_of_the_right_volume_and_
                     got > 0.0 && near(got, want, 5e-3),
                     "{what}: {got} against {want}"
                 );
-                assert_box(&made, min, max, &what);
+                // the box of a sphere's face cut by the socket is not drawn tight by the
+                // kernel: a few thousandths over (the top it is checked against is 0.1 to 0.6
+                // under the head height, so the cut is still seen)
+                let tol = if k.id == "iso7380-1" { 0.01 } else { 1e-3 };
+                assert_box_within(&made, min, max, &what, tol);
                 s.close_document(made["doc"].as_str().unwrap());
                 count += 1;
             }
         }
     }
-    // 4 kinds with lengths x 11 or 9 sizes x 3 lengths, 3 without x 11 sizes
-    assert_eq!(count, (11 + 11 + 11 + 9) * 3 + 3 * 11);
+    // every size of every kind: three lengths of those made in lengths, one part of the others
+    // (P2 grew the tables from 7 kinds and 75 sizes to these)
+    let want: usize = fasteners::kinds()
+        .iter()
+        .map(|k| {
+            fasteners::sizes(k.id)
+                .iter()
+                .map(|z| {
+                    if fasteners::lengths(k.id, z).is_empty() {
+                        1
+                    } else {
+                        3
+                    }
+                })
+                .sum::<usize>()
+        })
+        .sum();
+    assert_eq!(count, want);
+    assert!(count > 650, "{count} parts made");
 }
 
 #[test]
@@ -490,9 +608,9 @@ fn the_list_is_filtered_by_group_standard_size_and_words() {
     let (r, mut s) = setup();
     let list = |s: &mut Session, args: Value| ok(&run(&r, s, "catalog.list", args)).clone();
     let all = list(&mut s, json!({}));
-    // 7 fasteners, then 14 other standard parts (tests/parts.rs), then the 8 generator kinds
-    // made from parameters (tests/generators.rs; P1)
-    assert_eq!(ids_of(&all).len(), 7 + 14 + 8);
+    // 24 fasteners (7 of P0, 17 of P2), then 25 other standard parts (tests/parts.rs; 9 of them
+    // wave 3), then the 8 generator kinds made from parameters (tests/generators.rs; P1)
+    assert_eq!(ids_of(&all).len(), 24 + 25 + 8);
     assert_eq!(
         all["groups"],
         json!([
@@ -501,7 +619,7 @@ fn the_list_is_filtered_by_group_standard_size_and_words() {
         ])
     );
     assert_eq!(
-        ids_of(&all)[..7],
+        ids_of(&all)[..24],
         fasteners::kinds()
             .iter()
             .map(|k| k.id.to_owned())
@@ -520,7 +638,7 @@ fn the_list_is_filtered_by_group_standard_size_and_words() {
     assert_eq!(m8["lengths"][0], 16.0);
     assert_eq!(
         ids_of(&list(&mut s, json!({"group": "nuts"}))),
-        ["iso4032", "iso4035"]
+        ["iso4032", "iso4033", "iso4035", "iso7040", "en1661"]
     );
     assert_eq!(
         ids_of(&list(&mut s, json!({"standard": "ISO 4762"}))),
@@ -532,21 +650,48 @@ fn the_list_is_filtered_by_group_standard_size_and_words() {
     assert_eq!(sizes_of(&m30, "iso4017"), ["M30"]);
     // words: a size and a word of the name
     let q = list(&mut s, json!({"query": "M8 hex"}));
-    assert_eq!(ids_of(&q), ["iso4017", "iso4014", "iso4032", "iso4035"]);
+    assert_eq!(
+        ids_of(&q),
+        [
+            "iso4017", "iso4014", "iso4032", "iso4033", "iso4035", "en1661"
+        ]
+    );
     for id in ids_of(&q) {
         assert_eq!(sizes_of(&q, &id), ["M8"]);
     }
     // a number of a standard, in any case
     let q = list(&mut s, json!({"query": "4762"}));
     assert_eq!(ids_of(&q), ["iso4762"]);
-    assert_eq!(sizes_of(&q, "iso4762").len(), 11);
+    assert_eq!(sizes_of(&q, "iso4762").len(), 20);
     assert_eq!(
         ids_of(&list(&mut s, json!({"query": "WASHER"}))),
-        ["iso7089"]
+        [
+            "iso7089",
+            "iso7090",
+            "iso7091",
+            "iso7092",
+            "iso7093-1",
+            "iso7094",
+            "din127"
+        ]
     );
-    // a size and a length: only what is made 20 long in M6 (ISO 4014 M6 starts at 30)
+    // a size and a length: only what is made 20 long in M6 (ISO 4014 M6 starts at 30, threaded
+    // rod at 50)
     let q = list(&mut s, json!({"query": "m6x20"}));
-    assert_eq!(ids_of(&q), ["iso4017", "iso4762", "iso10642"]);
+    assert_eq!(
+        ids_of(&q),
+        [
+            "iso4017",
+            "din938",
+            "iso4762",
+            "iso10642",
+            "iso7380-1",
+            "iso1207",
+            "iso1580",
+            "iso4026",
+            "iso4029"
+        ]
+    );
     assert_eq!(q["kinds"][0]["sizes"][0]["lengths"], json!([20.0]));
     // words that fit nothing
     assert!(ids_of(&list(&mut s, json!({"query": "hex rivet"}))).is_empty());
@@ -577,6 +722,106 @@ fn the_dimensions_are_read_from_the_tables() {
     .clone();
     // b = 2 x 20 + 12 between 125 and 200 long
     assert_eq!(d["thread_length"], 52.0);
+}
+
+#[test]
+fn older_numbers_and_common_names_find_their_kinds() {
+    let (r, mut s) = setup();
+    let mut list = |args: Value| ids_of(ok(&run(&r, &mut s, "catalog.list", args)));
+    // the DIN numbers the ISO standards replaced, as a standard and as words
+    assert_eq!(list(json!({"standard": "DIN 933"})), ["iso4017"]);
+    assert_eq!(list(json!({"standard": "din 912"})), ["iso4762"]);
+    assert_eq!(list(json!({"query": "DIN 912"})), ["iso4762"]);
+    assert_eq!(list(json!({"query": "DIN 934 M10"})), ["iso4032"]);
+    // a common name and a size
+    assert_eq!(list(json!({"query": "grub M5"})), ["iso4026", "iso4029"]);
+    assert!(list(json!({"query": "stud M12"})).contains(&"din938".to_owned()));
+    // the alias is listed with the kind
+    let q = ok(&run(
+        &r,
+        &mut s,
+        "catalog.list",
+        json!({"standard": "iso4762"}),
+    ))
+    .clone();
+    let aliases = q["kinds"][0]["aliases"].as_array().unwrap();
+    assert!(aliases.contains(&json!("DIN 912")), "{aliases:?}");
+    assert_eq!(
+        q["kinds"][0]["property_classes"],
+        json!(["8.8", "10.9", "12.9"])
+    );
+}
+
+#[test]
+fn a_bolt_gives_the_strength_of_its_classes_and_a_part_keeps_its_class() {
+    let (r, mut s) = setup();
+    let d = ok(&run(
+        &r,
+        &mut s,
+        "catalog.dimensions",
+        json!({"kind": "iso4017", "size": "M12"}),
+    ))
+    .clone();
+    let st = d["strength"].as_array().unwrap();
+    let c88 = st.iter().find(|c| c["class"] == "8.8").unwrap();
+    // ISO 898-1: As of M12 is 84.3 mm2, the proof load of 8.8 is 48.9 kN, the least breaking
+    // load 67.4 kN (the oracle is the standard's own table, not our formula)
+    assert!(
+        (c88["stress_area"].as_f64().unwrap() - 84.3).abs() < 0.05,
+        "{c88}"
+    );
+    assert!(
+        (c88["proof_load_kn"].as_f64().unwrap() - 48.9).abs() < 0.1,
+        "{c88}"
+    );
+    assert!(
+        (c88["min_tensile_load_kn"].as_f64().unwrap() - 67.4).abs() < 0.1,
+        "{c88}"
+    );
+    assert_eq!(d["strength_source"]["licence"], "facts");
+    // a nut has no classes of ISO 898-1, and above M39 there is no strength
+    let nut = ok(&run(
+        &r,
+        &mut s,
+        "catalog.dimensions",
+        json!({"kind": "iso4032", "size": "M12"}),
+    ))
+    .clone();
+    assert!(nut.get("strength").is_none(), "{nut}");
+    let big = ok(&run(
+        &r,
+        &mut s,
+        "catalog.dimensions",
+        json!({"kind": "iso4014", "size": "M48"}),
+    ))
+    .clone();
+    assert!(big.get("strength").is_none(), "{big}");
+    // the class is kept in the part
+    let made = make(
+        &r,
+        &mut s,
+        json!({"kind": "iso4017", "size": "M8", "length": 30, "property_class": "10.9"}),
+    );
+    assert_eq!(ok(&made)["property_class"], "10.9");
+    // a class the kind is not made in, and a class for a nut, are refused with the classes there are
+    let before = s.ids().len();
+    let (code, msg, hint) = err(&run(
+        &r,
+        &mut s,
+        "catalog.make",
+        json!({"kind": "iso4017", "size": "M8", "length": 30, "property_class": "12.9"}),
+    ));
+    assert_eq!(code, "invalid_input");
+    assert!(msg.contains("12.9") && hint.contains("8.8"), "{msg} {hint}");
+    let (code, _, hint) = err(&run(
+        &r,
+        &mut s,
+        "catalog.make",
+        json!({"kind": "iso4032", "size": "M8", "property_class": "8.8"}),
+    ));
+    assert_eq!(code, "invalid_input");
+    assert!(hint.contains("Leave `property_class` out"), "{hint}");
+    assert_eq!(s.ids().len(), before);
 }
 
 fn param(r: &CommandRegistry, s: &mut Session, doc: &Value, name: &str) -> f64 {

@@ -4,7 +4,7 @@
 //! that text. OK sends `sketch.add_text` or `sketch.set_text`, which the sketch answers with the
 //! letters as closed loops (see `sf-sketch`, `text.rs`).
 
-use eframe::egui::{self, Color32, WidgetInfo, WidgetType};
+use eframe::egui::{self, WidgetInfo, WidgetType};
 use serde_json::json;
 
 use crate::shell::Shell;
@@ -131,6 +131,9 @@ impl SketchEdit {
     }
 }
 
+/// The id of the window that writes a text into the sketch.
+pub const TEXT_WINDOW: &str = "sketch-text-window";
+
 impl Shell {
     pub fn sketch_text_window(&mut self, ctx: &egui::Context, e: &mut SketchEdit) {
         if !e.text.open {
@@ -145,70 +148,71 @@ impl Shell {
         } else {
             "Text"
         };
-        egui::Window::new(title)
-            .id(egui::Id::new("sketch-text-window"))
-            .collapsible(false)
-            .resizable(false)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label("The letters become closed shapes: extrude, cut, emboss or engrave them.");
-                let t = ui.add(
-                    egui::TextEdit::multiline(&mut d.string)
-                        .desired_rows(2)
-                        .desired_width(260.0),
+        let id = egui::Id::new(TEXT_WINDOW);
+        let win = self.centred_fitting(ctx, egui::Window::new(title).resizable(false), id);
+        let head = crate::dialogshell::Head::new(title)
+            .purpose(Some("Letters that become closed shapes to extrude or cut."))
+            .closable();
+        let shown = crate::dialogshell::show(ctx, id, win, &head, |ui| {
+            let t = crate::theme::paint::field(
+                ui,
+                egui::TextEdit::multiline(&mut d.string)
+                    .desired_rows(2)
+                    .desired_width(320.0)
+                    .hint_text("The words to write"),
+                "",
+            );
+            t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Text string"));
+            ui.add_space(crate::theme::space::SM);
+            crate::dialogshell::form(ui, "sketch-text-form", |ui| {
+                ui.label("Height of a capital");
+                let unit = "mm";
+                let h = crate::theme::paint::field(
+                    ui,
+                    egui::TextEdit::singleline(&mut d.height)
+                        .desired_width(60.0 + crate::dialogshell::unit_room(ui, unit)),
+                    unit,
                 );
-                t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Text string"));
-                ui.horizontal(|ui| {
-                    ui.label("Height of a capital (mm)");
-                    let h = ui.add(egui::TextEdit::singleline(&mut d.height).desired_width(60.0));
-                    h.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::TextEdit, true, "Text height")
-                    });
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Font");
-                    crate::featureui::combo(
-                        ui,
-                        "Text font",
-                        "sketch-text-font",
-                        d.font.clone(),
-                        |ui| {
-                            for f in sf_sketch::FONTS {
-                                if ui.selectable_label(d.font == f, f).clicked() {
-                                    d.font = f.to_owned();
-                                }
+                h.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Text height"));
+                ui.end_row();
+                ui.label("Font");
+                crate::featureui::combo(
+                    ui,
+                    "Text font",
+                    "sketch-text-font",
+                    d.font.clone(),
+                    |ui| {
+                        for f in sf_sketch::FONTS {
+                            if ui.selectable_label(d.font == f, f).clicked() {
+                                d.font = f.to_owned();
                             }
-                        },
-                    );
-                });
+                        }
+                    },
+                );
+                ui.end_row();
+                ui.label("Style");
                 ui.horizontal(|ui| {
-                    let b = ui.checkbox(&mut d.bold, "Bold");
+                    let b = crate::theme::paint::checkbox(ui, &mut d.bold, "Bold");
                     b.widget_info(|| {
                         WidgetInfo::selected(WidgetType::Checkbox, true, d.bold, "Text bold")
                     });
                     crate::tips::on(b, "sketch:Text bold", "Bold", None);
-                    let i = ui.checkbox(&mut d.italic, "Italic");
+                    let i = crate::theme::paint::checkbox(ui, &mut d.italic, "Italic");
                     i.widget_info(|| {
                         WidgetInfo::selected(WidgetType::Checkbox, true, d.italic, "Text italic")
                     });
                     crate::tips::on(i, "sketch:Text italic", "Italic", None);
                 });
-                if !d.error.is_empty() {
-                    ui.colored_label(Color32::from_rgb(220, 70, 60), &d.error);
-                }
-                ui.horizontal(|ui| {
-                    let ok = ui.button("OK");
-                    ok.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Text OK"));
-                    if crate::tips::on(ok, "dialog:OK", "OK", None).clicked() {
-                        go = true;
-                    }
-                    let c = ui.button("Cancel");
-                    c.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Text Cancel"));
-                    if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
-                        cancel = true;
-                    }
-                });
+                ui.end_row();
             });
+            if !d.error.is_empty() {
+                ui.colored_label(crate::theme::tokens_of(ui).danger, &d.error);
+            }
+            let b = crate::dialogshell::ok_cancel_named(ui, true, None, "Text OK", "Text Cancel");
+            go |= b.ok;
+            cancel |= b.cancel;
+        });
+        open &= !shown.closed;
         if go {
             match e.text.args() {
                 Ok((name, args)) => {

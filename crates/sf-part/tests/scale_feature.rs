@@ -271,3 +271,142 @@ fn stretching_along_x_or_y_changes_only_that_direction_and_without_a_name_every_
         );
     }
 }
+
+// ------------------------------------------------------------------ stretch with a limit
+
+#[test]
+fn a_stretch_with_a_limit_stretches_only_the_material_beyond_it() {
+    // 10 x 10 x 10, limit z = 4, factor 3 above: 4 stays, the 6 above becomes 18
+    let (r, mut s) = setup();
+    let v = run(
+        &r,
+        &mut s,
+        "feature.add_scale",
+        json!({"mode": "stretch", "axis": "Z", "factor": 3, "limit": 4}),
+    );
+    assert_eq!(ok(&v)["built"], json!(true), "{v}");
+    let b = &bodies(&r, &mut s)[0];
+    assert!(
+        near(b["volume"].as_f64().unwrap(), 100.0 * (4.0 + 18.0)),
+        "{b}"
+    );
+    let (lo, hi) = bbox(b);
+    assert!(
+        close3(lo, [0.0; 3]) && close3(hi, [10.0, 10.0, 22.0]),
+        "{b}"
+    );
+    // the seam at the limit is not left behind as an extra face
+    assert_eq!(b["faces"], json!(6), "{b}");
+
+    // below: limit z = 6, factor 2 on the 6 below it, which grow downwards from the limit
+    let (r, mut s) = setup();
+    ok(&run(
+        &r,
+        &mut s,
+        "feature.add_scale",
+        json!({"mode": "stretch", "axis": "Z", "factor": 2, "limit": 6, "limit_side": "below"}),
+    ));
+    let b = &bodies(&r, &mut s)[0];
+    assert!(
+        near(b["volume"].as_f64().unwrap(), 100.0 * (12.0 + 4.0)),
+        "{b}"
+    );
+    let (lo, hi) = bbox(b);
+    assert!(
+        close3(lo, [0.0, 0.0, -6.0]) && close3(hi, [10.0, 10.0, 10.0]),
+        "{b}"
+    );
+}
+
+#[test]
+fn a_limited_stretch_keeps_what_lies_before_the_limit_as_it_was() {
+    // a 20 x 20 x 5 plate with a round boss (r 4, 10 high) on it; stretching above z = 10 (half
+    // way up the boss) by 2 makes the boss 5 + 10 = 15 high but leaves its radius alone
+    let (r, mut s) = setup();
+    ok(&run(&r, &mut s, "part.new", json!({})));
+    ok(&run(
+        &r,
+        &mut s,
+        "feature.add_primitive",
+        json!({"a": 20, "b": 20, "c": 5}),
+    ));
+    ok(&run(
+        &r,
+        &mut s,
+        "feature.add_primitive",
+        json!({"kind": "cylinder", "a": 4, "b": 10, "origin": [10, 10, 5]}),
+    ));
+    ok(&run(
+        &r,
+        &mut s,
+        "feature.add_scale",
+        json!({"mode": "stretch", "axis": "Z", "factor": 2, "limit": 10}),
+    ));
+    let b = &bodies(&r, &mut s)[0];
+    let want = 20.0 * 20.0 * 5.0 + std::f64::consts::PI * 16.0 * (5.0 + 5.0 * 2.0);
+    assert!(near(b["volume"].as_f64().unwrap(), want), "{want} {b}");
+    let (lo, hi) = bbox(b);
+    assert!(
+        close3(lo, [0.0; 3]) && close3(hi, [20.0, 20.0, 20.0]),
+        "{b}"
+    );
+}
+
+#[test]
+fn the_limit_can_be_a_parameter_and_the_part_follows_it() {
+    let (r, mut s) = setup();
+    ok(&run(
+        &r,
+        &mut s,
+        "param.set",
+        json!({"name": "cut_at", "expression": "4"}),
+    ));
+    ok(&run(
+        &r,
+        &mut s,
+        "feature.add_scale",
+        json!({"mode": "stretch", "axis": "Z", "factor": 3, "limit": "cut_at"}),
+    ));
+    assert!(near(
+        bodies(&r, &mut s)[0]["volume"].as_f64().unwrap(),
+        2200.0
+    ));
+    ok(&run(
+        &r,
+        &mut s,
+        "param.set",
+        json!({"name": "cut_at", "expression": "7"}),
+    ));
+    // 7 stays, the 3 above becomes 9
+    assert!(near(
+        bodies(&r, &mut s)[0]["volume"].as_f64().unwrap(),
+        1600.0
+    ));
+}
+
+#[test]
+fn a_limit_that_leaves_nothing_to_stretch_or_does_not_fit_the_mode_is_refused() {
+    let (r, mut s) = setup();
+    for (args, word) in [
+        (
+            json!({"mode": "stretch", "axis": "Z", "factor": 2, "limit": 10}),
+            "nothing would be stretched",
+        ),
+        (
+            json!({"mode": "stretch", "axis": "Z", "factor": 2, "limit": 0, "limit_side": "below"}),
+            "nothing would be stretched",
+        ),
+        (json!({"factor": 2, "limit": 4}), "stretch mode only"),
+        (
+            json!({"mode": "stretch", "factor": 2, "limit": 4, "limit_side": "left"}),
+            "above or below",
+        ),
+    ] {
+        let v = run(&r, &mut s, "feature.add_scale", args);
+        assert!(v.to_string().contains(word), "{word}: {v}");
+    }
+    assert!(near(
+        bodies(&r, &mut s)[0]["volume"].as_f64().unwrap(),
+        1000.0
+    ));
+}

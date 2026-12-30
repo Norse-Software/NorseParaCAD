@@ -330,7 +330,7 @@ pub(crate) fn build(
                         b.call(
                             s,
                             "feature.add_workplane",
-                            json!({"name": name, "base": "XY", "offset": num(width * f)}),
+                            json!({"name": name, "base": "XY", "offset": num(width * f), "internal": true}),
                         )
                         .map(|_| name)
                     }

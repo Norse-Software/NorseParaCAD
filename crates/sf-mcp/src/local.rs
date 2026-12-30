@@ -22,6 +22,8 @@ use crate::ForgeServer;
 use crate::gate::Gate;
 
 pub const SOCKET_NAME: &str = "session.sock";
+/// Written after the key by a client that wants every command listed as a tool.
+const ALL_TOOLS: &str = " all-tools";
 pub const KEY_NAME: &str = "session.key";
 
 /// Where a running program keeps its socket and key unless told otherwise: a folder named for the
@@ -179,6 +181,11 @@ async fn serve_one(
         tokio::time::timeout(std::time::Duration::from_secs(5), read.read_line(&mut line)).await;
     let Ok(Ok(n)) = first else { return Ok(()) };
     let said = line.trim_end().strip_prefix("KEY ").unwrap_or("");
+    // after the key the client may ask for every command as a tool
+    let (said, all_tools) = match said.strip_suffix(ALL_TOOLS) {
+        Some(key) => (key, true),
+        None => (said, false),
+    };
     if n == 0 || !same_key(said, key) {
         let _ = write.write_all(b"DENIED\n").await;
         return Ok(());
@@ -190,7 +197,7 @@ async fn serve_one(
         gate.register(move || cut.notify_one())
     };
     let who = format!("agent#{id}");
-    let server = ForgeServer::shared(host, gate.clone(), &who);
+    let server = ForgeServer::shared(host, gate.clone(), &who).with_all_tools(all_tools);
     let running = server
         .serve((read, write))
         .await
@@ -205,9 +212,26 @@ async fn serve_one(
     Ok(())
 }
 
+/// [`attach`] for a caller with no async runtime of its own (the window program's `--mcp-stdio`).
+pub fn attach_blocking(dir: &Path) -> Result<(), String> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?
+        .block_on(attach(dir))
+}
+
 /// The agent's side: connect to a running program and pass bytes between this program's standard
 /// input and output and it. Returns when either side closes. An error says what to do.
+///
+/// The short tool list, unless the environment variable `NORSE_PARACAD_MCP_ALL_TOOLS` is `1`.
 pub async fn attach(dir: &Path) -> Result<(), String> {
+    let all = std::env::var("NORSE_PARACAD_MCP_ALL_TOOLS").is_ok_and(|v| v == "1");
+    attach_with(dir, all).await
+}
+
+/// As [`attach`], saying whether every command is to be listed as a tool.
+pub async fn attach_with(dir: &Path, all_tools: bool) -> Result<(), String> {
     let socket = dir.join(SOCKET_NAME);
     check_length(&socket).map_err(|e| e.to_string())?;
     let key = std::fs::read_to_string(dir.join(KEY_NAME)).map_err(|_| {
@@ -225,7 +249,14 @@ pub async fn attach(dir: &Path) -> Result<(), String> {
     let (read, mut write) = stream.into_split();
     let mut read = BufReader::new(read);
     write
-        .write_all(format!("KEY {}\n", key.trim()).as_bytes())
+        .write_all(
+            format!(
+                "KEY {}{}\n",
+                key.trim(),
+                if all_tools { ALL_TOOLS } else { "" }
+            )
+            .as_bytes(),
+        )
         .await
         .map_err(|e| e.to_string())?;
     let mut answer = String::new();

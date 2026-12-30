@@ -38,6 +38,19 @@ pub struct Trail {
     pub step: usize,
 }
 
+/// A part of an assembly that a section's plane goes through.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CutPart {
+    /// The ids of the components on the way down to it (see `sf_assembly::leaves`).
+    pub key: String,
+    /// Their names, for a person.
+    pub name: String,
+    /// Drawn whole, not cut open.
+    pub whole: bool,
+    /// Which of the hatches that tell parts apart it has (see `crate::cutparts::HATCHES`).
+    pub slot: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Projection {
     pub lines: Vec<Polyline>,
@@ -52,11 +65,26 @@ pub struct Projection {
     pub shade: Vec<Shade>,
     /// The paths of the steps of an exploded view (empty for any other view).
     pub trails: Vec<Trail>,
+    /// The parts of an assembly the section's plane goes through (empty for any other view).
+    pub parts: Vec<CutPart>,
+    /// For each `cut` line, in their order among the lines, which of `parts` it bounds. Empty
+    /// when the lines are not told apart (a part's own section, or an older file).
+    pub cut_of: Vec<usize>,
+    /// What is missing from the view, in words: a component that could not be cut or found.
+    pub warnings: Vec<String>,
 }
 
 /// Python's `round(x, 4)`: the nearest of the decimals, ties to even on the exact value.
 fn round4(x: f64) -> f64 {
     format!("{x:.4}").parse().unwrap_or(x)
+}
+
+/// The entries of a list that can be read; none when it is not there.
+fn list<T>(v: &Value, key: &str, read: impl Fn(&Value) -> Option<T>) -> Vec<T> {
+    v.get(key)
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(read).collect())
+        .unwrap_or_default()
 }
 
 fn num(v: &Value) -> f64 {
@@ -74,6 +102,14 @@ impl Projection {
 
     pub fn height(&self) -> f64 {
         self.bounds.3 - self.bounds.1
+    }
+
+    /// The part each `cut` line bounds, taken out to be filled in again by whoever changes the
+    /// lines. Nothing comes out when the lines are not told apart.
+    pub(crate) fn owners(&mut self) -> std::vec::IntoIter<usize> {
+        let told = self.cut_of.len() == self.of_kind(CUT).len();
+        let owners = std::mem::take(&mut self.cut_of);
+        if told { owners } else { Vec::new() }.into_iter()
     }
 
     pub fn of_kind(&self, kind: &str) -> Vec<&Polyline> {
@@ -124,6 +160,21 @@ impl Projection {
                     .collect(),
             );
         }
+        // (the same: only a section of an assembly tells its parts apart)
+        if !self.parts.is_empty() {
+            v["parts"] = Value::Array(
+                self.parts
+                    .iter()
+                    .map(
+                        |p| json!({"key": p.key, "name": p.name, "whole": p.whole, "slot": p.slot}),
+                    )
+                    .collect(),
+            );
+            v["cut_of"] = json!(self.cut_of);
+        }
+        if !self.warnings.is_empty() {
+            v["warnings"] = json!(self.warnings);
+        }
         v
     }
 
@@ -169,6 +220,16 @@ impl Projection {
             hatch: sf_assembly::reading::text(v, "hatch", ""),
             centre: two,
             error: sf_assembly::reading::text(v, "error", ""),
+            parts: list(v, "parts", |p| {
+                Some(CutPart {
+                    key: p.get("key")?.as_str()?.to_owned(),
+                    name: p.get("name")?.as_str()?.to_owned(),
+                    whole: p.get("whole").and_then(Value::as_bool).unwrap_or(false),
+                    slot: p.get("slot").and_then(Value::as_u64).unwrap_or(0) as usize,
+                })
+            }),
+            cut_of: list(v, "cut_of", |n| usize::try_from(n.as_u64()?).ok()),
+            warnings: list(v, "warnings", |w| w.as_str().map(str::to_owned)),
             trails: v
                 .get("trails")
                 .and_then(Value::as_array)

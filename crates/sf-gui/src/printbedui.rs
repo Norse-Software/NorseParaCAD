@@ -159,7 +159,9 @@ impl Shell {
                 None => {}
             }
             if current != "Custom" {
-                ui.label(RichText::new(plate_text(plate)).weak());
+                // in one piece: when it does not fit beside the drop-down it goes to the next
+                // line whole (it was cut after "256 x" in the docked sidebar)
+                ui.add(egui::Label::new(RichText::new(plate_text(plate)).weak()).extend());
             }
         });
         // shape and front edge: a row each (a drop-down cannot wrap inside a row)
@@ -211,7 +213,7 @@ impl Shell {
         });
         // the bed in the picture
         let mut shown = !self.print.bed.hidden;
-        let c = ui.checkbox(&mut shown, "Show bed");
+        let c = crate::theme::paint::checkbox(ui, &mut shown, "Show bed");
         c.widget_info(|| {
             WidgetInfo::selected(WidgetType::Checkbox, true, shown, "Show bed".to_owned())
         });

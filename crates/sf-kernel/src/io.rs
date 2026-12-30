@@ -19,7 +19,7 @@ use crate::shape::Shape;
 /// take turns. Everything else in the kernel runs in parallel as before.
 static TRANSLATORS: Mutex<()> = Mutex::new(());
 
-fn one_at_a_time<T>(work: impl FnOnce() -> T) -> T {
+pub(crate) fn one_at_a_time<T>(work: impl FnOnce() -> T) -> T {
     let _turn = TRANSLATORS.lock().unwrap_or_else(PoisonError::into_inner);
     work()
 }

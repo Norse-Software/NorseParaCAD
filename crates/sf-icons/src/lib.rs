@@ -7,8 +7,14 @@
 //! rectangles, ellipses and arcs are Qt's own curves); the icons it did not have are drawn in
 //! `new.rs`, in the same manner. Either kind is turned into pixels by [`render`], at whatever size
 //! the screen asks for, in a palette for a dark or a light window.
+//!
+//! The house set ([`house`]) replaces these drawings group by group: SVG files in the family style,
+//! rasterised by `resvg` as white masks the window tints. Its generator and its sources are adapted
+//! from the interface icons of Norse Vecpixel (Copyright (c) 2026 Norse Software, MIT licence; see
+//! `THIRD-PARTY-NOTICES.md`).
 
 mod face_icons;
+pub mod house;
 mod inspect_icons;
 mod new;
 mod print_icons;

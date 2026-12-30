@@ -1162,6 +1162,10 @@ fn esc_during_a_drag_cancels_it_and_nothing_changes() {
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
     assert!(h.state().shell.anim.drag.is_none());
+    assert!(
+        h.state().shell.anim.open,
+        "Esc ended the drag, not the window"
+    );
     // the diamond is back where the key is, even with the button still down and moving
     h.hover_at(egui::pos2(px(r, 1.5), y));
     h.run_steps(2);

@@ -60,6 +60,28 @@ pub fn reach<'a>(h: &'a mut Harness<'static, App>, role: Role, label: &'a str) -
     h.get_by_role_and_label(role, label)
 }
 
+/// A control known by its label alone (a row of a list, such as a support's line), scrolled
+/// into view first and given back once the scroll has come to rest (egui glides there over a
+/// few frames; a click sent before then lands where the row was), with the pointer over it.
+pub fn reach_label<'a>(h: &'a mut Harness<'static, App>, label: &'a str) -> Node<'a> {
+    h.get_by_label(label).scroll_to_me();
+    let mut last = h.get_by_label(label).rect();
+    let mut still = 0;
+    for _ in 0..80 {
+        h.step();
+        let now = h.get_by_label(label).rect();
+        still = if now == last { still + 1 } else { 0 };
+        if still >= 8 {
+            break;
+        }
+        last = now;
+    }
+    // (the pointer comes to the row before it is pressed, as a person's does)
+    h.hover_at(last.center());
+    h.step();
+    h.get_by_label(label)
+}
+
 /// Bring the tab of the sidebar's Settings section to the front: "Placement", "Support",
 /// "Colour" or "Check".
 pub fn tab(h: &mut Harness<'static, App>, name: &str) {

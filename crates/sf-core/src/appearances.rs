@@ -73,6 +73,9 @@ const fn a(
     }
 }
 
+/// The size of a repeat of a pattern that was given no size.
+pub const DEFAULT_PATTERN_MM: f64 = 20.0;
+
 const NO: (Pattern, f64) = (Pattern::None, 0.0);
 const BRUSHED: Pattern = Pattern::Brushed;
 const WOOD: Pattern = Pattern::WoodGrain;
@@ -227,6 +230,13 @@ pub struct Surface {
     pub opacity: Option<f64>,
     #[serde(default)]
     pub gloss: Option<f64>,
+    /// A procedural pattern by id (see [`Pattern::id`]), drawn tinted by the colour: how a
+    /// material of the user's own brings a brushed or wood look that no library entry has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    /// Size of one repeat of `pattern` in millimetres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern_scale_mm: Option<f64>,
 }
 
 impl Default for Surface {
@@ -241,7 +251,16 @@ impl Default for Surface {
             offset_mm: [0.0, 0.0],
             opacity: None,
             gloss: None,
+            pattern: None,
+            pattern_scale_mm: None,
         }
+    }
+}
+
+impl Pattern {
+    /// The pattern with this id.
+    pub fn from_id(id: &str) -> Option<Pattern> {
+        Pattern::ALL.into_iter().find(|p| p.id() == id)
     }
 }
 
@@ -253,6 +272,7 @@ impl Surface {
             || self.texture.is_some()
             || self.opacity.is_some()
             || self.gloss.is_some()
+            || self.pattern.is_some()
     }
 
     /// Why it cannot be used, in a sentence for the person, or `None`. `has_texture` tells
@@ -283,6 +303,18 @@ impl Surface {
         }
         if !self.rotation_deg.is_finite() || self.offset_mm.iter().any(|v| !v.is_finite()) {
             return Some("rotation_deg and offset_mm must be finite numbers.".to_owned());
+        }
+        if let Some(p) = &self.pattern
+            && Pattern::from_id(p).is_none()
+        {
+            return Some(format!(
+                "`{p}` is not a pattern (none, brushed, wood_grain, checker or noise)."
+            ));
+        }
+        if let Some(v) = self.pattern_scale_mm
+            && !(v.is_finite() && v > 0.0)
+        {
+            return Some("The pattern size pattern_scale_mm must be a number above 0.".to_owned());
         }
         for (what, v) in [("opacity", self.opacity), ("gloss", self.gloss)] {
             if let Some(v) = v
@@ -342,6 +374,8 @@ pub struct PartLook {
     pub gloss: Option<f64>,
     pub metallic: Option<f64>,
     pub opacity: Option<f64>,
+    /// A procedural pattern of the part's material (the lowest layer, like the colour).
+    pub pattern: Option<(Pattern, f64)>,
 }
 
 /// The look of a face: the part's own look, then the body's surface, then the face's, each
@@ -356,8 +390,8 @@ pub fn effective(part: &PartLook, body: Option<&Surface>, face: Option<&Surface>
         gloss: part.gloss.unwrap_or(0.4),
         metallic: part.metallic.unwrap_or(0.0),
         opacity: part.opacity.unwrap_or(1.0),
-        pattern: Pattern::None,
-        pattern_scale_mm: 0.0,
+        pattern: part.pattern.map_or(Pattern::None, |p| p.0),
+        pattern_scale_mm: part.pattern.map_or(0.0, |p| p.1),
         texture: None,
         projection: default_projection(),
         scale_mm: DEFAULT_SCALE_MM,
@@ -390,6 +424,14 @@ pub fn effective(part: &PartLook, body: Option<&Surface>, face: Option<&Surface>
         }
         if let Some(c) = s.colour {
             e.colour = Some(c);
+        }
+        if let Some(p) = s.pattern.as_deref().and_then(Pattern::from_id) {
+            e.pattern = p;
+            e.pattern_scale_mm = match p {
+                Pattern::None => 0.0,
+                _ => s.pattern_scale_mm.unwrap_or(DEFAULT_PATTERN_MM),
+            };
+            e.texture = None;
         }
         if let Some(v) = s.opacity {
             e.opacity = v;

@@ -659,7 +659,7 @@ fn the_radius_tool_sets_a_radius_and_a_reference_dimension_follows_the_geometry(
         .into_iter()
         .find(|c| c.name == name)
         .unwrap();
-    assert_eq!(sf_gui::sketchdim::text_of(&c), "(\u{d8}25)");
+    assert_eq!(sf_gui::sketchdim::text_of(&c, true), "(\u{d8}25)");
     // the driver changes to 15: the reference follows to 30
     let driver_name = view(&h)
         .constraints

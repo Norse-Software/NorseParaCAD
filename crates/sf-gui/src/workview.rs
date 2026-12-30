@@ -108,22 +108,27 @@ pub fn shape_of(outline: &Value, size: f64) -> Option<Shape3d> {
     }
 }
 
-fn colour_of(kind: &str, preview: bool) -> Color32 {
+fn colour_of(kind: &str, preview: bool, t: &crate::theme::Tokens) -> Color32 {
     if preview {
-        return Color32::from_rgb(255, 150, 40);
+        return t.view_selected;
     }
     match kind {
-        "axis" => Color32::from_rgb(230, 120, 90),
-        "point" => Color32::from_rgb(90, 190, 120),
-        "ucs" => Color32::from_rgb(170, 130, 230),
-        _ => Color32::from_rgb(110, 170, 230),
+        "axis" => t.accent,
+        "point" => t.success,
+        "ucs" => t.text_muted,
+        _ => t.view_hover,
     }
 }
 
 impl Sketch3d {
-    /// Whether the work feature is drawn: what the eye says, else yes.
+    /// Whether the work feature is drawn: what the eye says, else yes (no for a plane the program
+    /// made for its own construction).
     pub fn work_visible(&self, f: &FeatureRow) -> bool {
-        self.work_toggles.get(&f.id).copied().unwrap_or(true)
+        let internal = f
+            .outline
+            .as_ref()
+            .is_some_and(|o| o["internal"] == serde_json::json!(true));
+        self.work_toggles.get(&f.id).copied().unwrap_or(!internal)
     }
 
     /// The eye of the tree.
@@ -162,7 +167,7 @@ impl Sketch3d {
                 .and_then(|o| o["work"].as_str())
                 .unwrap_or("plane")
                 .to_owned();
-            let colour = colour_of(&kind, is_preview);
+            let colour = colour_of(&kind, is_preview, &crate::theme::tokens_of(ui));
             let project = |p: [f64; 3]| -> Option<Pos2> {
                 cam.project(p, w, h)
                     .map(|(x, y, _)| pos2(view.min.x + x as f32, view.min.y + y as f32))

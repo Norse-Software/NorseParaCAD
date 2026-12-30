@@ -58,7 +58,7 @@ fn redraw(
 
 /// Draw again after a change; when the view cannot be drawn with it, put the old drawing back
 /// and say why.
-fn redraw_or_undo(
+pub(super) fn redraw_or_undo(
     session: &mut Session,
     doc: &str,
     old: &Drawing,
@@ -520,6 +520,8 @@ fn add_broken_out_section(session: &mut Session, i: BrokenOutInput) -> CommandRe
         plane: i.depth,
         ..ViewFx::default()
     });
+    let base = base_dir(session, &w.doc)?;
+    super::sectionparts::start(&w.d, &w.d.sheets[w.at], &parent, &mut v, &base);
     let id = v.id;
     let at = w.at;
     w.d.sheets[at].views.push(v);
@@ -623,7 +625,7 @@ fn balloon_every_part(
         note.view = view;
         note.points = vec![vec![tip.0, tip.1]];
         note.offset = vec![seat.0 - tip.0, seat.1 - tip.1];
-        note.component = sf_assembly::key_for(Path::new(&t.path));
+        note.component = t.component();
         d.sheets[at].annotations.push(note);
         made += 1;
     }
@@ -709,6 +711,7 @@ fn add_exploded_view(session: &mut Session, i: ExplodedInput) -> CommandResult {
             angle: None,
             hatch: None,
             hatch_pattern: None,
+            variant: None,
         },
     )?;
     let view = out

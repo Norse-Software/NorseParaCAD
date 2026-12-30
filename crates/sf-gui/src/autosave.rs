@@ -36,6 +36,9 @@ pub const SETTINGS_FILE: &str = "autosave.json";
 /// The title of the window that offers the copies.
 pub const RECOVER_TITLE: &str = "Recover documents";
 
+/// The purpose line of the Recover documents window.
+pub const RECOVER_PURPOSE: &str = "Bring back the work autosave kept.";
+
 /// What a worker says about one document.
 #[derive(Debug)]
 enum Outcome {
@@ -406,15 +409,18 @@ impl Shell {
         let now = recovery::now_ms();
         let (mut all, mut some, mut discard) = (false, false, false);
         let crash = self.crash_note.clone();
-        self.centred(egui::Window::new(RECOVER_TITLE))
-            .id(egui::Id::new("recover-documents"))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+        let head = crate::dialogshell::Head::new(RECOVER_TITLE).purpose(Some(RECOVER_PURPOSE));
+        crate::dialogshell::show(
+            ctx,
+            egui::Id::new("recover-documents"),
+            self.centred(egui::Window::new(RECOVER_TITLE))
+                .resizable(false),
+            &head,
+            |ui| {
                 if let Some(c) = &crash {
                     ui.label(RichText::new("The program stopped last time:").strong());
                     ui.label(RichText::new(c.as_str()).monospace());
-                    ui.add_space(6.0);
+                    ui.add_space(crate::theme::space::MD);
                 }
                 if r.scan.found.is_empty() {
                     ui.label("The program stopped last time, and nothing of it can be recovered.");
@@ -426,7 +432,7 @@ impl Shell {
                 }
                 egui::Grid::new("recover-list")
                     .num_columns(4)
-                    .spacing(egui::vec2(10.0, 4.0))
+                    .spacing(egui::vec2(crate::theme::space::LG, crate::theme::space::SM))
                     .show(ui, |ui| {
                         if !r.scan.found.is_empty() {
                             ui.label("");
@@ -437,7 +443,7 @@ impl Shell {
                         }
                         for (i, f) in r.scan.found.iter().enumerate() {
                             let name = f.meta.title.clone();
-                            let c = ui.checkbox(&mut r.picked[i], "");
+                            let c = crate::theme::paint::checkbox(ui, &mut r.picked[i], "");
                             let on = r.picked[i];
                             c.widget_info(|| {
                                 WidgetInfo::selected(
@@ -467,22 +473,32 @@ impl Shell {
                             .color(ui.visuals().warn_fg_color),
                     );
                 }
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
+                // Recover all is the primary (grey when there is nothing to recover)
+                crate::dialogshell::footer(ui, None, |ui| {
                     let any = !r.scan.found.is_empty();
                     let picked = r.picked.iter().any(|p| *p);
-                    let button = |ui: &mut egui::Ui, text: &str, key: &str, on: bool| -> bool {
-                        let b = ui.add_enabled(on, egui::Button::new(text));
-                        let t = text.to_owned();
-                        b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, on, &t));
-                        let why = (!on).then_some("Nothing is ticked.");
-                        crate::tips::on(b, key, text, why).clicked()
-                    };
-                    all = button(ui, "Recover all", "recover:Recover all", any);
-                    some = button(ui, "Recover selected", "recover:Recover selected", picked);
-                    discard = button(ui, "Discard", "recover:Discard", true);
+                    let button =
+                        |ui: &mut egui::Ui, text: &str, key: &str, on: bool, main: bool| -> bool {
+                            let b = if main {
+                                crate::dialogshell::primary_button(ui, text, on)
+                            } else {
+                                crate::dialogshell::secondary_button(ui, text, on)
+                            };
+                            let why = (!on).then_some("Nothing is ticked.");
+                            crate::tips::on(b, key, text, why).clicked()
+                        };
+                    all = button(ui, "Recover all", "recover:Recover all", any, true);
+                    some = button(
+                        ui,
+                        "Recover selected",
+                        "recover:Recover selected",
+                        picked,
+                        false,
+                    );
+                    discard = button(ui, "Discard", "recover:Discard", true, false);
                 });
-            });
+            },
+        );
         if all {
             r.picked.iter_mut().for_each(|p| *p = true);
         }
@@ -654,7 +670,7 @@ impl Shell {
     /// The Saving section of the Settings window.
     pub fn settings_saving(&mut self, ui: &mut egui::Ui) {
         let mut on = self.autosave.on;
-        let c = ui.checkbox(&mut on, "Autosave for recovery");
+        let c = crate::theme::paint::checkbox(ui, &mut on, "Autosave for recovery");
         c.widget_info(|| {
             WidgetInfo::selected(WidgetType::Checkbox, true, on, "Autosave for recovery")
         });
@@ -663,7 +679,14 @@ impl Shell {
         ui.horizontal(|ui| {
             ui.label("Every");
             let mut m = self.autosave.minutes();
-            let s = ui.add_enabled(on, egui::Slider::new(&mut m, 1..=30).suffix(" min"));
+            let s = ui
+                .add_enabled_ui(on, |ui| {
+                    crate::theme::paint::slider(
+                        ui,
+                        egui::Slider::new(&mut m, 1..=30).suffix(" min"),
+                    )
+                })
+                .inner;
             s.widget_info(|| {
                 WidgetInfo::labeled(WidgetType::Slider, on, "Minutes between autosaves")
             });

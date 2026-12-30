@@ -25,6 +25,7 @@ use crate::joint::{CYLINDRICAL, REVOLUTE, SLIDER};
 use crate::library::{key_for, read_document};
 use crate::model::{Assembly, Occurrence};
 use crate::rebuild::{component_path, label_of};
+use crate::variants::{read_variant, variant_key, variant_of};
 
 const MODULE: &str = "assembly";
 
@@ -166,6 +167,7 @@ fn set_flexible(session: &mut Session, i: FlexibleInput) -> CommandResult {
 
 struct Group {
     path: Option<PathBuf>,
+    variant: Option<String>,
     name: String,
     quantity: i64,
     ids: Vec<i64>,
@@ -179,6 +181,9 @@ fn structured(asm: &Assembly, base: &Path, prefix: &str, level: usize, out: &mut
         let key = path
             .as_ref()
             .map_or_else(|| label_of(o).to_lowercase(), |p| key_for(p));
+        // two variants of one file are two parts
+        let variant = variant_of(o);
+        let key = variant_key(&key, variant.as_deref());
         if let Some(&g) = index.get(&key) {
             groups[g].quantity += 1;
             groups[g].ids.push(o.id);
@@ -191,6 +196,7 @@ fn structured(asm: &Assembly, base: &Path, prefix: &str, level: usize, out: &mut
         index.insert(key, groups.len());
         groups.push(Group {
             path,
+            variant,
             name,
             quantity: 1,
             ids: vec![o.id],
@@ -202,7 +208,10 @@ fn structured(asm: &Assembly, base: &Path, prefix: &str, level: usize, out: &mut
         } else {
             format!("{prefix}.{}", k + 1)
         };
-        let doc = g.path.as_ref().and_then(|p| read_document(p).ok());
+        let doc = g
+            .path
+            .as_ref()
+            .and_then(|p| read_variant(p, g.variant.as_deref()).ok());
         let kind = doc.as_ref().map_or("part", |d| {
             if d.kind == DocKind::Assembly {
                 "assembly"
@@ -211,9 +220,13 @@ fn structured(asm: &Assembly, base: &Path, prefix: &str, level: usize, out: &mut
             }
         });
         let model = doc.as_ref().map(|d| &d.model);
+        let number = property(model, "part_number", &g.name);
         out.push(json!({
             "item": item, "level": level, "quantity": g.quantity, "kind": kind,
-            "part_number": property(model, "part_number", &g.name),
+            "part_number": match &g.variant {
+                Some(v) => format!("{number} [{v}]"),
+                None => number,
+            },
             "description": property(model, "description", ""),
             "material": property(model, "material", ""),
             "path": g.path.as_ref().map_or_else(String::new, |p| p.display().to_string()),

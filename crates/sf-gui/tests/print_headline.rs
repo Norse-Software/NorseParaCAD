@@ -2,9 +2,9 @@
 //! The three headlines of the Print Check window and their colours (green, amber, red), chosen
 //! from `status` of `print.check`; an older answer without it falls back to `ready`.
 
-use eframe::egui::Color32;
 use serde_json::json;
 use sf_gui::printui::check_headline;
+use sf_gui::theme::{Look, Tokens};
 
 #[test]
 fn the_headline_follows_the_status_and_has_its_own_colour() {
@@ -15,7 +15,16 @@ fn the_headline_follows_the_status_and_has_its_own_colour() {
     let (t, red) = check_headline(&json!({"status": "stopped", "ready": false}));
     assert_eq!(t, "Stopped: see the issues");
     assert!(green != amber && amber != red && green != red);
-    assert_eq!(red, Color32::from_rgb(220, 80, 70));
+    // the status colours are the tokens' (Frost, dark, by default)
+    let t = Tokens::of_dark(Look::Frost, true);
+    assert_eq!((green, amber, red), (t.success, t.warning, t.danger));
+    for look in Look::ALL {
+        for dark in [true, false] {
+            let t = Tokens::of_dark(look, dark);
+            let c = json!({"status": "stopped"});
+            assert_eq!(sf_gui::printui::check_headline_with(&c, &t).1, t.danger);
+        }
+    }
     // `ready` true must not hide attention
     assert_ne!(
         check_headline(&json!({"status": "needs_attention", "ready": true})).0,

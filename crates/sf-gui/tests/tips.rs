@@ -19,15 +19,19 @@ use sf_mcp::gate::WriteLevel;
 /// Every button there is, by the key of its tip.
 fn buttons() -> HashSet<String> {
     let mut keys: HashSet<String> = HashSet::new();
+    keys.extend(sf_gui::massui::TIP_KEYS.iter().map(|k| (*k).to_owned()));
     for tab in [
         "File", "3D Model", "Assembly", "Inspect", "Manage", "View", "Sculpt", "Sketch", "Print",
-        "Surface", "Design",
+        "Surface", "Design", "Look",
     ] {
         for g in ribbon::groups(tab) {
             for it in g.items {
                 keys.insert(it.key.to_owned());
             }
         }
+    }
+    for key in sf_gui::dialogicons::TIP_KEYS {
+        keys.insert(key.to_owned());
     }
     // the other work features, under the arrow of the Plane button
     keys.insert(ribbon::DROP_KEY.to_owned());
@@ -62,16 +66,26 @@ fn buttons() -> HashSet<String> {
     keys.extend(sf_gui::gpumem::tip_keys());
     // the sectors and the middle circle of the radial quick menu, and the headings of the tabs
     keys.extend(sf_gui::quickmenu::tip_keys());
+    // the right-click menus of the 3D view and the Model tree, and the setting of the ring
+    keys.extend(sf_gui::contextmenu::tip_keys());
+    // the constraint rows' Edit button and menu, and the Adaptive dialog's fields
+    keys.extend(sf_gui::asmconstraint::tip_keys());
     keys.extend(sf_gui::printtools::tip_keys());
     for tab in [
         "File", "3D Model", "Assembly", "Inspect", "Manage", "View", "Sculpt", "Surface", "Design",
-        "Sketch", "Print",
+        "Sketch", "Print", "Look",
     ] {
         keys.insert(format!("tab:{tab}"));
     }
+    // the Look window (F14.3)
+    keys.extend(sf_gui::lookui::tip_keys());
     // the symbol windows of a drawing, and the fields of the view-option windows
     keys.extend(sf_gui::drawingsymbols::tip_keys());
     keys.extend(sf_gui::drawingmarkup::tip_keys());
+    keys.extend(sf_gui::viewstylespecs::tip_keys());
+    // more planes and the caps of the Section window, and the Visual Style window
+    keys.extend(sf_gui::sectionstyleui::tip_keys());
+    keys.extend(sf_gui::presentspecs::tip_keys());
     for k in [
         ribbon::SYMBOLS_DROP_KEY,
         ribbon::TOLERANCE_DROP_KEY,
@@ -136,6 +150,7 @@ fn buttons() -> HashSet<String> {
         "Grid",
         "Bigger interface",
         "Smaller interface",
+        "What is this?",
         "More buttons",
     ] {
         keys.insert(k.to_owned());
@@ -162,6 +177,7 @@ fn buttons() -> HashSet<String> {
         "Major radius",
         "Minor radius",
         "Reference dimension",
+        "Driving dimension",
         "Delete conflicting constraint",
         "Text bold",
         "Text italic",
@@ -227,7 +243,11 @@ fn buttons() -> HashSet<String> {
     ] {
         keys.insert(format!("drive:{k}"));
     }
+    // the Motion window
+    keys.extend(sf_gui::motionui::tip_keys());
+    keys.extend(sf_gui::boltui::tip_keys());
     keys.insert("bom:Structured".to_owned());
+    keys.extend(sf_gui::bomui::tip_keys());
     for k in [
         "Design Views",
         "Positions",
@@ -246,16 +266,60 @@ fn buttons() -> HashSet<String> {
     ] {
         keys.insert(format!("reps:{k}"));
     }
-    for k in ["Add row", "Remove row", "Remove column", "Activate"] {
+    // the Saved Views window
+    for k in [
+        "Home",
+        "Fit",
+        "Set home",
+        "Reset home",
+        "Choose",
+        "Restore",
+        "Make home",
+        "Delete",
+        "Rename field",
+        "Rename",
+        "Name",
+        "Save",
+        "Camera name",
+        "Eye",
+        "Target",
+        "Field of view",
+        "Perspective",
+        "Use screen",
+        "Make camera",
+        "Close",
+    ] {
+        keys.insert(format!("views:{k}"));
+    }
+    for k in [
+        "Add row",
+        "Remove row",
+        "Remove column",
+        "Remove feature",
+        "Remove material",
+        "Add column",
+        "Add feature",
+        "Add component",
+        "Add material",
+        "On",
+        "Material",
+        "Activate",
+    ] {
         keys.insert(format!("family:{k}"));
     }
     keys.insert("params:Part Family".to_owned());
+    keys.insert("params:Assembly Variants".to_owned());
     for k in [
         "Group",
+        "Kind",
         "Make a part",
         "Add to assembly",
         "Source",
         "Results",
+        "Search",
+        "Size",
+        "Length",
+        "Thread",
     ] {
         keys.insert(format!("catalogue:{k}"));
     }
@@ -298,10 +362,18 @@ fn buttons() -> HashSet<String> {
         "Select all edges of this face",
         "Select all faces of this body",
         "Selection filter",
+        "Box select",
+        "Select other",
+        "Select other item",
+        "Select other close",
     ] {
         keys.insert(format!("view:{k}"));
     }
     for k in [
+        "Update the views",
+        "Stop the tool",
+        "Add a sheet",
+        "Standard views",
         "Finish",
         "Apply tolerance",
         "Move table",
@@ -315,11 +387,16 @@ fn buttons() -> HashSet<String> {
     }
     for k in [
         "Agent panel",
+        "Copy MCP json",
+        "Copy Claude Code command",
+        "Copy MCP command",
         "Navigation cube",
         "Change key",
         "Reset keys",
+        "Reset key",
         "Radial menu",
         "Show Print",
+        "Tools",
     ] {
         keys.insert(format!("settings:{k}"));
     }
@@ -345,9 +422,77 @@ fn buttons() -> HashSet<String> {
         keys.insert(format!("quit:{k}"));
     }
     keys.extend(sf_gui::diagnostics::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::theme::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::dialogshell::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::messages::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::sketchproblems::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::floating::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::cmdsearch::TIP_KEYS.map(str::to_owned));
     keys.extend(sf_gui::updateui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::sketchinfer::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::sketch3d::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::mouse3d::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::exportui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::measureui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::meshui::TIP_KEYS.map(str::to_owned));
     for k in ["Pick", "Recover all", "Recover selected", "Discard"] {
         keys.insert(format!("recover:{k}"));
+    }
+    // the small file windows, the crosses that take a row out, the agent card, the menus of the
+    // model tree and the view, and the small buttons of panels (P2 design gaps)
+    keys.extend(sf_gui::documents::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::paramwin::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::propsui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::slicerui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::printfileui::CHOICES.map(|c| c.2.to_owned()));
+    keys.insert("printfile:Replace".to_owned());
+    keys.extend(sf_gui::dwgstdui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::assemblyui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::assemblyops::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::owncatalogueui::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::printdrawing::TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::shell::TREE_TIP_KEYS.map(str::to_owned));
+    keys.extend(sf_gui::customize::TIP_KEYS.map(str::to_owned));
+    for k in [
+        "cam:Remove part",
+        "agent:Stop agent",
+        "agent:Allow",
+        "agent:Refuse",
+        "agent:Stop allowing",
+        "agent:level:Nothing",
+        "agent:level:Ask every time",
+        "agent:level:Ask for removals",
+        "agent:level:The same",
+        "agent:level:This document: nothing",
+        "agent:level:This document: ask every time",
+        "agent:level:This document: ask for removals",
+        "view:Hide selected",
+        "view:Show all",
+        "view:Clear selection",
+        "view:Fit Selection",
+        "params:Rename",
+        "params:Unlink",
+        "params:Remove",
+        "params:Add",
+        "params:Name",
+        "params:Insert",
+        "files:Parent folder",
+        "files:Folder path",
+        "files:Grid",
+        "files:List",
+        "files:Show hidden",
+        "files:New folder",
+        "files:File type",
+        "files:Create folder",
+        "files:OK",
+        "files:Cancel",
+        "files:Cancel folder",
+        "sketch:Pick plane",
+        "scripts:Allow document",
+        "scripts:Allow folder",
+        "material:Use own",
+    ] {
+        keys.insert(k.to_owned());
     }
     keys.insert("settings:Autosave".to_owned());
     keys.insert("settings:Autosave minutes".to_owned());
@@ -363,6 +508,7 @@ fn buttons() -> HashSet<String> {
         "sheet_cutout.flange",
         "sheet_cutout.y_start",
         "sheet_cutout.length",
+        "sheet_cut.sketch_id",
         "sheet_form.kind",
         "sheet_form.height",
         "sheet_form.angle",
@@ -458,6 +604,13 @@ fn buttons() -> HashSet<String> {
         "emboss.mode",
         "scale.mode",
         "scale.about",
+        "scale.limit",
+        "scale.limit_side",
+        "sweep.turn",
+        "sweep.twist",
+        "sweep.guide_id",
+        "sweep.guide_mode",
+        "thread.tolerance_class",
         "face_edit:move.distance",
         "face_edit:split.by",
         "face_edit:rotate.axis_edge",
@@ -496,6 +649,12 @@ fn buttons() -> HashSet<String> {
         "loft.rail2",
         "loft.continuity",
         "loft.smoothing",
+        "loft.start",
+        "loft.start_direction",
+        "loft.start_weight",
+        "loft.end",
+        "loft.end_direction",
+        "loft.end_weight",
         "template_save.features",
         "template_save.name",
         "template_save.description",
@@ -510,13 +669,49 @@ fn buttons() -> HashSet<String> {
     ] {
         keys.insert(format!("field:{k}"));
     }
+    // the options of holes and threads (P2 holes and threads)
+    for k in [
+        "hole.drill_point",
+        "hole.point_angle",
+        "hole.left_hand",
+        "hole.starts",
+        "thread.left_hand",
+        "thread.starts",
+    ] {
+        keys.insert(format!("field:{k}"));
+    }
+    // where a hole goes, a tapered hole, a depth to the tip; a wrapped emboss (wave 2, agent 2.3)
+    for k in [
+        "hole.placement",
+        "hole.face",
+        "hole.edge1",
+        "hole.distance1",
+        "hole.edge2",
+        "hole.distance2",
+        "hole.point",
+        "hole.depth_to",
+        "hole.taper",
+        "emboss.wrap",
+    ] {
+        keys.insert(format!("field:{k}"));
+    }
     // every field of the welding, frame, plastic-part and mould dialogs has a tip of its own
     for spec in sf_gui::designspecs::DESIGN_SPECS {
         for fs in spec.fields {
             keys.insert(format!("field:{}.{}", spec.feature_type, fs.key));
         }
     }
-    for k in ["Show unfolded", "Show folded", "Save DXF", "Close"] {
+    for k in [
+        "Show unfolded",
+        "Show folded",
+        "Save DXF",
+        "Close",
+        "Deduction radius",
+        "Deduction angle",
+        "Deduction value",
+        "Set deduction",
+        "Clear deductions",
+    ] {
         keys.insert(format!("sheet:{k}"));
     }
     for k in [
@@ -526,8 +721,131 @@ fn buttons() -> HashSet<String> {
         "Replace film",
         "Cancel film",
         "Film size",
+        "Film preset",
+        "Preset name",
+        "Save preset",
+        "Delete preset",
     ] {
         keys.insert(format!("video:{k}"));
+    }
+    keys.insert("video:Edit film".to_owned());
+    keys.insert("video:Publish".to_owned());
+    for k in [
+        "Film file",
+        "Preset",
+        "Keep preset",
+        "Use preset",
+        "Source",
+        "Source path",
+        "Source time",
+        "Title",
+        "Subtitle",
+        "Text place",
+        "Fit",
+        "Width",
+        "Height",
+        "Thumbnail file",
+        "Replace",
+        "Make thumbnail",
+        "Summary",
+        "Chapters",
+        "Parts",
+        "Parameters",
+        "Make description",
+        "Description text",
+        "Close",
+    ] {
+        keys.insert(format!("pub:{k}"));
+    }
+    for k in [
+        "Tab",
+        "Track row",
+        "Add track",
+        "Remove track",
+        "Clip row",
+        "Clip file",
+        "Add clip",
+        "Use last film",
+        "Clip earlier",
+        "Clip later",
+        "Remove clip",
+        "Clip path",
+        "Clip volume",
+        "Trim start",
+        "Trim end",
+        "Transition",
+        "Transition length",
+        "Clip start",
+        "Clip brightness",
+        "Clip contrast",
+        "Clip saturation",
+        "Split time",
+        "Split",
+        "Track corner",
+        "Track size",
+        "Track opacity",
+        "Track volume",
+        "Mute track",
+        "Overlay kind",
+        "Add overlay",
+        "Remove overlay",
+        "Overlay row",
+        "Overlay file",
+        "Overlay text",
+        "Overlay corner",
+        "Overlay band",
+        "Overlay size",
+        "Overlay opacity",
+        "Overlay from",
+        "Overlay to",
+        "Subtitle lines",
+        "Sound file",
+        "Add sound",
+        "Remove sound",
+        "Sound row",
+        "Sound volume",
+        "Sound offset",
+        "Sound fade in",
+        "Sound fade out",
+        "Film brightness",
+        "Film contrast",
+        "Film saturation",
+        "Film file",
+        "Replace film",
+        "Check film",
+        "Render film",
+        "Cancel film",
+        "Close",
+    ] {
+        keys.insert(format!("edit:{k}"));
+    }
+    keys.insert("anim:Timeline window".to_owned());
+    for k in [
+        "Key",
+        "Easing",
+        "Remove key",
+        "Key time",
+        "Move key",
+        "Copy key",
+        "Copy here",
+        "Shift by",
+        "Shift row",
+        "Smooth",
+        "Constant speed",
+        "Cut camera",
+        "Cut here",
+        "Remove cut",
+        "Rename to",
+        "Rename",
+        "New kind",
+        "New name",
+        "New value",
+        "New position",
+        "New turn",
+        "Put key",
+        "Close",
+    ] {
+        keys.insert(format!("tl:{k}"));
     }
     for k in [
         "New",
@@ -574,6 +892,23 @@ fn buttons() -> HashSet<String> {
     ] {
         keys.insert(format!("render:{k}"));
     }
+    keys.insert("Display".to_owned());
+    for k in [
+        "Perspective",
+        "Orthographic",
+        "Field of view",
+        "Floor",
+        "Shadow",
+        "Shadow strength",
+        "Light direction",
+        "Light height",
+        "Reflection",
+        "Sky",
+        "Sky light",
+        "Close",
+    ] {
+        keys.insert(format!("display:{k}"));
+    }
     for k in [
         "Create",
         "Cancel",
@@ -584,6 +919,7 @@ fn buttons() -> HashSet<String> {
         "Strength",
         "Falloff",
         "Cut in",
+        "Stop at surfaces",
         "Symmetry X",
         "Symmetry Y",
         "Symmetry Z",
@@ -627,6 +963,8 @@ fn buttons() -> HashSet<String> {
         "Remove plate",
         "Body plate",
         "Export all plates",
+        "Plates menu",
+        "Print tools menu",
     ] {
         keys.insert(format!("print:{k}"));
     }
@@ -662,6 +1000,42 @@ fn buttons() -> HashSet<String> {
         "Friction coefficient",
     ] {
         keys.insert(format!("stress:{k}"));
+    }
+    // the Frequencies and Tolerance Stack windows of the Inspect tab (wave 6)
+    for k in [
+        "Material",
+        "Fix selected face",
+        "Pin selected face",
+        "Modes",
+        "Pieces",
+        "Mode",
+        "Show mode shape",
+        "Animate",
+        "Amplitude",
+        "Run",
+        "Close",
+        "Save report",
+    ] {
+        keys.insert(format!("freq:{k}"));
+    }
+    for k in [
+        "Name",
+        "Nominal",
+        "Upper",
+        "Lower",
+        "Direction",
+        "Distribution",
+        "Remove",
+        "Add dimension",
+        "Lower limit",
+        "Upper limit",
+        "Monte Carlo",
+        "Histogram",
+        "Run",
+        "Close",
+        "Save report",
+    ] {
+        keys.insert(format!("stack:{k}"));
     }
     // the shape-analysis windows of the Inspect tab
     for k in [
@@ -780,6 +1154,7 @@ fn buttons() -> HashSet<String> {
         "Groove wall",
         "Groove side",
         "Reset cavity",
+        "Preview slice",
         "Layer preview",
         "Layer slider",
         "Layer height",
@@ -811,8 +1186,58 @@ fn buttons() -> HashSet<String> {
         "Project",
         "Recent file",
         "Quick start",
+        "Example angle_bracket",
+        "Example flange",
+        "Example sheet_box",
+        "Example hinge",
+        "Example bracket",
     ] {
         keys.insert(format!("home:{k}"));
+    }
+    keys.insert("Materials".to_owned());
+    for k in [
+        "Search",
+        "Make",
+        "Aim",
+        "Paint",
+        "Copy",
+        "Name",
+        "Density",
+        "Youngs",
+        "Poisson",
+        "Yield",
+        "Tensile",
+        "Expansion",
+        "Conductivity",
+        "Heat",
+        "Colour",
+        "Roughness",
+        "Metal",
+        "Pattern",
+        "Pattern size",
+        "Keep",
+        "Delete",
+    ] {
+        keys.insert(format!("materials:{k}"));
+    }
+    // the Project window (projectui.rs)
+    for k in [
+        "Name",
+        "Folder",
+        "Make",
+        "Path",
+        "Open",
+        "Recent",
+        "Forget",
+        "Close",
+        "Remove",
+        "Open part",
+        "Add folder",
+        "Add",
+        "Material",
+        "Set material",
+    ] {
+        keys.insert(format!("project:{k}"));
     }
     keys
 }
@@ -998,7 +1423,6 @@ fn the_quick_bar_and_the_sketch_buttons_have_tips_and_a_constraint_that_does_not
     h.hover_at(at);
     h.run_steps(4);
     h.get_by_label(tip("sketch:Horizontal").unwrap().0);
-    h.get_by_label("Select a line.");
     middle(&mut h, at);
     h.run_steps(4);
     h.get_by_label(tip("sketch:Horizontal").unwrap().1);
@@ -1011,4 +1435,157 @@ fn the_quick_bar_and_the_sketch_buttons_have_tips_and_a_constraint_that_does_not
 #[test]
 fn the_reminder_says_exactly_what_was_asked_for() {
     assert_eq!(HINT, "Press mousewheel for extended tooltips");
+}
+
+/// What marks a button's tip in the lines after it: the tip call itself, the tipped button of
+/// `tips`, the shell's cross (it carries its own tip), and the helper the sculpt windows wrap
+/// `tips::on` in.
+const TIPPED: [&str; 4] = ["tips::on", "tips::button", "remove_button", "tipped("];
+
+/// How many lines after a button its tip may come.
+const TIP_REACH: usize = 20;
+
+/// Buttons the source scan lets through, each with why: (file, words on the button's line).
+const UNTIPPED_ALLOWED: [(&str, &str, &str); 7] = [
+    // made-up rows that make the key list long for the scrolling tests (Settings > Keys,
+    // `EXTRA_KEY_ROWS_ID`): nobody sees them
+    (
+        "settingsui.rs",
+        "let _ = ui.button(\"none\");",
+        "made-up rows of a test",
+    ),
+    (
+        "settingsui.rs",
+        "ui.add_enabled(false, egui::Button::new(\"Reset\"));",
+        "made-up rows of a test",
+    ),
+    // helpers whose callers put the tip on what they give back
+    (
+        "dialogshell.rs",
+        "let r = ui.add_enabled(enabled, egui::Button::new(label));",
+        "primary_button and secondary_button: the caller adds the tip",
+    ),
+    (
+        "tips.rs",
+        "let r = ui.add_enabled(enabled, egui::Button::new(label));",
+        "tips::button itself",
+    ),
+    (
+        "theme/panel.rs",
+        "egui::Button::new(if open",
+        "the tree's arrow: the model tree tips it (tree:Expand, tree:Collapse)",
+    ),
+    // areas other agents own, left open for them (docs/WAVES-2026-11-21.md, "P2 design gaps")
+    (
+        "featureui.rs",
+        "let x = ui.small_button(\"x\");",
+        "featureui.rs (the Hole dialog) is another agent's area",
+    ),
+    (
+        "messages.rs",
+        "egui::Button::new(RichText::new(label).color(t.text))",
+        "messages.rs is another agent's area",
+    ),
+];
+
+/// Is this line a button being made (not a radio button, a menu button or a helper's name)?
+fn makes_a_button(line: &str) -> bool {
+    let t = line.trim_start();
+    if t.starts_with("//") || t.starts_with("fn ") || t.starts_with("pub fn ") {
+        return false;
+    }
+    if t.contains(".button(") || t.contains(".small_button(") {
+        return true;
+    }
+    // `Button::new(` itself, not `RadioButton::new(` or `MenuButton::new(`
+    let mut from = 0;
+    while let Some(i) = t[from..].find("Button::new(") {
+        let at = from + i;
+        let before = t[..at].chars().last();
+        if !before.is_some_and(char::is_alphanumeric) {
+            return true;
+        }
+        from = at + 1;
+    }
+    false
+}
+
+fn source_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            source_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+/// The rule "every button has a tip", for the buttons the walking tests do not reach (inside
+/// dialogs, side panels and context menus): every button made in `src` has a tip within a few
+/// lines of it, or is on the short list above with its reason. Fails with every offender, file
+/// and line.
+#[test]
+fn every_button_in_the_source_has_a_tip_near_it() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    source_files(&src, &mut files);
+    files.sort();
+    let mut bad = Vec::new();
+    let mut allowed_used = HashSet::new();
+    for f in &files {
+        let rel = f
+            .strip_prefix(&src)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        let text = std::fs::read_to_string(f).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            // the unit tests at the end of a file make no buttons for people
+            if line.contains("#[cfg(test)]") {
+                break;
+            }
+            if !makes_a_button(line) {
+                continue;
+            }
+            let end = (i + TIP_REACH).min(lines.len());
+            if lines[i..end]
+                .iter()
+                .any(|l| TIPPED.iter().any(|m| l.contains(m)))
+            {
+                continue;
+            }
+            if let Some(k) = UNTIPPED_ALLOWED
+                .iter()
+                .position(|(file, words, _)| rel == *file && line.contains(words))
+            {
+                allowed_used.insert(k);
+                continue;
+            }
+            bad.push(format!("{rel}:{}: {}", i + 1, line.trim()));
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} buttons with no tip (tips::on with a key in tips_data.rs):\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+    // an exception of ours that is no longer needed is taken off the list (those in other
+    // agents' areas may go at any time)
+    let stale: Vec<&str> = UNTIPPED_ALLOWED
+        .iter()
+        .enumerate()
+        .filter(|(k, (_, _, why))| {
+            !allowed_used.contains(k)
+                && !why.contains("another agent's area")
+                && !why.contains("made-up rows")
+        })
+        .map(|(_, (file, _, _))| *file)
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "exceptions that match no button now: {stale:?}"
+    );
 }

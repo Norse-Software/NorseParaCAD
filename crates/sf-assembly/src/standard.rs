@@ -190,7 +190,7 @@ fn target(
 /// Where the file of the new standard part goes: beside the old one; while a dialog only shows
 /// what it would do, in a folder of its own among the temporary files, so a size tried and not
 /// taken leaves nothing behind.
-fn file_for(
+pub(crate) fn file_for(
     session: &mut Session,
     assembly: &str,
     beside: &Path,
@@ -332,6 +332,10 @@ fn share(z: f64, lo: f64, hi: f64) -> f64 {
 
 /// The attachment found again on the new body, or why it cannot be.
 fn remap(att: &Attachment, old: &Shape, new: &Shape, who: &str) -> Result<Attachment, String> {
+    // a plane, axis or point of the component is not on its body: it is found by name
+    if crate::datum::name_of(att).is_some() {
+        return Ok(att.clone());
+    }
     let edge = att.kind == "edge";
     let before = pieces(old, edge);
     let after = pieces(new, edge);

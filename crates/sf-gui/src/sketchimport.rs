@@ -4,7 +4,7 @@
 //! sketch as one step that Undo takes back. The sketch comes back with the new curves; what the
 //! file held that is not read (splines, text ...) is said in the status line.
 
-use eframe::egui::{self, Color32, WidgetInfo, WidgetType};
+use eframe::egui::{self, WidgetInfo, WidgetType};
 use serde_json::json;
 
 use crate::shell::Shell;
@@ -72,6 +72,9 @@ impl DxfIn {
     }
 }
 
+/// The id of the Import DXF window.
+pub const IMPORT_WINDOW: &str = "Import DXF";
+
 impl Shell {
     /// The window, while it is open: path and Browse, units, scale, offset, OK and Cancel.
     pub fn sketch_import_window(&mut self, ctx: &egui::Context, e: &mut SketchEdit) {
@@ -83,16 +86,22 @@ impl Shell {
         let mut go = false;
         let mut cancel = false;
         let d = &mut e.dxf_in;
-        egui::Window::new("Import DXF")
-            .collapsible(false)
-            .resizable(false)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label(
-                    "Read the lines, circles, arcs and polylines of a DXF file into this sketch.",
-                );
+        let id = egui::Id::new(IMPORT_WINDOW);
+        let win = self.centred_fitting(ctx, egui::Window::new("Import DXF").resizable(false), id);
+        let head = crate::dialogshell::Head::new("Import DXF")
+            .purpose(Some(
+                "Read the lines, circles, arcs and polylines of a DXF file into this sketch.",
+            ))
+            .closable();
+        let shown = crate::dialogshell::show(ctx, id, win, &head, |ui| {
+            crate::dialogshell::form(ui, "sketch-import-form", |ui| {
+                ui.label("File");
                 ui.horizontal(|ui| {
-                    let t = ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(240.0));
+                    let t = crate::theme::paint::field(
+                        ui,
+                        egui::TextEdit::singleline(&mut d.path).desired_width(240.0),
+                        "",
+                    );
                     t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "DXF file"));
                     let b = ui.button("Browse...");
                     b.widget_info(|| {
@@ -102,57 +111,52 @@ impl Shell {
                         ask_file = true;
                     }
                 });
-                ui.horizontal(|ui| {
-                    ui.label("Unit of the drawing");
-                    let shown = UNITS
-                        .iter()
-                        .find(|(k, _)| *k == d.units)
-                        .map_or("auto", |(_, n)| *n);
-                    crate::featureui::combo(
-                        ui,
-                        "Drawing unit",
-                        "dxf-units",
-                        shown.to_owned(),
-                        |ui| {
-                            for (key, name) in UNITS {
-                                if ui.selectable_label(d.units == key, name).clicked() {
-                                    d.units = key;
-                                }
-                            }
-                        },
-                    );
+                ui.end_row();
+                ui.label("Unit of the drawing");
+                let shown = UNITS
+                    .iter()
+                    .find(|(k, _)| *k == d.units)
+                    .map_or("auto", |(_, n)| *n);
+                crate::featureui::combo(ui, "Drawing unit", "dxf-units", shown.to_owned(), |ui| {
+                    for (key, name) in UNITS {
+                        if ui.selectable_label(d.units == key, name).clicked() {
+                            d.units = key;
+                        }
+                    }
                 });
-                for (label, text) in [
-                    ("Scale", &mut d.scale),
-                    ("Move X (mm)", &mut d.offset_x),
-                    ("Move Y (mm)", &mut d.offset_y),
+                ui.end_row();
+                // (the unit inside the field; the name a screen reader finds it by is the
+                // whole label, as before)
+                for (label, shown, unit, text) in [
+                    ("Scale", "Scale", "", &mut d.scale),
+                    ("Move X (mm)", "Move X", "mm", &mut d.offset_x),
+                    ("Move Y (mm)", "Move Y", "mm", &mut d.offset_y),
                 ] {
-                    ui.horizontal(|ui| {
-                        ui.label(label);
-                        let t = ui.add(egui::TextEdit::singleline(text).desired_width(80.0));
-                        t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, label));
-                    });
+                    ui.label(shown);
+                    let t = crate::theme::paint::field(
+                        ui,
+                        egui::TextEdit::singleline(text)
+                            .desired_width(80.0 + crate::dialogshell::unit_room(ui, unit)),
+                        unit,
+                    );
+                    t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, label));
+                    ui.end_row();
                 }
-                if !d.error.is_empty() {
-                    ui.colored_label(Color32::from_rgb(220, 70, 60), &d.error);
-                }
-                ui.horizontal(|ui| {
-                    let ok = ui.button("OK");
-                    ok.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, true, "Import DXF OK")
-                    });
-                    if crate::tips::on(ok, "dialog:OK", "OK", None).clicked() {
-                        go = true;
-                    }
-                    let c = ui.button("Cancel");
-                    c.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, true, "Import DXF Cancel")
-                    });
-                    if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
-                        cancel = true;
-                    }
-                });
             });
+            if !d.error.is_empty() {
+                ui.colored_label(crate::theme::tokens_of(ui).danger, &d.error);
+            }
+            let b = crate::dialogshell::ok_cancel_named(
+                ui,
+                true,
+                None,
+                "Import DXF OK",
+                "Import DXF Cancel",
+            );
+            go |= b.ok;
+            cancel |= b.cancel;
+        });
+        open &= !shown.closed;
         if go {
             match e.dxf_in.args() {
                 Ok(args) => {

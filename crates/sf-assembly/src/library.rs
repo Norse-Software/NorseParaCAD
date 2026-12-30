@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::SystemTime;
 
 use serde_json::Value;
@@ -16,6 +17,7 @@ use sf_core::params::ParameterTable;
 use sf_io::{legacy, sforge};
 use sf_kernel::Shape;
 
+use crate::datum::WorkSet;
 use crate::model::{Assembly, ComponentRef};
 
 /// How deep assemblies may be placed in assemblies.
@@ -82,6 +84,12 @@ pub fn read_document(path: &Path) -> Result<Document, ComponentError> {
     read.map_err(ComponentError)
 }
 
+fn too_deep(name: &str) -> ComponentError {
+    ComponentError(format!(
+        "{name} is nested more than {MAX_NESTING} assemblies deep - check for a component that places itself"
+    ))
+}
+
 fn kind_label(kind: DocKind) -> &'static str {
     match kind {
         DocKind::Part => "Part",
@@ -103,16 +111,41 @@ pub fn scope_of(model: &serde_json::Map<String, Value>) -> HashMap<String, f64> 
     table.scope()
 }
 
+/// A body kept for a flexible copy or a variant of a file.
+struct Posed {
+    stamp: SystemTime,
+    epoch: u64,
+    shape: Option<Shape>,
+    /// What in the variant needs a look: a feature built on one that is off, or one that did not
+    /// build.
+    notes: Vec<String>,
+}
+
 #[derive(Default)]
 pub struct Library {
     cache: HashMap<PathBuf, (SystemTime, u64, Option<Shape>)>,
     /// Flexible copies of sub-assemblies: by file and the joint values they stand at.
-    posed: HashMap<(PathBuf, String), (SystemTime, u64, Option<Shape>)>,
+    /// And variants of files, by the variant.
+    posed: HashMap<(PathBuf, String), Posed>,
+    /// What needs a look in the body last given by `shape_posed` or `shape_adapted`.
+    notes: Vec<String>,
     /// Every file asked for since the last `take_seen`, with the time stamp it had.
     seen: Vec<(PathBuf, SystemTime)>,
     /// The files a part's linked parameters were read from, with their time stamps when the part
     /// was built: a part is built again when one of them has changed.
     links: HashMap<PathBuf, Vec<(PathBuf, Option<SystemTime>)>>,
+    /// The work planes, axes and points of each part built, by the file and what it was built as
+    /// (as in `posed`; an empty text for the file as it is).
+    work: HashMap<(PathBuf, String), Rc<WorkSet>>,
+}
+
+/// What a part was built as, when not as its file is: the key of `posed` and `work`.
+fn adapted_key(variant: Option<&str>, params: &serde_json::Map<String, Value>) -> String {
+    serde_json::json!({"variant": variant, "adapted": params}).to_string()
+}
+
+fn posed_key(variant: Option<&str>, values: &serde_json::Map<String, Value>) -> String {
+    serde_json::json!({"values": values, "variant": variant}).to_string()
 }
 
 impl Library {
@@ -126,17 +159,42 @@ impl Library {
         std::mem::take(&mut self.seen)
     }
 
+    /// What needs a look in the variant whose body was asked for last (empty for a plain file).
+    pub fn take_notes(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.notes)
+    }
+
+    /// The work planes, axes and points of a part whose body this has given, built with these
+    /// parameters set (none: as the file, or as the variant). `None` for an assembly.
+    pub(crate) fn work_geometry(
+        &self,
+        path: &Path,
+        variant: Option<&str>,
+        adapted: &serde_json::Map<String, Value>,
+    ) -> Option<Rc<WorkSet>> {
+        let built_as = if !adapted.is_empty() {
+            adapted_key(variant, adapted)
+        } else if variant.is_some() {
+            posed_key(variant, adapted)
+        } else {
+            String::new()
+        };
+        self.work.get(&(normalise(path), built_as)).cloned()
+    }
+
     /// Forget one file, or all of them.
     pub fn forget(&mut self, path: Option<&Path>) {
         match path {
             Some(p) => {
                 let key = normalise(p);
                 self.posed.retain(|(k, _), _| *k != key);
+                self.work.retain(|(k, _), _| *k != key);
                 self.cache.remove(&key);
             }
             None => {
                 self.cache.clear();
                 self.posed.clear();
+                self.work.clear();
             }
         }
     }
@@ -174,7 +232,7 @@ impl Library {
     }
 
     /// The body of a sub-assembly with its joints at these values (a flexible copy of it).
-    /// Or, with `variant`, the body of a part built as that variant of its family table (F13.7).
+    /// With `variant`, the file is built as that variant of its family table (F13.7).
     pub fn shape_posed(
         &mut self,
         path: &Path,
@@ -182,64 +240,128 @@ impl Library {
         values: &serde_json::Map<String, Value>,
         variant: Option<&str>,
     ) -> Result<Option<Shape>, ComponentError> {
+        self.notes.clear();
         if values.is_empty() && variant.is_none() {
             return self.shape(path, depth);
         }
-        let key = (
-            normalise(path),
-            serde_json::json!({"values": values, "variant": variant}).to_string(),
-        );
+        let key = (normalise(path), posed_key(variant, values));
         let Ok(stamp) = std::fs::metadata(path).and_then(|m| m.modified()) else {
             return Ok(None);
         };
         self.seen.push((key.0.clone(), stamp));
-        let epoch = sf_part::code_epoch();
-        if let Some((t, e, shape)) = self.posed.get(&key)
-            && *t == stamp
-            && *e == epoch
-        {
-            return Ok(shape.clone());
+        if let Some(shape) = self.kept(&key, stamp) {
+            return Ok(shape);
         }
         let name = path
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let mut doc = read_document(path)?;
-        if let Some(v) = variant {
-            if doc.kind != DocKind::Part {
-                return Err(ComponentError(format!(
-                    "{name} is not a part: only a part has variants"
-                )));
+        if depth > MAX_NESTING {
+            return Err(too_deep(&name));
+        }
+        let (doc, mut notes) = crate::variants::read_noted(path, variant)?;
+        match doc.kind {
+            DocKind::Part if variant.is_some() => Ok(self.keep_part(key, stamp, path, &doc, notes)),
+            DocKind::Assembly => {
+                let mut sub = Assembly::from_model(&doc.model);
+                crate::subasm::posed(&mut sub, values)
+                    .map_err(|e| ComponentError(format!("{name} (flexible): {e}")))?;
+                let scope = scope_of(&doc.model);
+                let built = crate::rebuild::rebuild(
+                    &mut sub,
+                    &scope,
+                    path.parent().unwrap_or(Path::new("")),
+                    self,
+                    depth + 1,
+                );
+                notes.extend(built.report.errors);
+                Ok(self.keep(key, stamp, built.shape, notes))
             }
-            sf_part::commands::family::apply_variant(&mut doc.model, v)
-                .map_err(|e| ComponentError(format!("{name}: {e}")))?;
-            let base = path
-                .parent()
-                .map_or_else(String::new, |p| p.display().to_string());
-            let who = sf_part::CodeWho {
-                doc: None,
-                path: Some(path.to_path_buf()),
-                from_disk: true,
-            };
-            let shape = sf_part::rebuild_as(&doc.model, &base, &who).shape();
-            self.posed.insert(key, (stamp, epoch, shape.clone()));
+            _ => self.shape(path, depth),
+        }
+    }
+
+    /// A body kept from before, when the file and what code may run are as they were.
+    fn kept(&mut self, key: &(PathBuf, String), stamp: SystemTime) -> Option<Option<Shape>> {
+        let p = self.posed.get(key)?;
+        if p.stamp != stamp || p.epoch != sf_part::code_epoch() {
+            return None;
+        }
+        self.notes = p.notes.clone();
+        Some(p.shape.clone())
+    }
+
+    fn keep(
+        &mut self,
+        key: (PathBuf, String),
+        stamp: SystemTime,
+        shape: Option<Shape>,
+        notes: Vec<String>,
+    ) -> Option<Shape> {
+        self.notes = notes.clone();
+        self.posed.insert(
+            key,
+            Posed {
+                stamp,
+                epoch: sf_part::code_epoch(),
+                shape: shape.clone(),
+                notes,
+            },
+        );
+        shape
+    }
+
+    /// Build a changed copy of a part and keep its body; a feature that did not build is noted.
+    fn keep_part(
+        &mut self,
+        key: (PathBuf, String),
+        stamp: SystemTime,
+        path: &Path,
+        doc: &Document,
+        mut notes: Vec<String>,
+    ) -> Option<Shape> {
+        let base = path
+            .parent()
+            .map_or_else(String::new, |p| p.display().to_string());
+        let who = sf_part::CodeWho {
+            doc: None,
+            path: Some(path.to_path_buf()),
+            from_disk: true,
+        };
+        let built = sf_part::rebuild_as(&doc.model, &base, &who);
+        notes.extend(built.errors.iter().map(|(_, m)| m.clone()));
+        self.work.insert(key.clone(), Rc::new(WorkSet::of(&built)));
+        self.keep(key, stamp, built.shape(), notes)
+    }
+
+    /// The body of a part built with some of its parameters set to other values (an adaptive
+    /// copy, `crate::adaptive`), after its variant when it has one. The file is not changed.
+    pub fn shape_adapted(
+        &mut self,
+        path: &Path,
+        variant: Option<&str>,
+        params: &serde_json::Map<String, Value>,
+    ) -> Result<Option<Shape>, ComponentError> {
+        let key = (normalise(path), adapted_key(variant, params));
+        let Ok(stamp) = std::fs::metadata(path).and_then(|m| m.modified()) else {
+            return Ok(None);
+        };
+        self.seen.push((key.0.clone(), stamp));
+        self.notes.clear();
+        if let Some(shape) = self.kept(&key, stamp) {
             return Ok(shape);
         }
-        if doc.kind != DocKind::Assembly {
-            return self.shape(path, depth);
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let (mut doc, notes) = crate::variants::read_noted(path, variant)?;
+        if doc.kind != DocKind::Part {
+            return Err(ComponentError(format!(
+                "{name} is not a part: only a part can adapt"
+            )));
         }
-        let mut sub = Assembly::from_model(&doc.model);
-        crate::subasm::posed(&mut sub, values)
-            .map_err(|e| ComponentError(format!("{name} (flexible): {e}")))?;
-        let scope = scope_of(&doc.model);
-        let built = crate::rebuild::rebuild(
-            &mut sub,
-            &scope,
-            path.parent().unwrap_or(Path::new("")),
-            self,
-            depth + 1,
-        );
-        self.posed.insert(key, (stamp, epoch, built.shape.clone()));
-        Ok(built.shape)
+        set_parameters(&mut doc.model, params)
+            .map_err(|e| ComponentError(format!("{name}: {e}")))?;
+        Ok(self.keep_part(key, stamp, path, &doc, notes))
     }
 
     /// Whether the files a part's linked parameters came from are as they were when it was built.
@@ -256,9 +378,7 @@ impl Library {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         if depth > MAX_NESTING {
-            return Err(ComponentError(format!(
-                "{name} is nested more than {MAX_NESTING} assemblies deep - check for a component that places itself"
-            )));
+            return Err(too_deep(&name));
         }
         let doc = read_document(path)?;
         let base = path
@@ -290,6 +410,10 @@ impl Library {
                     }
                 }
                 self.links.insert(normalise(path), stamps);
+                self.work.insert(
+                    (normalise(path), String::new()),
+                    Rc::new(WorkSet::of(&built)),
+                );
                 Ok(built.shape())
             }
             DocKind::Assembly => {
@@ -310,4 +434,31 @@ impl Library {
             ))),
         }
     }
+}
+
+/// Some parameters of a part's model set to numbers (the others are worked out again from them).
+pub fn set_parameters(
+    model: &mut serde_json::Map<String, Value>,
+    params: &serde_json::Map<String, Value>,
+) -> Result<(), String> {
+    let list = model
+        .get("parameters")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut t = ParameterTable::from_json(&list);
+    for (name, v) in params {
+        if !t.contains(name) {
+            return Err(format!("it has no parameter `{name}`"));
+        }
+        let x = v
+            .as_f64()
+            .filter(|x| x.is_finite())
+            .ok_or(format!("the value of `{name}` is not a number"))?;
+        t.set_expression(name, &format!("{x}"))
+            .map_err(|e| format!("`{name}` = {x}: {}", e.0))?;
+    }
+    t.evaluate_all();
+    model.insert("parameters".into(), Value::Array(t.to_json()));
+    Ok(())
 }

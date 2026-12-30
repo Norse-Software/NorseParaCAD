@@ -71,10 +71,10 @@ def mates(c):
     out.append(c.call('assembly_constrain', {"kind": "insert", "a": {"occurrence": "Housing", "edge": {"near": [0, 31, 44]}},
                                             "b": {"occurrence": "Bearing", "edge": {"near": [0, 31, 0]}}, "name": "Bearing in seat"}, ok=False))
     out.append(c.call('assembly_constrain', {"kind": "insert", "a": {"occurrence": "Bearing", "edge": {"near": [0, 15, 16]}},
-                                            "b": {"occurrence": "Shaft", "edge": {"near": [0, 15, 60]}}, "name": "Shaft on bearing", "flip": True}, ok=False))
+                                            "b": {"occurrence": "Shaft", "edge": {"near": [0, 15, 60]}}, "name": "Shaft on bearing"}, ok=False))
     for k, (x, y) in enumerate(HOLES):
         out.append(c.call('assembly_constrain', {"kind": "insert", "a": {"occurrence": "Housing", "edge": {"near": [x, y + 5.5, 14]}},
-                                                "b": {"occurrence": "Washer:%d" % (k+1), "edge": {"near": [0, 5.25, 0]}}, "name": "Washer %d" % (k+1), "flip": True}, ok=False))
+                                                "b": {"occurrence": "Washer:%d" % (k+1), "edge": {"near": [0, 5.25, 0]}}, "name": "Washer %d" % (k+1)}, ok=False))
         out.append(c.call('assembly_constrain', {"kind": "insert", "a": {"occurrence": "Washer:%d" % (k+1), "edge": {"near": [0, 5.25, 2]}},
-                                                "b": {"occurrence": "Screw:%d" % (k+1), "edge": {"near": [0, 5, 0]}}, "name": "Screw %d" % (k+1), "flip": True}, ok=False))
+                                                "b": {"occurrence": "Screw:%d" % (k+1), "edge": {"near": [0, 5, 0]}}, "name": "Screw %d" % (k+1)}, ok=False))
     return out

@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sf_core::command::{CommandError, CommandKind, CommandRegistry, CommandResult, Output};
+use sf_core::look::{LookLink, ViewPalette};
 use sf_core::session::Session;
 use sf_kernel::{BoolOp, Shape, mesh};
 use sf_render::{
@@ -212,6 +213,7 @@ fn add_shape(
     shape: &Shape,
     colour: [u8; 3],
     edges: bool,
+    palette: Option<ViewPalette>,
 ) -> Result<(), CommandError> {
     let m = mesh::mesh_data(shape, None).map_err(kernel_error)?;
     for face in m.faces.iter().flatten() {
@@ -232,7 +234,7 @@ fn add_shape(
             if points.len() >= 2 {
                 scene.lines.push(Polyline {
                     points,
-                    colour: EDGE,
+                    colour: palette.map_or(EDGE, |p| p.edge),
                     width: 1.5,
                 });
             }
@@ -241,8 +243,54 @@ fn add_shape(
     Ok(())
 }
 
-/// The body with everything on the other side of the plane cut away.
-fn cut_open(shape: &Shape, s: &Section) -> Result<Option<Shape>, CommandError> {
+/// A reference mesh, cut open as the bodies are. False when nothing of it is left.
+fn add_mesh(scene: &mut Scene, m: &crate::meshref::MeshBody, section: Option<&Section>) -> bool {
+    let Some(p) = m.placed() else { return false };
+    let before = scene.triangles.len();
+    let colour = crate::meshref::COLOUR;
+    if let Some(s) = section {
+        let cut = p.cut_open(s.axis as usize, s.position, s.keep == Keep::Below);
+        scene.triangles.extend(
+            cut.triangles
+                .into_iter()
+                .map(|(p, n)| Triangle { p, n, colour }),
+        );
+    } else {
+        for face in p.faces() {
+            let node = |i: u32, from: &[f64]| {
+                let k = i as usize * 3;
+                [from[k], from[k + 1], from[k + 2]]
+            };
+            for t in face.indices.as_chunks::<3>().0 {
+                scene.triangles.push(Triangle {
+                    p: t.map(|i| node(i, &face.positions)),
+                    n: t.map(|i| node(i, &face.normals)),
+                    colour,
+                });
+            }
+        }
+    }
+    scene.triangles.len() > before
+}
+
+/// Cut a shape open as `section` says: what lies on the far side of the plane is taken away
+/// (`None` when nothing is left). An assembly's section view cuts each component with it.
+///
+/// A shape of several bodies is cut one body at a time: a boolean on bodies that run into each
+/// other (a screw in its tapped hole, inside a placed sub-assembly) loses some of them.
+pub fn cut_open(shape: &Shape, s: &Section) -> Result<Option<Shape>, CommandError> {
+    let pieces = shape.pieces();
+    if pieces.len() < 2 {
+        return cut_one(shape, s);
+    }
+    let mut left = Vec::new();
+    for piece in &pieces {
+        left.extend(cut_one(piece, s)?);
+    }
+    Ok((!left.is_empty()).then(|| sf_kernel::compound(&left.iter().collect::<Vec<_>>())))
+}
+
+fn cut_one(shape: &Shape, s: &Section) -> Result<Option<Shape>, CommandError> {
     let Some(b) = shape.bounding_box().map_err(kernel_error)? else {
         return Ok(None);
     };
@@ -262,8 +310,23 @@ fn cut_open(shape: &Shape, s: &Section) -> Result<Option<Shape>, CommandError> {
     let slab = sf_kernel::box_shape(size[0], size[1], size[2], lo, false).map_err(kernel_error)?;
     match sf_kernel::boolean(shape, &slab, BoolOp::Cut) {
         Ok(cut) => Ok(Some(cut)),
-        // the whole body was on the removed side
-        Err(e) if e.0.contains("removed all material") => Ok(None),
+        // the whole body was on the removed side, or the cut lost it
+        Err(e) if e.0.contains("removed all material") => {
+            let (mut point, mut normal) = ([0.0; 3], [0.0; 3]);
+            point[a] = s.position;
+            normal[a] = match s.keep {
+                Keep::Below => 1.0,
+                Keep::Above => -1.0,
+            };
+            if sf_kernel::reaches_behind(shape, point, normal) {
+                return Err(CommandError::new(
+                    "render_failed",
+                    "A body was lost when it was cut open.",
+                )
+                .with_hint("Move the cut a little and try again."));
+            }
+            Ok(None)
+        }
         Err(e) => Err(kernel_error(e)),
     }
 }
@@ -413,14 +476,18 @@ fn number_parts(
     )
 }
 
-struct Picture {
+pub(super) struct Picture {
     json: Value,
     png: Vec<u8>,
+    /// The camera the picture was drawn with (view.pick finds what is under its pixels).
+    pub(super) camera: Camera,
 }
 
-fn picture(session: &mut Session, i: &RenderInput) -> Result<Picture, CommandError> {
+pub(super) fn picture(session: &mut Session, i: &RenderInput) -> Result<Picture, CommandError> {
     let (doc, built) = rebuilt(session, i.doc.as_deref())?;
     let (towards_eye, up, view_name) = direction(i)?;
+    // drawn in the colours of the window's view when a window shows one (its look and mode)
+    let palette = session.ext::<LookLink>().get().view;
     let mut scene = Scene::default();
 
     let mut drawn = Vec::new();
@@ -444,9 +511,17 @@ fn picture(session: &mut Session, i: &RenderInput) -> Result<Picture, CommandErr
             &shape,
             BODY_COLOURS[n % BODY_COLOURS.len()],
             i.edges,
+            palette,
         )?;
         drawn.push(body.name.clone());
         drawn_at.push(n);
+    }
+    for m in &built.meshes {
+        if i.bodies.as_ref().is_none_or(|n| n.contains(&m.name))
+            && add_mesh(&mut scene, m, i.section.as_ref())
+        {
+            drawn.push(m.name.clone());
+        }
     }
     if let Some(names) = &i.bodies
         && drawn.is_empty()
@@ -457,6 +532,7 @@ fn picture(session: &mut Session, i: &RenderInput) -> Result<Picture, CommandErr
             .iter()
             .filter(|b| b.valid())
             .map(|b| b.name.clone())
+            .chain(built.meshes.iter().map(|m| m.name.clone()))
             .collect();
         return Err(CommandError::new(
             "unknown_body",
@@ -484,10 +560,22 @@ fn picture(session: &mut Session, i: &RenderInput) -> Result<Picture, CommandErr
         }
     }
 
-    finish(scene, drawn, numbered, i, towards_eye, up, view_name)
+    let display = session.ext::<super::view_display::DisplayLink>().get();
+    finish(
+        scene,
+        drawn,
+        numbered,
+        i,
+        towards_eye,
+        up,
+        view_name,
+        palette,
+        display,
+    )
 }
 
 /// Frame the scene, draw the axes, render and describe the picture.
+#[allow(clippy::too_many_arguments)]
 fn finish(
     mut scene: Scene,
     drawn: Vec<String>,
@@ -496,6 +584,8 @@ fn finish(
     towards_eye: [f64; 3],
     up: [f64; 3],
     view_name: String,
+    palette: Option<ViewPalette>,
+    display: sf_render::display::DisplaySettings,
 ) -> Result<Picture, CommandError> {
     let Some(mut bounds) = scene.bounds() else {
         return Err(CommandError::new(
@@ -529,33 +619,58 @@ fn finish(
         }
     }
 
-    let projection = if i.perspective {
-        Projection::Perspective { fov_deg: 35.0 }
+    if display.shadows {
+        // the picture takes the shadow in too, so it is not cut off at the edge
+        let shadow = sf_render::display::extras(&scene.triangles, bounds, &display).shadow;
+        for p in shadow.iter().flat_map(|t| t.p.iter()) {
+            for k in 0..3 {
+                bounds.0[k] = bounds.0[k].min(p[k]);
+                bounds.1[k] = bounds.1[k].max(p[k]);
+            }
+        }
+    }
+    let perspective = i.perspective || display.perspective;
+    let projection = if perspective {
+        Projection::Perspective {
+            fov_deg: display.fov_deg,
+        }
     } else {
         Projection::Orthographic
     };
     let aspect = f64::from(i.width.max(1)) / f64::from(i.height.max(1));
     let camera = fit_camera(bounds, towards_eye, up, projection, aspect, 1.15);
-    let options = Options {
+    let mut options = Options {
         width: i.width,
         height: i.height,
         ..Options::default()
     };
-    let image = render(&scene, &camera, &options).map_err(render_error)?;
+    if let Some(p) = palette {
+        // the window's ground: a gradient from its top colour to its bottom one
+        options.background = p.top;
+        options.background_bottom = Some(p.bottom);
+    }
+    if let Some((top, bottom)) = display.sky.backdrop() {
+        options.background = top;
+        options.background_bottom = Some(bottom);
+    }
+    let (image, dressing) = sf_render::display::render_dressed(&scene, &camera, &options, &display)
+        .map_err(render_error)?;
     let png = encode_png(&image).map_err(render_error)?;
     let json = json!({
+        "display": super::view_display::describe(&display, dressing.note.as_deref()),
         "image": {"mime": "image/png", "width": image.width, "height": image.height,
                   "data_base64": base64::engine::general_purpose::STANDARD.encode(&png)},
         "view": view_name,
-        "projection": if i.perspective { "perspective" } else { "orthographic" },
+        "projection": if perspective { "perspective" } else { "orthographic" },
         "bodies_drawn": drawn,
         "triangles": scene.triangles.len(),
         "bounds": {"min": bounds.0, "max": bounds.1},
         "section": i.section.as_ref().map(|s| json!({"axis": format!("{:?}", s.axis).to_lowercase(), "position": s.position, "keep": format!("{:?}", s.keep).to_lowercase()})),
         "axes": "X red, Y green, Z blue",
         "numbered": numbered,
+        "colours": if palette.is_some() { "the window's look" } else { "the default" },
     });
-    Ok(Picture { json, png })
+    Ok(Picture { json, png, camera })
 }
 
 /// A picture of bodies that already stand where they are to be seen, each with its name:
@@ -565,6 +680,32 @@ fn finish(
 pub fn render_placed(
     bodies: &[(String, Shape)],
     i: &RenderInput,
+) -> Result<(Value, Vec<u8>), CommandError> {
+    placed_picture(
+        bodies,
+        i,
+        None,
+        sf_render::display::DisplaySettings::default(),
+    )
+}
+
+/// [`render_placed`] in the colours of the window's view when a window shows one (its look and
+/// mode), as `view.render` draws a part: what `assembly.render` and `cam.render` give an agent.
+pub fn render_placed_in(
+    session: &mut Session,
+    bodies: &[(String, Shape)],
+    i: &RenderInput,
+) -> Result<(Value, Vec<u8>), CommandError> {
+    let palette = session.ext::<LookLink>().get().view;
+    let display = session.ext::<super::view_display::DisplayLink>().get();
+    placed_picture(bodies, i, palette, display)
+}
+
+fn placed_picture(
+    bodies: &[(String, Shape)],
+    i: &RenderInput,
+    palette: Option<ViewPalette>,
+    display: sf_render::display::DisplaySettings,
 ) -> Result<(Value, Vec<u8>), CommandError> {
     if i.label_faces.is_some() || i.label_edges.is_some() {
         return Err(invalid(
@@ -590,6 +731,7 @@ pub fn render_placed(
             &shape,
             BODY_COLOURS[n % BODY_COLOURS.len()],
             i.edges,
+            palette,
         )?;
         drawn.push(name.clone());
     }
@@ -604,7 +746,17 @@ pub fn render_placed(
         )
         .with_hint(format!("What can be drawn: {}.", have.join(", "))));
     }
-    let p = finish(scene, drawn, Value::Null, i, towards_eye, up, view_name)?;
+    let p = finish(
+        scene,
+        drawn,
+        Value::Null,
+        i,
+        towards_eye,
+        up,
+        view_name,
+        palette,
+        display,
+    )?;
     Ok((p.json, p.png))
 }
 

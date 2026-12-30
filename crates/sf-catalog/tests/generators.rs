@@ -681,8 +681,21 @@ fn generator_kinds_are_listed_with_their_parameters_and_refused_with_a_parameter
         .map(|k| k["id"].as_str().unwrap())
         .collect();
     assert_eq!(ids, ["spur_gear", "helical_gear", "internal_gear", "rack"]);
+    // "spring" finds the three spring generators, and since P2 the spring pins and the spring
+    // washer of the tables too
     let q = run(&r, &mut s, "catalog.list", json!({"query": "spring"}));
-    assert_eq!(ok(&q)["kinds"].as_array().unwrap().len(), 3);
+    let found: Vec<&str> = ok(&q)["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| k["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(found.len(), 6, "{found:?}");
+    assert_eq!(
+        found.iter().filter(|id| id.ends_with("_spring")).count(),
+        3,
+        "{found:?}"
+    );
     // a size asks for a table's kinds only
     let m8 = run(&r, &mut s, "catalog.list", json!({"size": "M8"}));
     assert!(

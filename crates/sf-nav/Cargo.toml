@@ -9,6 +9,7 @@ sf-viewport = { path = "../sf-viewport" }
 
 [dev-dependencies]
 serde_json.workspace = true
+sf-views = { path = "../sf-views" }
 
 [lints]
 workspace = true

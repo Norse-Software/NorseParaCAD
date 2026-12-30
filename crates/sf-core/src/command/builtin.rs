@@ -68,6 +68,7 @@ pub fn summary(id: &str, entry: &DocEntry, active: bool) -> Value {
         "title": entry.doc.model.get("properties").and_then(|p| p.get("Title")).and_then(Value::as_str),
         "state": entry.doc.lifecycle(),
         "read_only": entry.doc.is_read_only(),
+        "units": entry.doc.units,
     })
 }
 
@@ -92,6 +93,10 @@ fn info(session: &Session, doc: Option<&str>) -> Result<Value, CommandError> {
 
 /// Add the core commands.
 pub fn register_core(r: &mut CommandRegistry) {
+    // how the window looks (`settings.get`, `settings.set_look`)
+    crate::look::register(r);
+    // the command search of the window, for agents (`commands.search`)
+    crate::cmdsearch::register(r);
     r.add(
         MODULE,
         "commands.list",
@@ -244,4 +249,8 @@ pub fn register_core(r: &mut CommandRegistry) {
     r.mark_destructive("document.close");
     crate::track::register(r);
     crate::macros::register(r);
+    // several commands as one step, or none (`commands.batch`)
+    crate::batch::register(r);
+    // the unit a document shows its lengths in (`document.set_units`)
+    crate::units::register(r);
 }

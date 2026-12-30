@@ -14,6 +14,9 @@
 # The optional mesher libraries (Netgen, LGPL-2.1, and our shim) are built by tools/netgen.sh when
 # they are missing; tools/appdir.sh does that and copies them in as separate files.
 #
+# The examples of the start screen travel with it (tools/appdir.sh calls tools/pack-examples.sh, and
+# tools/appdir-check.sh checks that they are there).
+#
 # appimagetool is a download (third_party/appimagetool/, 14.4 MB, from
 # github.com/AppImage/appimagetool, the "continuous" release). When the folder is missing,
 # tools/fetch-appimagetool.sh downloads it and checks it against tools/appimagetool.sha256.

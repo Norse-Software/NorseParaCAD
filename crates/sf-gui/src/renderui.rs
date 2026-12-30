@@ -43,6 +43,7 @@ pub const VIEWS: &[(&str, &str)] = &[
     ("Right", "right"),
     ("Top", "top"),
     ("Bottom", "bottom"),
+    ("Look camera", "look"),
 ];
 
 /// A picture that came back.
@@ -483,7 +484,7 @@ impl Shell {
                                     &mut self.picture_ui.occlusion,
                                 ),
                             ] {
-                                let r = ui.checkbox(flag, label);
+                                let r = crate::theme::paint::checkbox(ui, flag, label);
                                 let on = *flag;
                                 r.widget_info(|| {
                                     WidgetInfo::selected(WidgetType::Checkbox, true, on, label)
@@ -520,7 +521,7 @@ impl Shell {
                             ui.label(RichText::new("Tracing rays on the processor...").weak());
                         }
                         if let Some(e) = &self.picture_ui.error {
-                            ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+                            ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                         }
                         if let Some(path) = &self.picture_ui.saved {
                             ui.label(RichText::new(format!("Saved as {path}")).weak());
@@ -552,7 +553,7 @@ impl Shell {
                                     &mut self.picture_ui.replace,
                                 ),
                             ] {
-                                let r = ui.checkbox(flag, label);
+                                let r = crate::theme::paint::checkbox(ui, flag, label);
                                 let on = *flag;
                                 r.widget_info(|| {
                                     WidgetInfo::selected(WidgetType::Checkbox, true, on, label)
@@ -584,7 +585,7 @@ impl Shell {
                         }
                         self.video_ui(ui);
                         if let Some(e) = &self.picture_ui.sequence_error {
-                            ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+                            ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                         }
                         if let Some((dir, n, s)) = &self.picture_ui.sequence {
                             ui.label(

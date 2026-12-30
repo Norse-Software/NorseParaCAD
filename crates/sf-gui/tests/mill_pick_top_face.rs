@@ -5,6 +5,7 @@
 //! as tilted 90 degrees, also on an extruded sketch, after Machine Setup was confirmed and after a
 //! Mould Split.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,11 @@ use sf_gui::shell::Shell;
 use sf_mcp::gate::WriteLevel;
 
 static N: AtomicUsize = AtomicUsize::new(0);
+
+/// The log is one for the whole test program and the tests run side by side: the press that writes
+/// an "add selected face" line and the read of that line are made under this lock, so the line read
+/// is the one this window wrote (not a later one from another test's window).
+static FACE_LOG: Mutex<()> = Mutex::new(());
 
 fn manage(h: &mut Harness<'static, App>) {
     let manage = sf_gui::ribbon::tabs_now(false, false)
@@ -161,11 +167,26 @@ fn window_with(box_first: bool, extra: &[(&str, Value)]) -> Harness<'static, App
 /// Click at a point of the model, open the machining dialog of `op`, press Add selected face,
 /// and return what the dialog says (its error, or the preview's message).
 fn pick_and_add(h: &mut Harness<'static, App>, at: [f64; 3], op: &str) -> Option<String> {
+    pick_and_add_logged(h, at, op).0
+}
+
+/// As `pick_and_add`, and also the "add selected face" line this press wrote to the log.
+fn pick_and_add_logged(
+    h: &mut Harness<'static, App>,
+    at: [f64; 3],
+    op: &str,
+) -> (Option<String>, Option<String>) {
     let p = on_screen(h, at);
     click_at(h, p);
     assert_eq!(h.state().shell.docs[0].selected_face_points().len(), 1);
     entry(h, op);
-    press(h, "Add selected face");
+    let line = {
+        let _one_at_a_time = FACE_LOG.lock().unwrap_or_else(|e| e.into_inner());
+        press(h, "Add selected face");
+        sf_gui::diagnostics::recent_lines()
+            .into_iter()
+            .rfind(|l| l.contains("add selected face:"))
+    };
     h.get_by_label("1 face picked");
     // the dialog plans a preview and shows what the planner says about the face
     let t = Instant::now();
@@ -174,7 +195,7 @@ fn pick_and_add(h: &mut Harness<'static, App>, at: [f64; 3], op: &str) -> Option
         std::thread::sleep(Duration::from_millis(15));
         let d = h.state().shell.machine.dialog.as_ref().unwrap();
         if d.error.is_some() || !h.state().shell.machine.preview.is_empty() {
-            return d.error.clone();
+            return (d.error.clone(), line);
         }
         assert!(t.elapsed() < Duration::from_secs(30), "no preview answer");
     }
@@ -256,13 +277,9 @@ fn the_top_of_an_extruded_sketch_is_accepted_and_its_side_refused() {
 #[test]
 fn add_selected_face_writes_what_it_sent_to_the_log_for_the_next_real_run() {
     let mut h = window(&[]);
-    let top = pick_and_add(&mut h, [20.0, 15.0, 20.0], "Adaptive Clearing");
+    let (top, line) = pick_and_add_logged(&mut h, [20.0, 15.0, 20.0], "Adaptive Clearing");
     assert_eq!(top, None);
-    let lines: Vec<String> = sf_gui::diagnostics::recent_lines()
-        .into_iter()
-        .filter(|l| l.contains("add selected face:"))
-        .collect();
-    let line = lines.last().expect("a line in the log");
+    let line = line.expect("a line in the log");
     // the face number, the point, the triangle normal and the tilt (0 for the top)
     assert!(line.contains(" face "), "{line}");
     assert!(line.contains("point Some(["), "{line}");

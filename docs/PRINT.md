@@ -230,7 +230,7 @@ other printers' preset names, printing the G-code, slicer versions other than 2.
 
 ## The Print tab (preview)
 
-Settings > "Show Print (preview)" (off by default, remembered) shows the **Print** tab:
+Settings > "Show Print (preview)" (on by default, remembered) shows the **Print** tab:
 
 * The tab has **one docked sidebar** at the left of the 3D view (F20 step 3, 28 Oct 2026; the floating windows *Print (preview)*, *Supports (preview)* and the rest are gone): sections *Printer* (plate size with Apply, bed profile, shape, front edge, Show bed, Show on plate, "File written as"), *Filaments* (a colour square and colour drop-down per slot), *Objects* (Plate 1 and its bodies: on the plate, colour square, name, Sculpt/CAD, slot, role; under a body its supports, brim, rafts, colour regions and cavities, each with Remove), *Settings* with the tabs *Placement* (place x, y, turns, Reset, "Use sculpt shape"), *Support* (switches, Suggest, the kinds to place, the selected support's numbers, cavity switches and panels, Show cuts), *Colour* (region mode, slot, brush, Add Region, the zero-gap interface) and *Check* (the result of the print check), then *Plates* and *Layers*; at the bottom the buttons *Check* and *Export 3MF*. The ribbon buttons only bring the matching part into view: **Print Setup** the Printer section, **Filament** Filaments, **Supports** the Support tab, **Print Check** (it also runs the check) the Check tab, **Lay Flat** the Placement tab.
 * **Lay Flat** is grey until a face is selected in the 3D view; it lays that face on the plate.

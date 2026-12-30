@@ -66,7 +66,10 @@ fn allowing_the_rules_of_the_stair_railing_shows_the_stair() {
     }
     // the answer to the opening (which brings the question) and the session's picture of the
     // opened file (which brings the tree with its warning signs) come by two ways: on a busy
-    // machine the picture is later, so wait for the opened document's features
+    // machine the picture is later, so wait for the opened document's features.
+    // No mutation check: the wait only changes the outcome when the picture comes after the
+    // frames that follow the answer, which depends on machine load; without the wait the test is
+    // green on an idle machine, so no deterministic mutation turns it red.
     settle(&mut h, "the opened file in the tree", |a| {
         a.shell.docs.last().is_some_and(|d| {
             d.title.contains("Stair Railing") && d.features.iter().any(|f| f.error.is_some())
@@ -139,10 +142,15 @@ fn other_messages_about_scripts_that_wait_are_in_plain_words() {
         }
         assert!(said.contains("Allow the rules"), "{said}");
     }
-    // an ordinary warning is left as it is
+    // an ordinary warning is left as it is, after what was done in plain words (no command name)
     let said = sf_gui::actions::said(
         "part.rebuild",
         &json!({"ok": true, "result": {}, "warnings": ["The fillet is thin."]}),
     );
-    assert_eq!(said, "part.rebuild: The fillet is thin.");
+    assert!(said.contains("The fillet is thin."), "{said}");
+    assert!(!said.contains("part.rebuild"), "{said}");
+    assert!(
+        !said.starts_with("Could not"),
+        "a warning is not a failure: {said}"
+    );
 }

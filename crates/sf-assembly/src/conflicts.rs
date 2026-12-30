@@ -56,7 +56,10 @@ fn conflicts(session: &mut Session, i: ConflictsInput) -> CommandResult {
         let before = touched.len();
         for c in asm.constraints.iter().filter(|c| !c.suppressed) {
             let ends = [c.a.occurrence, c.b.occurrence];
-            let grounded_end = |o: i64| asm.occurrence(o).is_some_and(|x| x.grounded);
+            // (what only shares the assembly's own origin is not tied through it)
+            let grounded_end = |o: i64| {
+                o == crate::datum::ASSEMBLY || asm.occurrence(o).is_some_and(|x| x.grounded)
+            };
             if ends
                 .iter()
                 .any(|o| touched.contains(o) && !grounded_end(*o))

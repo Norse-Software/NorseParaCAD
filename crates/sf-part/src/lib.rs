@@ -11,12 +11,17 @@
 mod code;
 pub mod commands;
 mod context;
+pub mod cosmetic;
 mod error;
 mod features;
 mod fields;
+pub mod flat_blank;
+pub mod meshref;
 mod planes;
+pub mod problems;
 mod profiles;
 mod rebuild;
+pub mod thread_form;
 pub mod workgeo;
 
 pub use code::{CodeHost, CodeOutput, CodeWho, code_epoch, code_host, set_code_host};

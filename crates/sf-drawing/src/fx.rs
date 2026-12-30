@@ -235,7 +235,18 @@ impl ViewFx {
     }
 }
 
+/// Where a view keeps which variant of its file it shows.
+pub const VARIANT_KEY: &str = "variant";
+
 impl View {
+    /// The variant of its file's family table a base view shows; none for the file as it is.
+    pub fn variant(&self) -> Option<&str> {
+        self.extra
+            .get(VARIANT_KEY)
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+    }
+
     /// What is done to how this view is drawn.
     pub fn fx(&self) -> ViewFx {
         self.extra
@@ -425,10 +436,13 @@ fn point_in(poly: &[P], p: P) -> bool {
 /// Cut the lines, filled outlines and shaded faces of a projection to a convex polygon.
 pub(crate) fn clip_projection(p: &mut Projection, poly: &[P]) {
     let mut lines: Vec<Polyline> = Vec::new();
+    let mut owners = p.owners();
     for l in std::mem::take(&mut p.lines) {
         if l.kind == CUT {
+            let owner = owners.next();
             let piece = clip_polygon(&l.points, poly);
             if piece.len() >= 3 {
+                p.cut_of.extend(owner);
                 lines.push(Polyline {
                     points: piece,
                     kind: l.kind,
@@ -531,11 +545,14 @@ pub fn apply_break(p: &mut Projection, b: &Break) {
         }
     };
     let mut lines: Vec<Polyline> = Vec::new();
+    let mut owners = p.owners();
     for line in std::mem::take(&mut p.lines) {
+        let owner = (line.kind == CUT).then(|| owners.next()).flatten();
         for region in [&low, &high] {
             if line.kind == CUT {
                 let piece = clip_polygon(&line.points, region);
                 if piece.len() >= 3 {
+                    p.cut_of.extend(owner);
                     lines.push(Polyline {
                         points: piece.into_iter().map(shift).collect(),
                         kind: line.kind.clone(),
@@ -797,6 +814,8 @@ pub fn shade_faces(
 pub struct ExplodedPart {
     pub name: String,
     pub file: Option<std::path::PathBuf>,
+    /// The variant of the file it is placed as.
+    pub variant: Option<String>,
     pub shape: sf_kernel::Shape,
 }
 
@@ -805,10 +824,11 @@ pub struct ExplodedPart {
 pub fn exploded_parts(
     library: &mut sf_assembly::Library,
     path: &std::path::Path,
+    variant: Option<&str>,
     name: &str,
     t: f64,
 ) -> Result<Vec<ExplodedPart>, String> {
-    exploded_play(library, path, name, t, false).map(|(parts, _)| parts)
+    exploded_play(library, path, variant, name, t, false).map(|(parts, _)| parts)
 }
 
 /// One step's path in the model: where it starts, where it ends, and its number.
@@ -821,9 +841,10 @@ pub type StepPath = ([f64; 3], [f64; 3], usize);
 pub fn exploded_trails(
     library: &mut sf_assembly::Library,
     path: &std::path::Path,
+    variant: Option<&str>,
     name: &str,
 ) -> Result<Vec<StepPath>, String> {
-    let (_, playback) = exploded_play(library, path, name, 1.0, true)?;
+    let (_, playback) = exploded_play(library, path, variant, name, 1.0, true)?;
     let order: Vec<i64> = playback.steps.iter().map(|s| s.id).collect();
     Ok(playback
         .trails
@@ -838,15 +859,77 @@ pub fn exploded_trails(
         .collect())
 }
 
+/// The parts of the pulled-apart assembly one by one (down through its sub-assemblies), each
+/// where the exploded view puts it.
+pub fn exploded_leaves(
+    library: &mut sf_assembly::Library,
+    path: &std::path::Path,
+    variant: Option<&str>,
+    name: &str,
+    t: f64,
+) -> Result<sf_assembly::leaves::Leaves, String> {
+    let s = exploded_standing(library, path, variant, name, t, false)?;
+    Ok(sf_assembly::leaves::of_components(
+        library,
+        &s.components,
+        &s.built,
+        &s.base,
+        0,
+    ))
+}
+
+/// An assembly pulled apart: its components where the exploded view puts them, their bodies, and
+/// the folder their files are found from.
+struct Standing {
+    components: Vec<sf_assembly::Occurrence>,
+    built: sf_assembly::Rebuild,
+    base: std::path::PathBuf,
+    playback: sf_assembly::explode::Playback,
+    file: String,
+}
+
 fn exploded_play(
     library: &mut sf_assembly::Library,
     path: &std::path::Path,
+    variant: Option<&str>,
     name: &str,
     t: f64,
     all_trails: bool,
 ) -> Result<(Vec<ExplodedPart>, sf_assembly::explode::Playback), String> {
+    let s = exploded_standing(library, path, variant, name, t, all_trails)?;
+    let mut out = Vec::new();
+    for o in &s.components {
+        if o.suppressed || !o.visible {
+            continue;
+        }
+        let Some(shape) = s.built.state(o.id).and_then(|s| s.shape.as_ref()) else {
+            continue;
+        };
+        if let Ok(placed) = sf_assembly::placed_occurrence(shape, o) {
+            out.push(ExplodedPart {
+                name: o.name.clone(),
+                file: sf_assembly::component_path(o, &s.base),
+                variant: sf_assembly::variants::variant_of(o),
+                shape: placed,
+            });
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{} has no components to show", s.file));
+    }
+    Ok((out, s.playback))
+}
+
+fn exploded_standing(
+    library: &mut sf_assembly::Library,
+    path: &std::path::Path,
+    variant: Option<&str>,
+    name: &str,
+    t: f64,
+    all_trails: bool,
+) -> Result<Standing, String> {
     use sf_assembly::explode::{Explosions, play};
-    let document = sf_assembly::read_document(path).map_err(|e| e.0)?;
+    let document = sf_assembly::variants::read_variant(path, variant).map_err(|e| e.0)?;
     let file = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -901,30 +984,19 @@ fn exploded_play(
     } else {
         play(&asm, explosion, t, &centres)
     };
-    let mut out = Vec::new();
-    for o in &asm.occurrences {
-        if o.suppressed || !o.visible {
-            continue;
-        }
-        let Some(shape) = built.state(o.id).and_then(|s| s.shape.as_ref()) else {
-            continue;
-        };
-        let mut standing = o.clone();
+    let mut components = asm.occurrences;
+    for o in &mut components {
         if let Some((_, pose)) = playback.poses.iter().find(|(n, _)| *n == o.name) {
-            standing.placement = pose.clone();
-        }
-        if let Ok(placed) = sf_assembly::placed_occurrence(shape, &standing) {
-            out.push(ExplodedPart {
-                name: o.name.clone(),
-                file: sf_assembly::component_path(o, &inner),
-                shape: placed,
-            });
+            o.placement = pose.clone();
         }
     }
-    if out.is_empty() {
-        return Err(format!("{file} has no components to show"));
-    }
-    Ok((out, playback))
+    Ok(Standing {
+        components,
+        built,
+        base: inner,
+        playback,
+        file,
+    })
 }
 
 /// The parts as one body.

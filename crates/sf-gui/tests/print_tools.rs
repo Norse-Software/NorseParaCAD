@@ -60,6 +60,9 @@ fn window(w: f32, ht: f32, scale: f32) -> Harness<'static, App> {
     quiet(&mut h);
     h.state_mut().shell.ribbon_tab = 99;
     h.run_steps(5);
+    // this test is about the view's own size: the right-hand panel the tab opens (printright.rs)
+    // is put away, as a person with a small window would
+    close_right_panel(&mut h);
     settle(&mut h, "the sidebar", |a| {
         a.shell.print.state.is_some() && a.shell.print.side.view.is_some()
     });
@@ -71,6 +74,13 @@ fn window(w: f32, ht: f32, scale: f32) -> Harness<'static, App> {
         .click();
     h.run_steps(40);
     h
+}
+
+/// Close the Print tab's right-hand panel (the Properties panel it takes the place of).
+fn close_right_panel(h: &mut Harness<'static, App>) {
+    h.run_steps(3);
+    h.state_mut().shell.want_panel = Some(sf_gui::shell::Tab::Properties);
+    h.run_steps(5);
 }
 
 fn standard() -> Harness<'static, App> {
@@ -203,12 +213,27 @@ fn grip(h: &Harness<'static, App>, g: Grip) -> egui::Pos2 {
 fn the_toolbar_is_on_the_print_tab_only_with_nine_buttons_in_order_at_the_top_centre() {
     let mut h = standard();
     let v = view(&h);
+    // the plate strip is at the top of the view, and the bar's buttons right under it (how far
+    // down that is follows the strip's height, which follows the control height of the look)
+    let strip = h
+        .ctx
+        .memory(|m| m.area_rect(egui::Id::new(sf_gui::printplates::STRIP)))
+        .expect("the plate strip is drawn");
+    assert!(
+        strip.top() - v.top() <= 8.0,
+        "the plate strip is at the top: {strip:?} in {v:?}"
+    );
     let mut last = f32::MIN;
     for t in &TOOLS {
         let r = button(&h, t.name);
         assert!(r.left() > last, "{} is after the one before", t.name);
         assert!(v.contains_rect(r), "{} is inside the view", t.name);
-        assert!(r.top() - v.top() < 90.0, "{} is at the top", t.name);
+        let under = r.top() - strip.bottom();
+        assert!(
+            (0.0..=16.0).contains(&under),
+            "{} is at the top, right under the plate strip: {r:?}, strip {strip:?}",
+            t.name
+        );
         last = r.left();
     }
     assert_eq!(TOOLS.len(), 9);

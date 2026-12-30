@@ -5,14 +5,19 @@
 use eframe::egui::{Color32, Mesh, Painter, Pos2, Shape, Vec2, pos2};
 
 use super::cement::GreyCement;
+use super::look::MatchLook;
 use super::obsidian::ObsidianIce;
 use super::timber::DarkTimber;
+use crate::theme::Tokens;
 
 /// The looks to choose from in Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CubeStyle {
-    /// Black glass with ice-blue engraving.
+    /// The colours of the interface (the look and its mode): a pale cube in a light mode, the
+    /// raised grey of the buttons in a dark one.
     #[default]
+    MatchLook,
+    /// Black glass with ice-blue engraving.
     ObsidianIce,
     /// Matte concrete with engraved words and dark grey glass buttons.
     GreyCement,
@@ -22,7 +27,8 @@ pub enum CubeStyle {
 
 impl CubeStyle {
     /// All of them, in the order of the list in Settings.
-    pub const ALL: [CubeStyle; 3] = [
+    pub const ALL: [CubeStyle; 4] = [
+        CubeStyle::MatchLook,
         CubeStyle::ObsidianIce,
         CubeStyle::GreyCement,
         CubeStyle::DarkTimber,
@@ -31,6 +37,7 @@ impl CubeStyle {
     /// The name shown to the person.
     pub fn name(self) -> &'static str {
         match self {
+            CubeStyle::MatchLook => "Match the look",
             CubeStyle::ObsidianIce => "Obsidian Ice",
             CubeStyle::GreyCement => "Grey cement",
             CubeStyle::DarkTimber => "Dark timber",
@@ -40,6 +47,7 @@ impl CubeStyle {
     /// The word kept in the settings file.
     pub fn key(self) -> &'static str {
         match self {
+            CubeStyle::MatchLook => "match_look",
             CubeStyle::ObsidianIce => "obsidian_ice",
             CubeStyle::GreyCement => "grey_cement",
             CubeStyle::DarkTimber => "dark_timber",
@@ -53,20 +61,27 @@ impl CubeStyle {
     /// The painter of this style.
     pub fn skin(self) -> &'static dyn Skin {
         match self {
+            CubeStyle::MatchLook => &MatchLook,
             CubeStyle::ObsidianIce => &ObsidianIce,
             CubeStyle::GreyCement => &GreyCement,
             CubeStyle::DarkTimber => &DarkTimber,
         }
     }
 
-    /// Every colour the style paints with (the shades between them are mixes of these).
-    pub fn palette(self) -> Vec<Color32> {
-        self.skin().palette()
+    /// Every colour the style paints with in the interface's tokens `t` (the shades between
+    /// them are mixes of these).
+    pub fn palette(self, t: &Tokens) -> Vec<Color32> {
+        self.skin().palette(t)
     }
 
     /// The pairs of ink and ground a person has to read, with the contrast each needs.
-    pub fn contrast_pairs(self) -> Vec<(&'static str, Color32, Color32, f64)> {
-        self.skin().contrast_pairs()
+    pub fn contrast_pairs(self, t: &Tokens) -> Vec<(&'static str, Color32, Color32, f64)> {
+        self.skin().contrast_pairs(t)
+    }
+
+    /// Whether the style takes its colours from the interface (and so changes with its mode).
+    pub fn follows_the_look(self) -> bool {
+        self == CubeStyle::MatchLook
     }
 }
 
@@ -78,30 +93,40 @@ pub struct FacetInfo {
     pub label: Option<&'static str>,
 }
 
-/// What a style paints. Everything is drawn from egui's own shapes.
+/// What a style paints. Everything is drawn from egui's own shapes. `t` is the interface's
+/// tokens (the look and mode the cube is painted in; a painter's context has them too, via
+/// `theme::tokens`); a style with colours of its own leaves them aside.
 pub trait Skin {
     /// Every colour used, for the test that none is too bright.
-    fn palette(&self) -> Vec<Color32>;
+    fn palette(&self, t: &Tokens) -> Vec<Color32>;
     /// Pairs the eye has to tell apart: (what, the ink, what it lies on, the least contrast
     /// ratio it needs). A test measures them.
-    fn contrast_pairs(&self) -> Vec<(&'static str, Color32, Color32, f64)> {
+    fn contrast_pairs(&self, _t: &Tokens) -> Vec<(&'static str, Color32, Color32, f64)> {
         Vec::new()
     }
     /// A facet (face, edge or corner) of the cube; `lighting` is 0 to 1 from the light up left,
     /// `hot` when the pointer is over it, `info` says which one it is.
     fn facet(&self, p: &Painter, pts: &[Pos2], lighting: f32, hot: bool, info: FacetInfo);
     /// The layers of a word on a face, from the bottom: how far each is moved and its colour.
-    fn engraving(&self, hot: bool) -> Vec<(Vec2, Color32)>;
+    fn engraving(&self, hot: bool, t: &Tokens) -> Vec<(Vec2, Color32)>;
     /// The colour of an axis (0 x, 1 y, 2 z), for the cube's axes and the corner triad.
-    fn axis(&self, k: usize) -> Color32;
+    fn axis(&self, k: usize, t: &Tokens) -> Color32;
     /// The small ball where the axes meet.
     fn sphere(&self, p: &Painter, c: Pos2, r: f32);
     /// The dot at the foot of the corner triad.
-    fn dot(&self) -> Color32;
+    fn dot(&self, t: &Tokens) -> Color32;
     fn round_button(&self, p: &Painter, c: Pos2, r: f32, hot: bool);
     fn arrow_button(&self, p: &Painter, pts: &[Pos2], tris: &[[usize; 3]], hot: bool);
     /// The strokes on a round button.
     fn glyph(&self, p: &Painter, lines: &[Vec<Pos2>], hot: bool);
+    /// Whether the words on the faces are in the app's own font and size (medium, the small
+    /// text size), as the rest of the interface; else the plain font a little smaller.
+    fn app_font(&self) -> bool {
+        false
+    }
+    /// Painted under the cube before any facet: `hull` is the outline of all that is seen of it
+    /// (convex, clockwise or not). Nothing by default.
+    fn backdrop(&self, _p: &Painter, _hull: &[Pos2]) {}
 }
 
 /// `a` towards `b` by `t` (0 to 1), channel by channel.

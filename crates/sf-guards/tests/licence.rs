@@ -85,3 +85,22 @@ fn the_text_font_is_vendored_with_its_licence_and_is_listed() {
     assert!(appdir.contains("assets/fonts/NotoSans-Regular.ttf"));
     assert!(appdir.contains("assets/fonts/NotoSans-LICENSE.txt"));
 }
+
+#[test]
+fn the_title_weight_is_vendored_cut_down_with_its_licence_and_is_listed() {
+    let bytes =
+        fs::read(root().join("assets/fonts/NotoSans-Medium-subset.ttf")).expect("the title font");
+    // cut down to Latin and signs: well under the full face's 0.6 MB
+    assert!(bytes.len() < 300_000, "{} bytes", bytes.len());
+    assert_eq!(&bytes[..4], &[0, 1, 0, 0], "not a TrueType file");
+    let licence = fs::read_to_string(root().join("assets/fonts/NotoSans-LICENSE.txt")).unwrap();
+    assert!(licence.contains("NotoSans-Medium-subset.ttf"));
+    // the Open Font License lets a font be changed when it keeps no Reserved Font Name;
+    // Noto declares none
+    assert!(!licence.contains("with Reserved Font Name"));
+    let notices = fs::read_to_string(root().join("THIRD-PARTY-NOTICES.md")).unwrap();
+    assert!(notices.contains("Noto Sans Medium"));
+    assert!(notices.contains("assets/fonts/NotoSans-Medium-subset.ttf"));
+    let fonts = fs::read_to_string(root().join("crates/sf-gui/src/fonts.rs")).unwrap();
+    assert!(fonts.contains("assets/fonts/NotoSans-Medium-subset.ttf"));
+}

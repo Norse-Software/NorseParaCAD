@@ -134,7 +134,18 @@ fn cancel(h: &mut Harness<'static, App>) {
     h.run_steps(3);
 }
 
+/// A tall dialog held under the view cube scrolls its fields: the control (the `n`th with this
+/// role and label) is scrolled into sight first, as a person would, before it is clicked.
+fn into_sight(h: &mut Harness<'static, App>, role: egui::accesskit::Role, label: &str, n: usize) {
+    if let Some(node) = h.query_all_by_role_and_label(role, label).nth(n) {
+        node.scroll_to_me();
+    }
+    // (egui scrolls there over a few frames)
+    h.run_steps(10);
+}
+
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    into_sight(h, egui::accesskit::Role::TextInput, label, 0);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -149,6 +160,20 @@ fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
 }
 
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    // (Operation is a row of picture buttons, named "Operation: <what it does>")
+    let picture = format!("{list}: {entry}");
+    if h.query_by_role_and_label(egui::accesskit::Role::Button, &picture)
+        .is_some()
+    {
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &picture)
+            .scroll_to_me();
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &picture)
+            .click();
+        h.run_steps(3);
+        return;
+    }
+    into_sight(h, egui::accesskit::Role::ComboBox, list, 0);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -160,6 +185,7 @@ fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
 }
 
 fn tick(h: &mut Harness<'static, App>, label: &str) {
+    into_sight(h, egui::accesskit::Role::CheckBox, label, 0);
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
         .click();
     h.run_steps(3);
@@ -168,7 +194,9 @@ fn tick(h: &mut Harness<'static, App>, label: &str) {
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -309,6 +337,7 @@ fn rect_sketch(h: &mut Harness<'static, App>, w: f64, d: f64) -> i64 {
 
 /// The n-th "Add selected face" button (a dialog with several face fields has several).
 fn add_face(h: &mut Harness<'static, App>, n: usize) {
+    into_sight(h, egui::accesskit::Role::Button, "Add selected face", n);
     let nodes: Vec<_> = h
         .query_all_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
         .collect();
@@ -784,6 +813,15 @@ fn controls_are_reachable(h: &Harness<'static, App>, scale: f32) {
         .map(|f| f.label.to_owned())
         .collect();
     labels.extend(["OK".to_owned(), "Cancel".to_owned()]);
+    // (an operation is a row of picture buttons, each named for what it does)
+    for f in sf_gui::featuredlg::visible(d.spec, &d.values) {
+        use sf_gui::featuredlg::{FieldKind, OPERATION, OPERATION_NEW};
+        if let FieldKind::Choice(o) = f.kind
+            && (o == OPERATION || o == OPERATION_NEW)
+        {
+            labels.extend(o.iter().map(|(_, w)| format!("{}: {w}", f.label)));
+        }
+    }
     let mut seen = 0;
     for l in &labels {
         for n in h.query_all_by_label(l) {

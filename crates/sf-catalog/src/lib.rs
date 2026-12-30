@@ -24,7 +24,10 @@ pub mod generators;
 mod make;
 mod make_gears;
 mod make_parts;
+mod make_profiles;
+mod make_rolling;
 mod make_springs;
+pub mod own;
 pub mod standard;
 
 use schemars::JsonSchema;
@@ -94,6 +97,23 @@ impl Kind {
         match self {
             Kind::Fastener(k) => k.group,
             Kind::Part(k) => k.group,
+        }
+    }
+
+    /// Other words the kind is looked up by: older numbers of the same sizes (`DIN 933`), common
+    /// names and trade names (only ever here, never in its name).
+    pub(crate) fn aliases(self) -> &'static [String] {
+        match self {
+            Kind::Fastener(k) => fasteners::aliases(k.id),
+            Kind::Part(k) => parts::aliases(k.id),
+        }
+    }
+
+    /// The property classes of ISO 898-1 the kind is made in (empty when they do not apply).
+    pub(crate) fn property_classes(self) -> &'static [String] {
+        match self {
+            Kind::Fastener(k) => fasteners::property_classes(k.id),
+            Kind::Part(_) => &[],
         }
     }
 
@@ -184,10 +204,11 @@ struct ListInput {
     standard: Option<String>,
     /// Only kinds made in this size, and only that size of them: `M8`, `6204`, `8x7`.
     size: Option<String>,
-    /// Words to look for, case does not matter: each must be found in the name, the standard or
-    /// the group of a kind, or be one of its sizes (`M8`, `6204`), or a size and length (`M8x30`,
-    /// `8x7x40`). `M8 hex` lists the hexagon parts that come in M8; `4762` the socket head cap
-    /// screw; `bearing 6204` the bearing.
+    /// Words to look for, case does not matter: each must be found in the name, the standard, the
+    /// group or the search words (`aliases`) of a kind, or be one of its sizes (`M8`, `6204`), or a
+    /// size and length (`M8x30`, `8x7x40`). `M8 hex` lists the hexagon parts that come in M8;
+    /// `4762` the socket head cap screw; `DIN 912` the same screw by its older number; `grub` the
+    /// set screws; `bearing 6204` the bearing.
     query: Option<String>,
 }
 
@@ -242,6 +263,8 @@ fn kind_json(k: Kind, sizes: &[(String, Vec<f64>)]) -> Value {
         "sizes": sizes.iter().map(|(s, l)| json!({"size": s, "lengths": l})).collect::<Vec<_>>(),
         "sources": sources_of(k, &names),
         "verified": weakest(k, &names).as_str(),
+        "aliases": k.aliases(),
+        "property_classes": k.property_classes(),
     })
 }
 
@@ -263,6 +286,7 @@ fn list(_: &mut Session, i: ListInput) -> CommandResult {
         if let Some(st) = &i.standard
             && Kind::find(st) != Some(k)
             && !same(st, k.standard())
+            && !k.aliases().iter().any(|a| same(a, st))
         {
             continue;
         }
@@ -271,7 +295,15 @@ fn list(_: &mut Session, i: ListInput) -> CommandResult {
         if let Some(want) = &i.size {
             sizes.retain(|s| same(s, want));
         }
-        let text = format!("{} {} {} {}", k.id(), k.name(), k.standard(), k.group()).to_lowercase();
+        let text = format!(
+            "{} {} {} {} {}",
+            k.id(),
+            k.name(),
+            k.standard(),
+            k.group(),
+            k.aliases().join(" ")
+        )
+        .to_lowercase();
         let mut length: Option<f64> = None;
         let mut fits = true;
         for w in &words {
@@ -451,6 +483,11 @@ pub(crate) fn check_length(
     }
 }
 
+/// A number to three decimals, as an answer shows it.
+fn round3(x: f64) -> f64 {
+    (x * 1000.0).round() / 1000.0
+}
+
 fn no_row(k: Kind, size: &str) -> CommandError {
     CommandError::new(
         "unknown_size",
@@ -549,6 +586,26 @@ fn dimensions(_: &mut Session, i: DimensionsInput) -> CommandResult {
             v["thread"] = json!(size);
             if let Some(l) = length {
                 v["thread_length"] = json!(fasteners::thread_length(f.id, &size, l));
+            }
+            v["property_classes"] = json!(fasteners::property_classes(f.id));
+            let strength = fasteners::strength(f.id, &size);
+            if !strength.is_empty() {
+                v["strength"] = json!(
+                    strength
+                        .iter()
+                        .map(|s| json!({
+                            "class": s.class,
+                            "stress_area": round3(s.stress_area),
+                            "rm_nominal": s.rm_nominal,
+                            "rm_min": s.rm_min,
+                            "yield_min": s.yield_min,
+                            "proof_stress": s.proof_stress,
+                            "proof_load_kn": round3(s.proof_load / 1000.0),
+                            "min_tensile_load_kn": round3(s.min_tensile_load / 1000.0),
+                        }))
+                        .collect::<Vec<_>>()
+                );
+                v["strength_source"] = source_json(&data::classes().provenance);
             }
         }
         Kind::Part(p) => {
@@ -679,14 +736,14 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "catalog.list",
         CommandKind::Read,
-        "List the standard parts of the catalogue (bolts, screws, nuts and washers; pins, ball bearings, retaining rings, parallel keys, O-rings and structural profiles, to ISO, EN and DIN standards) with their sizes and the lengths each size is made in, and the generator kinds made from parameters (spur, helical and internal gears and the rack to ISO 53, compression, extension and torsion springs to EN 13906, the roller-chain sprocket to ISO 606), each with `generator: true` and its `params` (name, unit, kind, default, min, max, choices, what). Filter by group, standard or size, or look for words with `query` (`M8 hex`, `4762`, `M6x20`, `bearing 6204`, `IPE 100`, `gear`). Each kind names its `sources` and the least `verified` of its sizes (see catalog.sources).",
+        "List the standard parts of the catalogue (bolts, screws, set screws, studs, threaded rod, nuts and washers from M1.6 to M64; parallel, taper and spring pins, ball bearings, retaining rings, parallel keys, O-rings and structural profiles, to ISO, EN and DIN standards) with their sizes and the lengths each size is made in, their search words (`aliases`: older numbers such as DIN 933, common and trade names) and the ISO 898-1 `property_classes` a bolt or screw is made in, and the generator kinds made from parameters (spur, helical and internal gears and the rack to ISO 53, compression, extension and torsion springs to EN 13906, the roller-chain sprocket to ISO 606), each with `generator: true` and its `params` (name, unit, kind, default, min, max, choices, what). Filter by group, standard (or an alias of one) or size, or look for words with `query` (`M8 hex`, `4762`, `DIN 912`, `grub M5`, `M6x20`, `bearing 6204`, `IPE 100`, `gear`). Each kind names its `sources` and the least `verified` of its sizes (see catalog.sources).",
         list,
     );
     r.add(
         MODULE,
         "catalog.dimensions",
         CommandKind::Read,
-        "The sizes of a standard part from the tables of its standard: for a bolt, nut or washer across flats s, across corners e, head height k, head diameter dk, socket depth t, nut height m, washer d1, d2 and h and the thread; for the other parts the columns of their table (a bearing's d, D and B, a key's b and h, a profile's h, b and t …). Give a length to have it checked, and to be told how long a bolt's thread is. For a generator kind give `params` instead of `size`: the answer has the `values` used (defaults for those left out) and the `results` of its formulas (a gear's pitch, base, tip and root diameters, a spring's rate and solid length, a sprocket's pitch diameter …); a bad parameter is refused with its name in `details.param`. The answer also says where the row comes from (`source`: its standard, licence and how it was checked) and whether it was `verified`.",
+        "The sizes of a standard part from the tables of its standard: for a bolt, nut or washer across flats s, across corners e, head height k, head diameter dk, socket depth t, nut height m, washer d1, d2 and h and the thread; for the other parts the columns of their table (a bearing's d, D and B, a key's b and h, a profile's h, b and t …). Give a length to have it checked, and to be told how long a bolt's thread is. A bolt, screw or stud also gives its `property_classes` and, up to M39, their `strength` by ISO 898-1: the stress area of its thread (mm2), the strengths (MPa) and the proof and least breaking loads (kN) of each class. For a generator kind give `params` instead of `size`: the answer has the `values` used (defaults for those left out) and the `results` of its formulas (a gear's pitch, base, tip and root diameters, a spring's rate and solid length, a sprocket's pitch diameter …); a bad parameter is refused with its name in `details.param`. The answer also says where the row comes from (`source`: its standard, licence and how it was checked) and whether it was `verified`.",
         dimensions,
     );
     r.add(

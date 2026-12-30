@@ -305,6 +305,11 @@ pub struct WorkPlaneFields {
     pub plane1: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plane2: Option<String>,
+    /// A plane the program made for its own construction (a loft section, the top of a screw
+    /// head): it is not drawn in the 3D view unless the eye in the Model tree is turned on. It
+    /// works like any other plane.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub internal: bool,
 }
 
 impl FeatureFields for WorkPlaneFields {
@@ -570,6 +575,39 @@ pub struct SweepFields {
     /// Region numbers of the profile sketch to use. Replaces `profiles`.
     #[serde(default, skip_serializing)]
     pub regions: Option<Vec<usize>>,
+    /// Turn the profile this many degrees about the path from start to end, evenly by length
+    /// (positive is counter-clockwise looking along the path). The path must be smooth. Not with
+    /// a guide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub twist: Option<Expr>,
+    /// Id of a sketch or 3D sketch with a guide curve beside the path: the profile turns to keep
+    /// pointing at it (and with `guide_mode` scale, is also sized so that its rim keeps touching it).
+    #[serde(default, skip_serializing_if = "no_guide")]
+    pub guide_id: Option<i64>,
+    /// What the guide does: orient (the default: turns the profile, its size stays) or scale (also
+    /// sizes the profile about the path so that its rim stays on the guide; the guide must start on
+    /// the rim).
+    #[serde(default, skip_serializing_if = "SweepGuideMode::left_out")]
+    pub guide_mode: Option<SweepGuideMode>,
+}
+
+/// What a sweep's guide curve does to the profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SweepGuideMode {
+    #[default]
+    Orient,
+    Scale,
+}
+
+impl SweepGuideMode {
+    fn left_out(v: &Option<SweepGuideMode>) -> bool {
+        v.is_none_or(|m| m == SweepGuideMode::Orient)
+    }
+}
+
+fn no_guide(v: &Option<i64>) -> bool {
+    v.is_none_or(|id| id == 0)
 }
 
 impl FeatureFields for SweepFields {
@@ -580,6 +618,29 @@ impl FeatureFields for SweepFields {
     }
     fn regions(&self) -> Option<&[usize]> {
         self.regions.as_deref()
+    }
+    fn check(&self) -> Result<(), sf_core::command::CommandError> {
+        let guide = self.guide_id.unwrap_or(0);
+        if guide != 0 && self.twist.is_some() {
+            return Err(sf_core::command::CommandError::new(
+                "invalid_input",
+                "A sweep is turned either by a twist or by a guide curve, not both.",
+            )
+            .with_hint("Leave out `twist` to follow the guide, or `guide_id` to twist evenly."));
+        }
+        if guide != 0 && (guide == self.path_id || guide == self.sketch_id) {
+            return Err(sf_core::command::CommandError::new(
+                "invalid_input",
+                "The guide must be a sketch of its own, not the path or the profile.",
+            ));
+        }
+        if guide == 0 && !SweepGuideMode::left_out(&self.guide_mode) {
+            return Err(sf_core::command::CommandError::new(
+                "invalid_input",
+                "`guide_mode` scale needs a guide curve: `guide_id`.",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -620,6 +681,44 @@ pub struct LoftFields {
     /// Let the kernel smooth the skin (it then passes the sections a little less exactly).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub smoothing: bool,
+    /// How the skin leaves the first section: free (the default, wherever the blend takes it),
+    /// normal (square to the sketch's plane) or tangent (along `start_direction`). Not with
+    /// rails or straight (ruled) lofts.
+    #[serde(default, skip_serializing_if = "LoftEnd::is_free")]
+    pub start: LoftEnd,
+    /// How the skin reaches the last section: free, normal or tangent (along `end_direction`).
+    #[serde(default, skip_serializing_if = "LoftEnd::is_free")]
+    pub end: LoftEnd,
+    /// For a tangent start: the direction the skin runs in at the first section, an axis
+    /// (`x`, `-y`, `z`) or three numbers (`1, 0, 1`). It may not lie in the sketch's plane; it is
+    /// turned to point towards the next section.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_direction: Option<String>,
+    /// For a tangent end: the direction the skin runs in at the last section.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_direction: Option<String>,
+    /// How strongly the start direction pulls the skin, above 0 and at most 4 (1 when left out).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_weight: Option<Expr>,
+    /// How strongly the end direction pulls the skin, above 0 and at most 4 (1 when left out).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_weight: Option<Expr>,
+}
+
+/// How a loft leaves its first section or reaches its last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LoftEnd {
+    #[default]
+    Free,
+    Normal,
+    Tangent,
+}
+
+impl LoftEnd {
+    fn is_free(&self) -> bool {
+        *self == LoftEnd::Free
+    }
 }
 
 /// How many rails guide a loft.
@@ -685,6 +784,33 @@ impl FeatureFields for LoftFields {
                 "invalid_input",
                 "The two rails must be different sketches.",
             ));
+        }
+        let ends = [
+            (self.start, &self.start_direction, "start"),
+            (self.end, &self.end_direction, "end"),
+        ];
+        for (end, direction, which) in ends {
+            if end == LoftEnd::Tangent
+                && direction
+                    .as_deref()
+                    .and_then(crate::features::loft::parse_direction)
+                    .is_none()
+            {
+                return Err(sf_core::command::CommandError::new(
+                    "invalid_input",
+                    format!(
+                        "A tangent {which} needs `{which}_direction`: an axis (x, -y, z) or three numbers (1, 0, 1)."
+                    ),
+                )
+                .with_hint("Or set it to normal, square to the sketch."));
+            }
+        }
+        if (self.start != LoftEnd::Free || self.end != LoftEnd::Free) && (self.ruled || need > 0) {
+            return Err(sf_core::command::CommandError::new(
+                "invalid_input",
+                "End conditions (normal, tangent) are for a smooth loft between the sketches only, not a straight one or one along rails.",
+            )
+            .with_hint("Set start and end to free, or untick straight and choose no rails."));
         }
         Ok(())
     }
@@ -765,6 +891,52 @@ pub struct HoleFields {
     /// Drill the other way. By default a hole goes into the material.
     #[serde(default)]
     pub flip: bool,
+    /// Where the holes go: `circles` (the centres of the sketch's circles, the default),
+    /// `sketch_points` (the sketch's points), `two_edges` (on the flat `face`, `distance1` from
+    /// `edge1` and `distance2` from `edge2`, measured square to each edge in the face's plane) or
+    /// `work_point` (on the flat `face`, where the work point `point` falls on it, e.g. one made
+    /// at a vertex). With `two_edges` and `work_point` no sketch is needed and the hole is
+    /// drilled square to the face, into the part.
+    #[serde(default, skip_serializing_if = "HolePlacement::is_circles")]
+    pub placement: HolePlacement,
+    /// `two_edges` and `work_point`: the flat face the hole starts on, by number
+    /// (`{"index": 3}`), by a point near it (`{"near": [x, y, z]}`) or by a description
+    /// (`{"where": {...}}`), as the part is just before this feature.
+    #[serde(default, skip_serializing)]
+    pub face: Option<Pick<FaceFilter>>,
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub face_ref: Option<Value>,
+    /// `two_edges`: the first straight edge the centre is measured from.
+    #[serde(default, skip_serializing)]
+    pub edge1: Option<Pick<EdgeFilter>>,
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub edge1_ref: Option<Value>,
+    /// `two_edges`: the second straight edge; it must not run the same way as the first.
+    #[serde(default, skip_serializing)]
+    pub edge2: Option<Pick<EdgeFilter>>,
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub edge2_ref: Option<Value>,
+    /// `two_edges`: how far the centre is from `edge1`, into the face (10 when left out).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distance1: Option<Expr>,
+    /// `two_edges`: how far the centre is from `edge2`, into the face (10 when left out).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distance2: Option<Expr>,
+    /// `work_point`: the name of the work point the hole is centred on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub point: String,
+    /// A conical (tapered) hole: the angle in degrees between the wall and the axis, the hole
+    /// getting narrower as it goes in. `diameter` is the size where the hole starts. 0, the
+    /// default, is a straight hole. Not for a tapped hole.
+    #[serde(default = "zero_text", skip_serializing_if = "is_zero_text")]
+    pub taper: Expr,
+    /// A blind hole with a drill point: `shoulder` (the default) when `depth` is the depth of the
+    /// full diameter and the point goes beyond it, `tip` when `depth` goes to the tip of the point.
+    #[serde(default, skip_serializing_if = "DepthTo::is_shoulder")]
+    pub depth_to: DepthTo,
     /// A thread from the tables (`M6`, `M8x1`, `1/4-20 UNC`, `G1/2`; see `thread.list`). The hole
     /// is then made for that thread, and `diameter`, `cb_diameter`, `cb_depth` and `cs_angle` are
     /// not used: the sizes come from the tables.
@@ -787,6 +959,26 @@ pub struct HoleFields {
     /// it is only noted (see `part.threads`), as a drawing needs it.
     #[serde(default)]
     pub modelled: bool,
+    /// A blind hole (`through` false): end in the cone a twist drill leaves instead of a flat
+    /// bottom. `depth` is still the depth of the full diameter; the point goes beyond it.
+    #[serde(default)]
+    pub drill_point: bool,
+    /// The included angle of the drill point in degrees (118 for the usual twist drill).
+    #[serde(default = "d_point_angle")]
+    pub point_angle: Expr,
+    /// A tapped hole: a left-hand thread instead of the usual right-hand one.
+    #[serde(default)]
+    pub left_hand: bool,
+    /// A tapped hole: how many starts the thread has (1 to 8). The lead, how far it climbs a
+    /// turn, is the pitch times this.
+    #[serde(default = "d_starts")]
+    pub starts: Expr,
+}
+fn d_point_angle() -> Expr {
+    e("118")
+}
+fn d_starts() -> Expr {
+    e("1")
 }
 fn blank() -> Expr {
     e("")
@@ -801,11 +993,92 @@ fn d_ninety() -> Expr {
     e("90")
 }
 
+/// Where the holes of a hole feature are placed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum HolePlacement {
+    /// At the centres of the circles of the sketch.
+    #[default]
+    Circles,
+    /// At the points of the sketch.
+    SketchPoints,
+    /// On a flat face, at a distance from each of two straight edges.
+    TwoEdges,
+    /// On a flat face, at a work point (made at a vertex, a midpoint, ...).
+    WorkPoint,
+}
+
+impl HolePlacement {
+    fn is_circles(&self) -> bool {
+        *self == HolePlacement::Circles
+    }
+}
+
+/// What the depth of a blind hole with a drill point is measured to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DepthTo {
+    /// To the shoulder: where the full diameter ends and the point begins.
+    #[default]
+    Shoulder,
+    /// To the tip of the drill point.
+    Tip,
+}
+
+impl DepthTo {
+    fn is_shoulder(&self) -> bool {
+        *self == DepthTo::Shoulder
+    }
+}
+
+fn zero_text() -> Expr {
+    e("0")
+}
+fn is_zero_text(x: &Expr) -> bool {
+    x.0.trim() == "0"
+}
+
 impl FeatureFields for HoleFields {
     const TYPE: &'static str = "hole";
     const NAME: &'static str = "Hole";
     fn sketch_id(&self) -> Option<i64> {
         Some(self.sketch_id)
+    }
+
+    fn face_picks(&self) -> Vec<(&'static str, &Pick<FaceFilter>)> {
+        self.face.iter().map(|p| ("face_ref", p)).collect()
+    }
+
+    fn curve_picks(&self) -> Vec<(&'static str, &Pick<EdgeFilter>)> {
+        let mut out = Vec::new();
+        out.extend(self.edge1.iter().map(|p| ("edge1_ref", p)));
+        out.extend(self.edge2.iter().map(|p| ("edge2_ref", p)));
+        out
+    }
+
+    fn check(&self) -> Result<(), sf_core::command::CommandError> {
+        let bad = |m: &str| sf_core::command::CommandError::new("invalid_input", m.to_owned());
+        match self.placement {
+            HolePlacement::Circles | HolePlacement::SketchPoints if self.sketch_id == 0 => Err(
+                bad("Say which sketch marks the holes, with `sketch_id`.").with_hint(
+                    "Or place the hole on a face with `placement`: two_edges or work_point.",
+                ),
+            ),
+            HolePlacement::TwoEdges if self.face.is_none() => Err(bad(
+                "`two_edges` needs `face`: the flat face the hole starts on.",
+            )),
+            HolePlacement::TwoEdges if self.edge1.is_none() || self.edge2.is_none() => Err(bad(
+                "`two_edges` needs `edge1` and `edge2`: the two straight edges the centre is measured from.",
+            )),
+            HolePlacement::WorkPoint if self.face.is_none() => Err(bad(
+                "`work_point` needs `face`: the flat face the hole starts on.",
+            )),
+            HolePlacement::WorkPoint if self.point.trim().is_empty() => Err(bad(
+                "`work_point` needs `point`: the name of the work point (see part.work_geometry).",
+            )
+            .with_hint("Make one at a vertex with feature.add_work_point, mode vertex.")),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -824,11 +1097,19 @@ pub struct ThreadFields {
     #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     pub face_ref: Option<Value>,
-    /// The thread, from the tables (see thread.list): `M6`, `M8x1`, `1/4-20 UNC`.
+    /// The thread, from the tables (see thread.list): `M6`, `M8x1`, `1/4-20 UNC`. Tapered pipe
+    /// threads are modelled on a cone (1 in 16 on the diameter): `NPT 1/2` (or `1/2 NPT`), and
+    /// `R 1/2` on a pipe or `Rc 1/2` in a fitting (ISO 7-1, the sizes of G).
     #[serde(default)]
     pub standard: String,
+    /// A metric thread's tolerance class (ISO 965-1): `6g`, `4h`, `5g6g` on a shaft, `6H`, `7H`,
+    /// `5H6H` in a hole. The thread is then modelled in the middle of the class's zone (the shaft
+    /// turned to the middle of the major diameter's zone, the hole opened to the middle of the
+    /// minor one's) and part.threads gives its limits. Blank: the basic profile.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tolerance_class: String,
     /// How far along the face the thread goes, from its lower end along the axis. Blank: the whole
-    /// face.
+    /// face (for a tapered pipe thread: its standard length, as far as the face goes).
     #[serde(default = "blank")]
     pub length: Expr,
     /// Start from the upper end instead of the lower.
@@ -838,6 +1119,13 @@ pub struct ThreadFields {
     /// (see `part.threads`), as a drawing needs it.
     #[serde(default)]
     pub modelled: bool,
+    /// A left-hand thread instead of the usual right-hand one.
+    #[serde(default)]
+    pub left_hand: bool,
+    /// How many starts the thread has (1 to 8). The lead, how far it climbs a turn, is the pitch
+    /// times this.
+    #[serde(default = "d_starts")]
+    pub starts: Expr,
 }
 
 impl FeatureFields for ThreadFields {

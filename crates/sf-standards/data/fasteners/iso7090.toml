@@ -1,0 +1,43 @@
+# Plain washer, chamfered, normal series, product grade A: the sizes of ISO 7089 from
+# M5. The chamfer of the outside is not drawn.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# A row marked "cross-checked" was compared, column by column as its `checked` says, with an
+# independent openly licensed table (`xcheck-open-tables` in sources.toml); nothing was copied
+# from it. No row has been compared with the document by a person (docs/CATALOGUE-DATA.md).
+id = "iso7090"
+name = "Flat washer, chamfered"
+standard = "ISO 7090"
+group = "Washers"
+lengths = "none"
+aliases = ["DIN 125-1 B", "chamfered washer", "plain washer"]
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter of the bolt" },
+  { name = "d1", unit = "mm", what = "hole (minimum)" },
+  { name = "d2", unit = "mm", what = "outside diameter (maximum)" },
+  { name = "h", unit = "mm", what = "thickness (nominal)" },
+]
+
+rows = [
+  { size = "M5", d = 5.0, d1 = 5.3, d2 = 10.0, h = 1.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M6", d = 6.0, d1 = 6.4, d2 = 12.0, h = 1.6, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M8", d = 8.0, d1 = 8.4, d2 = 16.0, h = 1.6, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M10", d = 10.0, d1 = 10.5, d2 = 20.0, h = 2.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M12", d = 12.0, d1 = 13.0, d2 = 24.0, h = 2.5, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M14", d = 14.0, d1 = 15.0, d2 = 28.0, h = 2.5, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M16", d = 16.0, d1 = 17.0, d2 = 30.0, h = 3.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M18", d = 18.0, d1 = 19.0, d2 = 34.0, h = 3.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M20", d = 20.0, d1 = 21.0, d2 = 37.0, h = 3.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M22", d = 22.0, d1 = 23.0, d2 = 39.0, h = 3.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M24", d = 24.0, d1 = 25.0, d2 = 44.0, h = 4.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M27", d = 27.0, d1 = 28.0, d2 = 50.0, h = 4.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M30", d = 30.0, d1 = 31.0, d2 = 56.0, h = 4.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M33", d = 33.0, d1 = 34.0, d2 = 60.0, h = 5.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M36", d = 36.0, d1 = 37.0, d2 = 66.0, h = 5.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M39", d = 39.0, d1 = 40.0, d2 = 72.0, h = 6.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M42", d = 42.0, d1 = 43.0, d2 = 78.0, h = 8.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M48", d = 48.0, d1 = 50.0, d2 = 92.0, h = 8.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M56", d = 56.0, d1 = 58.0, d2 = 105.0, h = 10.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M64", d = 64.0, d1 = 66.0, d2 = 115.0, h = 10.0, source = ["iso7090", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+]

@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::printview::CutsMode;
@@ -109,9 +109,6 @@ fn noun(kind: &str, n: usize) -> &'static str {
 
 /// The cross-section under this share at the weakest layer is a warning (the engine's `WARN_BELOW`).
 const WARN_BELOW: f64 = 0.8;
-
-const AMBER: Color32 = Color32::from_rgb(230, 160, 40);
-const RED: Color32 = Color32::from_rgb(235, 80, 70);
 
 /// A refused change: what was typed and what the engine said.
 #[derive(Debug, Clone, PartialEq)]
@@ -385,7 +382,11 @@ pub fn panels(
             });
             // outside the recommended range: allowed, said
             for w in warn_names.iter().filter(|w| named(w) == Some(*name)) {
-                ui.label(RichText::new(w).color(AMBER).small());
+                ui.label(
+                    RichText::new(w)
+                        .color(crate::theme::tokens_of(ui).warning)
+                        .small(),
+                );
             }
             if let Some(r) = c
                 .refused
@@ -394,7 +395,7 @@ pub fn panels(
             {
                 ui.label(
                     RichText::new(format!("Refused, nothing changed: {}", r.message))
-                        .color(RED)
+                        .color(crate::theme::tokens_of(ui).danger)
                         .small(),
                 );
             }
@@ -457,7 +458,7 @@ pub fn panels(
             {
                 ui.label(
                     RichText::new(format!("Refused, nothing changed: {}", r.message))
-                        .color(RED)
+                        .color(crate::theme::tokens_of(ui).danger)
                         .small(),
                 );
             }
@@ -480,7 +481,7 @@ pub fn panels(
                     .unwrap_or("nothing to cut");
                 ui.label(
                     RichText::new(format!("Nothing was cut: {why}"))
-                        .color(AMBER)
+                        .color(crate::theme::tokens_of(ui).warning)
                         .small(),
                 );
             } else {
@@ -499,7 +500,11 @@ pub fn panels(
                     low = f < WARN_BELOW;
                 }
                 let t = RichText::new(line).small();
-                ui.label(if low { t.color(AMBER) } else { t });
+                ui.label(if low {
+                    t.color(crate::theme::tokens_of(ui).warning)
+                } else {
+                    t
+                });
                 for r in &made {
                     for n in r["notes"]
                         .as_array()
@@ -546,7 +551,8 @@ pub fn cuts_controls(ui: &mut egui::Ui, c: &mut CavityUi, any: bool, top: f64) -
     ui.separator();
     ui.horizontal_wrapped(|ui| {
         let mut on = c.cuts_on && any;
-        let r = ui.add_enabled(any, egui::Checkbox::new(&mut on, "Show cuts"));
+        let r =
+            crate::theme::paint::check_enabled(ui, any, egui::Checkbox::new(&mut on, "Show cuts"));
         r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, any, on, "Show cuts"));
         let why = (!any).then_some("Switch a cavity on first");
         crate::tips::on(r, "print:Show cuts", "Show cuts", why);
@@ -570,7 +576,8 @@ pub fn cuts_controls(ui: &mut egui::Ui, c: &mut CavityUi, any: bool, top: f64) -
     });
     if c.cuts_on && any && !c.xray {
         let mut z = c.z.unwrap_or_else(|| c.default_z());
-        let r = ui.add(
+        let r = crate::theme::paint::slider(
+            ui,
             egui::Slider::new(&mut z, 0.0..=top.max(1.0))
                 .text("Section height")
                 .fixed_decimals(2),

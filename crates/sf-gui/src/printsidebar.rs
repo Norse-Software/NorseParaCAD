@@ -11,15 +11,14 @@
 //! (`settings::Sections`). The ribbon buttons of the tab only bring a section into view
 //! ([`Shell::print_focus`]).
 //!
-//! HOOKS for other changes (keep them obvious): [`Shell::print_side_plates`] and
-//! [`Shell::print_side_layers`] are the bodies of the sections "Plates" and "Layers"; the
-//! "Plate 1" line of the Objects tree is in [`Shell::print_side_objects`].
+//! The layer controls and the selected support's numbers are in the right-hand panel
+//! (`printright.rs`). HOOK: the "Plate 1" line of the Objects tree is in [`Shell::print_side_objects`].
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::printui::{
-    COLOURS, SLOTS, WRITERS, button, check_headline, check_headline_for, colour_name, colour32,
+    COLOURS, SLOTS, WRITERS, button, check_headline, check_headline_with, colour_name, colour32,
     nice, num, writer_label, writer_note,
 };
 use crate::settings::{PRINT_SECTIONS, PRINT_TABS};
@@ -147,6 +146,10 @@ impl Shell {
     /// Bring a section into view (opened if it was shut), and for "Settings" a tab to the front.
     /// What the ribbon buttons of the Print tab do.
     pub fn print_focus(&mut self, section: &'static str, tab: Option<&str>) {
+        // (Layers and Plates have no section: the layer controls are in the right-hand panel)
+        if matches!(section, "Layers" | "Plates") {
+            return;
+        }
         self.settings_sections.print_set_open(section, true);
         if let Some(t) = tab {
             self.settings_sections.print_set_tab(t);
@@ -156,6 +159,7 @@ impl Shell {
 
     /// The sidebar: the sections in a scrolled part, the bottom bar under it.
     pub fn print_sidebar_ui(&mut self, ui: &mut egui::Ui) {
+        crate::printright::roomier(ui);
         let mut send: Send = Vec::new();
         let mut export = false;
         let mut check = false;
@@ -167,8 +171,12 @@ impl Shell {
                     check = true;
                 }
                 let b = ui.add(
-                    egui::Button::new(RichText::new("Export 3MF").strong().color(Color32::WHITE))
-                        .fill(Color32::from_rgb(31, 110, 58)),
+                    egui::Button::new(
+                        RichText::new("Export 3MF")
+                            .strong()
+                            .color(crate::theme::tokens_of(ui).text_on_accent),
+                    )
+                    .fill(crate::theme::tokens_of(ui).accent),
                 );
                 b.widget_info(|| {
                     WidgetInfo::labeled(WidgetType::Button, true, "Export 3MF from the sidebar")
@@ -177,7 +185,7 @@ impl Shell {
                     export = true;
                 }
                 if let Some(c) = &self.print.check {
-                    let (_, colour) = check_headline_for(c, ui.visuals().dark_mode);
+                    let (_, colour) = check_headline_with(c, &crate::theme::tokens_of(ui));
                     ui.label(RichText::new(check_short(c)).strong().color(colour));
                 }
             });
@@ -193,7 +201,7 @@ impl Shell {
             .show(ui, |ui| {
                 ui.set_max_width(wrap_at);
                 if let Some(e) = self.print.error.clone() {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+                    ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                 }
                 for name in PRINT_SECTIONS {
                     self.print_side_section(ui, name, &mut send);
@@ -228,9 +236,7 @@ impl Shell {
                 "Printer" => self.print_side_printer(ui, send),
                 "Filaments" => self.print_side_filaments(ui, send),
                 "Objects" => self.print_side_objects(ui, send),
-                "Settings" => self.print_side_settings(ui, send),
-                "Plates" => self.print_side_plates(ui, send),
-                _ => self.print_side_layers(ui, send),
+                _ => self.print_side_settings(ui, send),
             });
         if r.header_response.clicked() {
             self.settings_sections.print_set_open(name, !open);
@@ -274,7 +280,7 @@ impl Shell {
             }
         });
         let Some(st) = self.print.state.clone() else {
-            ui.label("Reading the part...");
+            crate::theme::panel::empty(ui, "Reading the part...");
             return;
         };
         self.print_bed_section(ui, &st["plate"].clone(), send);
@@ -312,7 +318,7 @@ impl Shell {
 
     fn print_side_filaments(&mut self, ui: &mut egui::Ui, send: &mut Send) {
         let Some(st) = self.print.state.clone() else {
-            ui.label("Reading the part...");
+            crate::theme::panel::empty(ui, "Reading the part...");
             return;
         };
         ui.label(
@@ -355,13 +361,13 @@ impl Shell {
     /// for now; a change that adds plates lists them here, each with its bodies.
     fn print_side_objects(&mut self, ui: &mut egui::Ui, send: &mut Send) {
         let Some(st) = self.print.state.clone() else {
-            ui.label("Reading the part...");
+            crate::theme::panel::empty(ui, "Reading the part...");
             return;
         };
         let bodies = st["bodies"].as_array().cloned().unwrap_or_default();
         ui.label(RichText::new("Plate 1").strong());
         if bodies.is_empty() {
-            ui.label("The part has no bodies yet.");
+            crate::theme::panel::empty(ui, "The part has no bodies yet.");
         }
         let supports = self.print.support.supports();
         let regions: Vec<Value> = self
@@ -456,7 +462,7 @@ impl Shell {
         let selected = self.print.side.selected.as_deref() == Some(name.as_str());
         ui.horizontal_wrapped(|ui| {
             let mut on = b["include"] != json!(false);
-            let c = ui.checkbox(&mut on, "");
+            let c = crate::theme::paint::checkbox(ui, &mut on, "");
             c.widget_info(|| {
                 WidgetInfo::selected(
                     WidgetType::Checkbox,
@@ -469,7 +475,17 @@ impl Shell {
                 send.push(("print.place", json!({"body": name, "include": on})));
             }
             square(ui, &colour, 10.0);
-            let r = ui.add(egui::Button::selectable(selected, &name));
+            // (drawn as the Model tree's rows: the raised fill and the accent mark when chosen;
+            // not cut short, so a long name still wraps to the next line)
+            let t = crate::theme::tokens_of(ui);
+            let mut row = egui::Button::selectable(selected, &name);
+            if selected {
+                row = row.fill(t.raised);
+            }
+            let r = ui.add(row);
+            if selected {
+                crate::theme::paint::accent_mark(ui.painter(), r.rect, &t);
+            }
             r.widget_info(|| {
                 WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, name.clone())
             });
@@ -600,7 +616,7 @@ impl Shell {
         let mut redraw = false;
         ui.horizontal_wrapped(|ui| {
             let mut inc = x["include"] != json!(false);
-            let c = ui.checkbox(&mut inc, "");
+            let c = crate::theme::paint::checkbox(ui, &mut inc, "");
             c.widget_info(|| {
                 WidgetInfo::selected(
                     WidgetType::Checkbox,
@@ -625,7 +641,11 @@ impl Shell {
             // zero gap for this support alone (a flat kind has no contact layers)
             let flat = is_flat(x["type"].as_str().unwrap_or(""));
             let mut zero = x["zero_gap"] == json!(true);
-            let z = ui.add_enabled(!flat, egui::Checkbox::new(&mut zero, "Zero gap"));
+            let z = crate::theme::paint::check_enabled(
+                ui,
+                !flat,
+                egui::Checkbox::new(&mut zero, "Zero gap"),
+            );
             z.widget_info(|| {
                 WidgetInfo::selected(
                     WidgetType::Checkbox,
@@ -685,7 +705,7 @@ impl Shell {
                 if let Some(st) = self.print.state.clone() {
                     self.print_colour_section(ui, &st, send);
                 } else {
-                    ui.label("Reading the part...");
+                    crate::theme::panel::empty(ui, "Reading the part...");
                 }
             }
             _ => self.print_side_check(ui),
@@ -695,12 +715,12 @@ impl Shell {
     /// Placement: where each body stands, turns, lay flat (on the ribbon), the sculpt shape.
     fn print_side_placement(&mut self, ui: &mut egui::Ui, send: &mut Send) {
         let Some(st) = self.print.state.clone() else {
-            ui.label("Reading the part...");
+            crate::theme::panel::empty(ui, "Reading the part...");
             return;
         };
         let bodies = st["bodies"].as_array().cloned().unwrap_or_default();
         if bodies.is_empty() {
-            ui.label("The part has no bodies yet.");
+            crate::theme::panel::empty(ui, "The part has no bodies yet.");
         }
         for b in &bodies {
             let name = b["body"].as_str().unwrap_or("").to_owned();
@@ -764,7 +784,11 @@ impl Shell {
             // a body with a sculpt can be printed as its sculpted shape
             let has = b["has_sculpt"] == json!(true);
             let mut use_it = b["use_sculpt"] != json!(false);
-            let c = ui.add_enabled(has, egui::Checkbox::new(&mut use_it, "Use sculpt shape"));
+            let c = crate::theme::paint::check_enabled(
+                ui,
+                has,
+                egui::Checkbox::new(&mut use_it, "Use sculpt shape"),
+            );
             let enabled = c.enabled();
             c.widget_info(|| {
                 WidgetInfo::selected(
@@ -782,7 +806,7 @@ impl Shell {
                     json!({"body": name, "use_sculpt": use_it}),
                 ));
             }
-            ui.add_space(4.0);
+            ui.add_space(crate::theme::space::SM);
         }
         ui.label(
             RichText::new("Lay Flat (on the tab): select a flat face in the 3D view first.")
@@ -799,7 +823,7 @@ impl Shell {
             );
             return;
         };
-        let (text, colour) = check_headline_for(&c, ui.visuals().dark_mode);
+        let (text, colour) = check_headline_with(&c, &crate::theme::tokens_of(ui));
         let l = ui.label(RichText::new(text).strong().color(colour));
         l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, text));
         for i in c["issues"].as_array().into_iter().flatten() {
@@ -845,24 +869,6 @@ impl Shell {
         }
     }
 
-    // ------------------------------------------------------------------ the places for other changes
-
-    /// HOOK: the body of the section "Plates". Several plates (plate id per body, per-plate
-    /// export) come from another change; it fills this function.
-    pub fn print_side_plates(&mut self, ui: &mut egui::Ui, _send: &mut Send) {
-        ui.label(
-            RichText::new("Several plates: coming from another change.")
-                .weak()
-                .small(),
-        );
-    }
-
-    /// HOOK: the body of the section "Layers". The layer preview (slider, ghost, layer height)
-    /// comes from another change; it fills this function.
-    pub fn print_side_layers(&mut self, ui: &mut egui::Ui, _send: &mut Send) {
-        self.print_layers_panel(ui);
-    }
-
     // ------------------------------------------------------------------ the info card
 
     /// The small card at the lower right of the 3D view: name, size, volume and triangles of
@@ -898,7 +904,7 @@ impl Shell {
         };
         let lines = info_lines(&info);
         egui::Area::new(egui::Id::new("print_info_card"))
-            .order(egui::Order::Foreground)
+            .order(crate::printplates::OVERLAY_ORDER)
             .pivot(egui::Align2::RIGHT_BOTTOM)
             .fixed_pos(view.right_bottom() - egui::vec2(10.0, 10.0))
             .show(ctx, |ui| {

@@ -74,7 +74,10 @@ fn every_dialog_makes_a_command_that_works_from_its_first_values() {
         let (h, rect, circle, line) = session();
         let mut v = initial(spec);
         // fill in what the command needs and the dialog cannot guess
-        let mut sketches = spec.fields.iter().filter(|f| f.kind == FieldKind::Sketch);
+        let mut sketches = spec
+            .fields
+            .iter()
+            .filter(|f| matches!(f.kind, FieldKind::Sketch | FieldKind::SketchOrSpace));
         let first = if spec.feature_type == "hole" {
             circle
         } else {
@@ -120,7 +123,7 @@ fn every_dialog_makes_a_command_that_works_from_its_first_values() {
                 _ => {}
             }
         }
-        if spec.feature_type == "import" {
+        if matches!(spec.feature_type, "import" | "mesh") {
             continue; // needs a file: tried with the real one in the window's tests
         }
         let a = args(spec, &v).unwrap_or_else(|e| panic!("{}: {e}", spec.button));

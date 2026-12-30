@@ -13,6 +13,7 @@ sf-naming = { path = "../sf-naming" }
 sf-netgen = { path = "../sf-netgen" }
 sf-part = { path = "../sf-part" }
 sf-sculpt = { path = "../sf-sculpt" }
+nalgebra.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

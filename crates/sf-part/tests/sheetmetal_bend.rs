@@ -166,12 +166,13 @@ fn wrong_bend_lines_are_refused_in_words() {
     assert!(e.contains("either"), "{e}");
     // nothing was added by the refusals
     assert!((volume(&r, &mut s) - 100.0 * 50.0 * 2.0).abs() < 1e-6);
-    // a flange on the edge first: the bend is refused
+    // a flange beside the strip first: the bend is refused (since wave 5 a flange on the folded
+    // edge itself rides on the bend instead, see sheet_bend_ride.rs)
     ok(&run(
         &r,
         &mut s,
         "feature.add_flange",
-        json!({"edge": {"index": 1}, "length": 10}),
+        json!({"edge": {"index": 0}, "length": 10}),
     ));
     let e = bad(&mut s, json!({"line": [[70.0, 0.0], [70.0, 50.0]]}));
     assert!(e.contains("add the bend before the flanges"), "{e}");

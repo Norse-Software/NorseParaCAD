@@ -10,7 +10,7 @@
 
 mod common;
 
-use common::{compare, first_difference, from_json, root};
+use common::{compare, first_difference, from_json, report_in_todays_words, root};
 use serde_json::{Value, json};
 use sf_drawing::{Drawing, Generator, cache_from_json, resolved_orientation, state_from_cache};
 
@@ -102,7 +102,7 @@ fn every_drawing_is_generated_as_the_python_app_generated_it() {
                                      "message": report.message()});
                     wrong.extend(first_difference(
                         &got,
-                        &step["report"],
+                        &report_in_todays_words(&step["report"]),
                         &format!("{at}.report"),
                         1e-9,
                     ));

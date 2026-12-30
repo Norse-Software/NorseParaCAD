@@ -15,6 +15,12 @@ use sf_gui::ribbon;
 use sf_gui::shell::Shell;
 use sf_mcp::gate::WriteLevel;
 
+std::thread_local! {
+    /// The layout the windows of this thread are made in (the floating layout's tests set it).
+    static LAYOUT: std::cell::Cell<sf_gui::theme::Layout> =
+        const { std::cell::Cell::new(sf_gui::theme::Layout::Classic) };
+}
+
 fn window(kind: Kind, scale: f32, width: f32) -> Harness<'static, App> {
     window_with(kind, scale, width, false)
 }
@@ -36,6 +42,7 @@ fn window_sized(
     if sketching {
         shell.sketch = Some(sf_gui::sketchui::SketchEdit::new(0, 1));
     }
+    shell.layout = LAYOUT.get();
     shell.ui_scale = scale;
     let mut h = Harness::builder()
         .with_size(egui::vec2(width, height))
@@ -95,9 +102,23 @@ const RIBBON_BOTTOM: f32 = 190.0;
 
 /// The buttons of the ribbon strip (the menu closed) with this name.
 fn in_strip<'a>(h: &'a Harness<'static, App>, name: &'a str) -> Vec<egui_kittest::Node<'a>> {
+    // (the floating layout's top bar is one or two rows: its groups start where the window says)
+    let (top, bottom) = if LAYOUT.get() == sf_gui::theme::Layout::Floating {
+        (
+            h.state().shell.ribbon_groups_top - 1.0,
+            h.state().shell.ribbon_rect.bottom() + 1.0,
+        )
+    } else {
+        // (in a window too narrow for the tabs on one row they wrap, and the ribbon panel is a
+        // row taller: its own bottom edge then)
+        (
+            66.0,
+            RIBBON_BOTTOM.max(h.state().shell.ribbon_rect.bottom() + 1.0),
+        )
+    };
     in_ribbon(h, name)
         .into_iter()
-        .filter(|n| n.rect().min.y >= 66.0 && n.rect().max.y < RIBBON_BOTTOM)
+        .filter(|n| n.rect().min.y >= top && n.rect().max.y < bottom)
         .collect()
 }
 
@@ -455,5 +476,38 @@ fn the_cutting_buttons_of_the_manage_tab_stay_in_the_strip_at_100_percent() {
     h.run_steps(3);
     for l in ["Sheet", "Tool", "Nest", "Toolpath", "G-code"] {
         assert!(!in_strip(&h, l).is_empty(), "{l} is in the strip");
+    }
+}
+
+/// The floating layout keeps the classic ribbon's density (its tabs move into the top bar, the
+/// groups are the same): at 100 % in 1400 points the 3D Model and Assembly tabs fit with no menu,
+/// in the smallest window (1280 x 720) and at 150 % and 200 % every button is in the ribbon or in
+/// "More buttons", groups whole, nothing cut, the pinned group there.
+#[test]
+fn the_floating_layout_keeps_the_ribbon_rules() {
+    LAYOUT.set(sf_gui::theme::Layout::Floating);
+    assert_eq!(check_tab(Kind::Part, "3D Model", 1.0, 1400.0), 0);
+    assert_eq!(check_tab(Kind::Assembly, "Assembly", 1.0, 1400.0), 0);
+    for scale in [1.0_f32, 1.5, 2.0] {
+        for (kind, tab) in [
+            (Kind::Part, "3D Model"),
+            (Kind::Part, "Manage"),
+            (Kind::Part, "View"),
+            (Kind::Part, "Sketch"),
+            (Kind::Assembly, "Assembly"),
+        ] {
+            check_layout(kind, tab, scale, 1280.0, 720.0);
+        }
+    }
+    // the menu folds the same groups as the classic layout's, in the same order
+    for scale in [1.5_f32, 2.0] {
+        LAYOUT.set(sf_gui::theme::Layout::Floating);
+        let f = check_layout(Kind::Part, "3D Model", scale, 1280.0, 720.0);
+        LAYOUT.set(sf_gui::theme::Layout::Classic);
+        let c = check_layout(Kind::Part, "3D Model", scale, 1280.0, 720.0);
+        assert_eq!(
+            f, c,
+            "x{scale}: as many buttons in the menu in both layouts"
+        );
     }
 }

@@ -6,6 +6,8 @@
 //! filter in the quick bar lets a click pick only faces, edges or bodies. Volumes are checked
 //! against the formulas and against the agent's commands. (F13.5c.)
 
+mod dialog_reach;
+use dialog_reach::reach;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -79,7 +81,9 @@ fn volume(h: &Harness<'static, App>) -> f64 {
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -150,6 +154,7 @@ fn ok(h: &mut Harness<'static, App>) {
 }
 
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    reach(h, Some(egui::accesskit::Role::TextInput), label);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -160,6 +165,7 @@ fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
 }
 
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    reach(h, Some(egui::accesskit::Role::ComboBox), list);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -280,18 +286,38 @@ fn three_edges_picked_with_ctrl_are_all_rounded_at_once() {
 
     // Fillet takes all three with one press
     button(&mut h, 1, "Fillet");
+    // (the dialog may scroll its fields under the view cube: each row is reached first, and the
+    // count is also read from the dialog, since a row out of sight is not in the tree)
+    let listed = |h: &Harness<'static, App>| {
+        h.state().shell.dialog.as_ref().unwrap().values["edges"]
+            .as_array()
+            .map_or(0, Vec::len)
+    };
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected edges",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected edges")
         .click();
     h.run_steps(3);
     for n in 1..=3 {
+        reach(&mut h, None, &format!("Remove edge {n}"));
         h.get_by_label(&format!("Remove edge {n}"));
     }
     assert!(h.query_by_label("Remove edge 4").is_none());
+    assert_eq!(listed(&h), 3);
     // pressing it again adds nothing that is there already
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected edges",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected edges")
         .click();
     h.run_steps(3);
     assert!(h.query_by_label("Remove edge 4").is_none());
+    assert_eq!(listed(&h), 3);
     type_in(&mut h, "Radius (mm)", "3");
     ok(&mut h);
     settle(&mut h, "the fillet", |a| {

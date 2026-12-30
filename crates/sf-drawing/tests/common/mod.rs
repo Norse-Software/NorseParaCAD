@@ -58,6 +58,18 @@ pub fn first_difference(a: &Value, b: &Value, at: &str, tol: f64) -> Option<Stri
     }
 }
 
+/// A rebuild report recorded by the Python app, in today's words: the drawing panel says
+/// "N unchanged" where the Python app said "N from cache" (renamed 20 Nov 2026, run 3 of the
+/// real-window check). Only that phrase in `message` is changed; the counts (`cached` and the
+/// others) are compared as recorded, and the number in the message must still match.
+pub fn report_in_todays_words(report: &Value) -> Value {
+    let mut r = report.clone();
+    if let Some(Value::String(m)) = r.get_mut("message") {
+        *m = m.replace(" from cache", " unchanged");
+    }
+    r
+}
+
 type Seg = [f64; 4];
 
 /// Every straight piece of every line of a kind, each with its lesser end first, in order.

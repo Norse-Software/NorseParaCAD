@@ -1,15 +1,18 @@
 # Hexagon socket countersunk head screw: dk is the theoretical maximum, k the maximum, s
 # nominal, t the minimum socket depth. The head is a 90 degree cone; the length is overall, head
-# included.
+# included. The standard has M3 to M20 (M14 is left out here).
 # Values typed by the program's makers from the standard named (facts re-keyed into our own
-# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
-# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
 id = "iso10642"
 name = "Countersunk socket head screw"
 standard = "ISO 10642"
 group = "Screws"
 lengths = "series"
 length_series = "bolt_lengths"
+aliases = ["countersunk screw", "flat head socket screw", "allen countersunk"]
+property_classes = ["8.8", "10.9", "12.9"]
 
 columns = [
   { name = "d", unit = "mm", what = "thread major diameter" },

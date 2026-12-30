@@ -80,11 +80,12 @@ echo "$st" | grep -q '"event":"selftest_done","ok":true' && ok "--selftest is gr
 bash tools/appdir-netgen-check.sh "$A" || fail=1
 [ -f "$A/no.norsesoftware.norseparacad.png" ] && [ -f "$A/usr/share/licenses/OFL-1.1.txt" ] && [ -f "$A/usr/share/licenses/THIRD-PARTY-NOTICES.md" ] && ok "icon and licence files are in the folder" || bad "icon or licence files missing"
 D=$A/no.norsesoftware.norseparacad.desktop
-[ -f "$D" ] && grep -qx "Name=Norse ParaCAD" "$D" && grep -qx "StartupWMClass=no.norsesoftware.norseparacad" "$D" \
+[ -f "$D" ] && grep -qx "Name=ParaCAD" "$D" && grep -qx "StartupWMClass=no.norsesoftware.norseparacad" "$D" \
     && grep -qx "Icon=no.norsesoftware.norseparacad" "$D" && grep -q "^Exec=norseparacad" "$D" \
     && ok "the desktop entry names the program, its icon and its window class" || bad "desktop entry missing or wrong"
 want="X-AppImage-Version=$(bash tools/version.sh)"
 grep -qx "$want" "$D" 2>/dev/null && ok "the desktop entry carries the version ($want)" || bad "the desktop entry lacks $want"
+bash tools/pack-examples.sh --check "$A" >/dev/null 2>&1 && ok "the examples of the start screen are in the folder" || bad "the examples are missing from the folder (tools/pack-examples.sh)"
 # the licence files that must travel with the AppImage (more are copied when they exist)
 L=$A/usr/share/licenses/norseparacad
 miss=""

@@ -20,8 +20,10 @@ use crate::V3;
 use crate::brush::{BrushKind, Falloff};
 use crate::frame::{Frame, Param, add, dist, dot, from_local, scale, sub, to_local};
 use crate::skin::{Anchor, Skin};
+use crate::spatial::Bvh;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StretchMode {
@@ -225,10 +227,14 @@ pub(crate) fn stroke_vector_from(
 }
 
 /// Where every anchor of a skin is on a frame and whether its place exists: worked out once so
-/// that many strokes on the same frame do not look every anchor up again and again.
+/// that many strokes on the same frame do not look every anchor up again and again. The anchors
+/// under a brush are found through a tree of the places (made the first time it is needed), so
+/// a stroke looks only at the anchors near it.
 pub struct Reach {
     pub pos: Vec<V3>,
     pub live: Vec<bool>,
+    tree: OnceLock<Bvh>,
+    pivot: OnceLock<V3>,
 }
 
 impl Reach {
@@ -241,7 +247,41 @@ impl Reach {
             live.push(ok);
             pos.push(if ok { frame.at(p) } else { [0.0; 3] });
         }
-        Reach { pos, live }
+        Reach {
+            pos,
+            live,
+            tree: OnceLock::new(),
+            pivot: OnceLock::new(),
+        }
+    }
+
+    /// The numbers of the anchors whose place exists and may be within `r` of the world point
+    /// `c`, in ascending order: every one nearer than `r` (by `dist`) and perhaps a few on the
+    /// rim, so a caller's own test leaves the same anchors a walk over all of them would.
+    pub fn near(&self, c: V3, r: f64) -> Vec<u32> {
+        self.tree
+            .get_or_init(|| Bvh::of_points(&self.pos, |i| self.live[i]))
+            .within(c, r)
+    }
+
+    /// The middle of the bounding box of the places that exist (`brush::pivot_of`, the same
+    /// numbers), worked out once.
+    pub fn pivot(&self) -> V3 {
+        *self.pivot.get_or_init(|| {
+            let mut lo = [f64::INFINITY; 3];
+            let mut hi = [f64::NEG_INFINITY; 3];
+            for (q, _) in self.pos.iter().zip(&self.live).filter(|(_, l)| **l) {
+                for k in 0..3 {
+                    lo[k] = lo[k].min(q[k]);
+                    hi[k] = hi[k].max(q[k]);
+                }
+            }
+            if lo[0].is_finite() {
+                [0, 1, 2].map(|k| 0.5 * (lo[k] + hi[k]))
+            } else {
+                [0.0; 3]
+            }
+        })
     }
 }
 
@@ -343,7 +383,14 @@ impl Layer {
         self.strokes.push(s);
         let centre = frame.at(s.centre);
         let mut moved = 0;
-        for (i, &a) in skin.anchors.iter().enumerate() {
+        // with the places of the anchors, only those near the brush are looked at (in order)
+        let near = reach.map(|r| r.near(centre, s.radius));
+        let numbers: Box<dyn Iterator<Item = usize>> = match &near {
+            Some(list) => Box::new(list.iter().map(|&i| i as usize)),
+            None => Box::new(0..skin.len()),
+        };
+        for i in numbers {
+            let a = skin.anchors[i];
             if let Some(r) = reach {
                 // out of the brush, or the place is gone: the same anchors the full test leaves
                 if !r.live[i] || dist(r.pos[i], centre) >= s.radius {

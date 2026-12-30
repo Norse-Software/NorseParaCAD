@@ -2,9 +2,10 @@
 //! command; while they do, the part is shown as the command would leave it (the session tries the
 //! command and takes it back), and OK gives the command for real.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
+use crate::dialogshell;
 use crate::featuredlg::{self, FieldKind, FieldSpec, Spec, Target, Values};
 use crate::live::Previewed;
 use crate::shell::Shell;
@@ -17,6 +18,27 @@ pub const PREVIEW_NOTE_AFTER: std::time::Duration = std::time::Duration::from_mi
 
 /// The id of the window of a feature dialog (there is one at a time), for tests.
 pub const DIALOG_WINDOW: &str = "feature_dialog_window";
+
+/// What a feature dialog needs beside its fields, in points: the title row of the dialog shell
+/// with its purpose line, the margins, the footer (hairline, Esc hint, Cancel and OK) and up to
+/// three lines of notes under it (about 190 at the control height of the theme, with room to
+/// spare).
+pub const DIALOG_CHROME: f32 = 220.0;
+
+/// What the status line says after the name of the button while the dialog is open.
+pub const FILL_IN_HINT: &str = ": fill in the fields; the part shows the result";
+
+/// The same, for a dialog of a drawing (Base View, a section, a detail): the preview is drawn on
+/// the sheet, not on a part (real-window run 5: Base View said "the part shows the result").
+pub const FILL_IN_HINT_SHEET: &str = ": fill in the fields; the sheet shows the result";
+
+/// The status line's hint while a dialog for `target` is open.
+pub fn fill_in_hint(target: Target) -> &'static str {
+    match target {
+        Target::Drawing => FILL_IN_HINT_SHEET,
+        _ => FILL_IN_HINT,
+    }
+}
 
 /// A feature dialog that is open.
 pub struct FeatureDialog {
@@ -55,7 +77,83 @@ pub struct DialogLayout {
     pub states: Option<Vec<Vec<&'static str>>>,
     /// The fields have all been drawn once, off screen, to know how tall each is.
     pub measured: bool,
+    /// The dialog opened in a room shorter than it is at its tallest: the title has no purpose
+    /// line under it.
+    pub compact: bool,
+    /// The dialog does not fit its room with section headings: it is drawn without them.
+    pub no_heads: bool,
+    /// The extra space between fields, where the room has it.
+    pub air: f32,
+    /// How tall the lines under OK and Cancel were last.
+    pub notes: f32,
 }
+
+/// The extra space between the fields of a feature dialog.
+const AIR: f32 = 6.0;
+
+/// Where each section of a dialog with many fields begins: from the field named here on, up to
+/// the next one, the fields belong under this heading.
+fn section_starts(feature_type: &str) -> &'static [(&'static str, &'static str)] {
+    match feature_type {
+        "extrude" => &[
+            ("sketch_id", "Shape"),
+            ("distance", "Size"),
+            ("operation", "Options"),
+        ],
+        "revolve" => &[("sketch_id", "Shape"), ("operation", "Options")],
+        "hole" => &[
+            ("placement", "Position"),
+            ("standard", "Size"),
+            ("through", "Depth"),
+        ],
+        "fillet" => &[("kind", "Type"), ("radius", "Size"), ("edges", "Selection")],
+        "chamfer" => &[("mode", "Shape"), ("all_edges", "Edges")],
+        "shell" => &[
+            ("thickness", "Shape"),
+            ("faces", "Faces"),
+            ("walls", "Walls"),
+        ],
+        "pattern" => &[("mode", "Type"), ("source", "Source"), ("count1", "Layout")],
+        _ => &[],
+    }
+}
+
+/// The heading a field of the dialog sits under (none for a dialog without sections).
+fn section_of(spec: &Spec, key: &str) -> Option<&'static str> {
+    let starts = section_starts(spec.feature_type);
+    let mut cur = None;
+    for fs in spec.fields {
+        if let Some((_, cap)) = starts.iter().find(|(k, _)| *k == fs.key) {
+            cur = Some(*cap);
+        }
+        if fs.key == key {
+            return cur;
+        }
+    }
+    None
+}
+
+/// The headings for the fields shown now: a heading goes over the first field of each section,
+/// and only when two or more sections are shown (a lone heading says nothing).
+fn section_heads(spec: &Spec, shown: &[&featuredlg::FieldSpec]) -> Vec<Option<&'static str>> {
+    let secs: Vec<Option<&'static str>> = shown.iter().map(|f| section_of(spec, f.key)).collect();
+    let mut distinct: Vec<_> = secs.iter().flatten().collect();
+    distinct.dedup();
+    if distinct.len() < 2 {
+        return vec![None; shown.len()];
+    }
+    let mut prev = None;
+    secs.iter()
+        .map(|s| {
+            let head = if *s != prev { *s } else { None };
+            prev = *s;
+            head
+        })
+        .collect()
+}
+
+/// Key of the height of a section heading in `DialogLayout::heights` (not a field).
+const HEAD_KEY: &str = "\u{0}head";
 
 /// How tall each field of a dialog is, drawn once in a context of its own (nothing of it reaches
 /// the window or the accessibility tree), so that the window can keep room for the fields that
@@ -82,6 +180,12 @@ fn measure_fields(
     for _ in 0..2 {
         let out = scratch.run_ui(raw.clone(), |ui| {
             ui.set_min_width(300.0);
+            let all: Vec<&featuredlg::FieldSpec> = spec.fields.iter().collect();
+            let heads = section_heads(spec, &all);
+            if let Some(h) = heads.iter().flatten().next() {
+                let r = ui.scope(|ui| dialogshell::section(ui, h));
+                heights.insert(HEAD_KEY, r.response.rect.height());
+            }
             for fs in spec.fields {
                 let mut v = values.clone();
                 let r = ui.scope(|ui| field_ui(ui, fs, &mut v, choices));
@@ -124,6 +228,7 @@ impl DialogLayout {
             .filter(|(k, _)| one_line(k))
             .map(|(_, h)| *h)
             .fold(line, f32::max);
+        let head = self.heights.get(HEAD_KEY).copied().unwrap_or(1.5 * line);
         let states = self
             .states
             .get_or_insert_with(|| featuredlg::visible_states(spec));
@@ -138,7 +243,16 @@ impl DialogLayout {
                     })
                 })
                 .sum();
-            sum + gap * keys.len().saturating_sub(1) as f32
+            let shown: Vec<&FieldSpec> = keys
+                .iter()
+                .filter_map(|k| spec.fields.iter().find(|f| f.key == *k))
+                .collect();
+            let heads = if self.no_heads {
+                0
+            } else {
+                section_heads(spec, &shown).iter().flatten().count()
+            };
+            sum + gap * keys.len().saturating_sub(1) as f32 + heads as f32 * (head + gap)
         };
         let tallest = states
             .iter()
@@ -197,7 +311,9 @@ impl Shell {
                 crate::files::Purpose::Import => Some("Import"),
                 crate::files::Purpose::ExportStep => Some("Export STEP"),
                 crate::files::Purpose::ExportDxf => Some("Export DXF"),
-                crate::files::Purpose::ExportPng => Some("Export PNG"),
+                crate::files::Purpose::ExportPng | crate::files::Purpose::DrawingPng => {
+                    Some("Export PNG")
+                }
                 crate::files::Purpose::ExportPdf => Some("Export PDF"),
                 crate::files::Purpose::ExportSvg => Some("Export SVG"),
                 _ => None,
@@ -207,6 +323,12 @@ impl Shell {
             lit.push("New");
         }
         lit.extend(self.filewins_lit());
+        if self.project_lit() {
+            lit.push("Project");
+        }
+        if self.print_drawing_lit() {
+            lit.push("Print Drawing");
+        }
         // the wire is on (the button is in the Sculpt and View tabs)
         if self.wire != sf_viewport::WireMode::Shaded {
             lit.push("Wireframe");
@@ -382,7 +504,7 @@ impl Shell {
         // a combine changes the first body, and uses the others as tools
         for fs in spec.fields {
             if fs.kind == FieldKind::Body
-                && let Some(b) = doc.bodies.first()
+                && let Some(b) = doc.solids().next()
             {
                 values.insert(fs.key.to_owned(), json!(b.name));
             }
@@ -429,7 +551,7 @@ impl Shell {
             previews: 0,
             layout: DialogLayout::default(),
         });
-        self.status = format!("{}: fill in the fields; the part shows the result", button);
+        self.status = format!("{button}{}", fill_in_hint(spec.target));
         // the library may have changed since the last time
         if spec.feature_type == "template"
             && let Some(l) = &self.live
@@ -439,7 +561,7 @@ impl Shell {
         true
     }
 
-    fn next_token(&mut self) -> u64 {
+    pub(crate) fn next_token(&mut self) -> u64 {
         self.preview_token += 1;
         self.preview_token
     }
@@ -527,6 +649,12 @@ impl Shell {
         let Some(p) = self.drive_previewed(p) else {
             return;
         };
+        let Some(p) = self.motion_previewed(p) else {
+            return;
+        };
+        let Some(p) = self.bolt_previewed(p) else {
+            return;
+        };
         let Some(d) = &mut self.dialog else {
             return;
         };
@@ -547,9 +675,12 @@ impl Shell {
                     .and_then(|v| v.error.clone());
             }
             if let Some(asm) = &scene.assembly {
+                // the one being made is the last; the one being changed keeps its number
+                let edited = d.editing.as_ref().map(|(id, _)| *id);
                 return asm
                     .constraints
-                    .last()
+                    .iter()
+                    .rfind(|c| edited.is_none_or(|id| id == c.id))
                     .and_then(|c| c.error.clone())
                     .filter(|_| d.spec.command == "assembly.constrain")
                     .or_else(|| (!asm.report.ok).then(|| asm.report.message.clone()));
@@ -612,6 +743,21 @@ impl Shell {
         }
     }
 
+    /// The hint a dialog puts in the status line while it is open goes when the dialog does (Cancel,
+    /// another document, or the window of an assembly operation closing), so that it does not
+    /// stay and say "fill in the fields" about a window that is not there.
+    fn drop_stale_dialog_hint(&mut self) {
+        let part_hint = (self.status.ends_with(FILL_IN_HINT)
+            || self.status.ends_with(FILL_IN_HINT_SHEET))
+            && self.dialog.is_none();
+        let ops_hint = self.status.ends_with(crate::assemblyops::FILL_IN_HINT)
+            && self.ops.win.is_none()
+            && self.dialog.is_none();
+        if part_hint || ops_hint {
+            self.status.clear();
+        }
+    }
+
     /// Close the dialog. With `commit` the command is given for real.
     pub fn feature_dialog_close(&mut self, commit: bool) {
         let Some(d) = self.dialog.take() else {
@@ -649,6 +795,16 @@ impl Shell {
                 }
                 Err(why) => self.status = why,
             },
+            // a constraint of an assembly being changed (asmconstraint.rs)
+            Some((id, feature)) if crate::asmconstraint::edits(d.spec) => {
+                match crate::asmconstraint::request(d.spec, &d.values, *id, feature) {
+                    Ok(args) => {
+                        live.command("assembly.set_constraint", args);
+                        self.status = format!("{}...", d.spec.button);
+                    }
+                    Err(why) => self.status = why,
+                }
+            }
             Some((id, feature)) => match featuredlg::changes(d.spec, &d.values, feature) {
                 Ok(set) => {
                     live.command("feature.update", json!({"feature": id, "set": set}));
@@ -663,6 +819,10 @@ impl Shell {
     fn dialog_request(d: &FeatureDialog) -> Result<(String, Value), String> {
         match &d.editing {
             None => featuredlg::args(d.spec, &d.values).map(|a| (d.spec.command.to_owned(), a)),
+            Some((id, feature)) if crate::asmconstraint::edits(d.spec) => {
+                crate::asmconstraint::request(d.spec, &d.values, *id, feature)
+                    .map(|a| ("assembly.set_constraint".to_owned(), a))
+            }
             Some((id, feature)) => featuredlg::changes(d.spec, &d.values, feature).map(|set| {
                 (
                     "feature.update".to_owned(),
@@ -674,6 +834,7 @@ impl Shell {
 
     /// The dialog window.
     pub fn feature_dialog_ui(&mut self, ctx: &egui::Context) {
+        self.drop_stale_dialog_hint();
         if self.dialog.is_none() {
             self.dialog_doc = None;
             return;
@@ -775,7 +936,7 @@ impl Shell {
         let mut bodies: Vec<String> = self
             .docs
             .get(a)
-            .map(|doc| doc.bodies.iter().map(|b| b.name.clone()).collect())
+            .map(|doc| doc.solids().map(|b| b.name.clone()).collect())
             .unwrap_or_default();
         for key in ["target", "tools"] {
             let named: Vec<String> = match d.values.get(key) {
@@ -847,134 +1008,278 @@ impl Shell {
             .map(|doc| crate::workui::WorkNames::from_features(&doc.features))
             .unwrap_or_default();
         let templates: Vec<Value> = self.templates.clone();
+        let param_names = self
+            .docs
+            .get(a)
+            .map(|doc| crate::params::choices(&doc.params))
+            .unwrap_or_default();
         let mut title = d.spec.button.to_owned();
         if d.editing.is_some() {
             title = format!("{title} (change)");
         }
-        // (what the fields may keep for themselves: the room under the place the window opens at,
-        // less the title, the buttons and the lines under them; a window pushed up to fit would
-        // move under the pointer as it opens)
-        let (area, is_view) = self.dialog_room();
-        let top = if is_view {
-            crate::dialogplace::UNDER_CUBE
-        } else {
-            12.0
+        let owners = crate::datumpick::owners(self.docs.get(a).and_then(|d| d.assembly.as_ref()));
+        let choices = Choices {
+            views: &views,
+            sketches: &sketches,
+            space_sketches: &space_sketches,
+            features: &features,
+            selected_edge: &selected_edge,
+            selected_face: &selected_face,
+            components: &components,
+            bodies: &bodies,
+            side: side.as_ref(),
+            owners: &owners,
+            feature_type: d.spec.feature_type,
+            files: &files,
+            work: &work_names,
+            templates: &templates,
+            params: &param_names,
         };
-        let room_cap = (area.height() - top - 200.0).max(120.0);
+        // the fields keep the height of the tallest set the window can show
+        let line = ctx.global_style().spacing.interact_size.y;
+        let gap = ctx.global_style().spacing.item_spacing.y;
+        let opening = !d.layout.measured;
+        if opening {
+            d.layout.measured = true;
+            d.layout.heights = measure_fields(ctx, d.spec, &d.values, &choices);
+        }
+        // (the window opens where its tallest set of fields fits, under the view cube when there
+        // is room: a window pushed up to fit would move under the pointer as it opens. What the
+        // fields may keep for themselves is the room under its top, less the title, the buttons
+        // and the lines under them.)
+        // (the view; in the floating layout what the open cards and the document tabs leave of
+        // it, so the window is never pushed up over the cube by the tabs' card)
+        let area = self.scrolling_room();
+        let floating = self.layout == crate::theme::Layout::Floating;
+        let tallest_of = |l: &mut DialogLayout| {
+            let fields = featuredlg::visible(d.spec, &d.values);
+            l.fields_height(d.spec, line, gap, &fields, f32::INFINITY)
+        };
+        let mut tallest = tallest_of(&mut d.layout);
+        if opening && tallest + DIALOG_CHROME > area.height() {
+            // too tall for the room with headings: without them (they are not worth a scroll)
+            d.layout.no_heads = true;
+            tallest = tallest_of(&mut d.layout);
+        }
+        let (window, top) = self.at_view_right_scrolling(
+            ctx,
+            egui::Window::new(title.clone()),
+            egui::Id::new(DIALOG_WINDOW),
+            tallest + DIALOG_CHROME,
+            opening,
+        );
+        // the purpose line under the title gives way when the dialog at its tallest is taller
+        // than the room (a short view): its fields keep the room. Decided as it opens, so the
+        // fields and the buttons do not move afterwards.
+        // (held under the view cube, flush right, and taller than the room left there: the
+        // fields scroll in that room, down to two lines of them, and the purpose line gives way,
+        // so the title, the first field and the buttons stay clear of the cube)
+        let held = top >= crate::dialogplace::UNDER_CUBE - 0.5
+            && tallest + DIALOG_CHROME > area.height() - top;
+        let by_hand = dialogshell::moved_by_hand(ctx, egui::Id::new(DIALOG_WINDOW));
+        let least = if held || by_hand {
+            2.0 * line + gap
+        } else {
+            120.0
+        };
+        if opening {
+            d.layout.compact = tallest + DIALOG_CHROME > area.height() || held;
+        }
+        // (more air between the fields, where the dialog at its tallest still fits with it)
+        if opening {
+            let n = featuredlg::visible(d.spec, &d.values).len() as f32;
+            let airy = tallest + n * AIR + DIALOG_CHROME <= area.height() - top.max(0.0);
+            d.layout.air = if airy { AIR } else { 0.0 };
+        }
+        let air = d.layout.air;
+        let gap = gap + air;
+        let purpose = dialogshell::purpose_of(d.spec.button).filter(|_| !d.layout.compact);
+        let head = dialogshell::Head::new(&title).purpose(purpose);
+        let room_cap = (area.height() - top - DIALOG_CHROME).max(least);
         let mut ok = false;
         let mut cancel = false;
         let mut refresh: Option<i64> = None;
         let mut browse: Option<&'static str> = None;
-        self.at_view_right(egui::Window::new(title))
-            .id(egui::Id::new(DIALOG_WINDOW))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                ui.set_min_width(300.0);
-                let fields = featuredlg::visible(d.spec, &d.values);
-                // the fields keep the height of the tallest set the window can show
-                let line = ui.spacing().interact_size.y;
-                let gap = ui.spacing().item_spacing.y;
-                let choices = Choices {
-                    views: &views,
-                    sketches: &sketches,
-                    space_sketches: &space_sketches,
-                    features: &features,
-                    selected_edge: &selected_edge,
-                    selected_face: &selected_face,
-                    components: &components,
-                    bodies: &bodies,
-                    side: side.as_ref(),
-                    files: &files,
-                    work: &work_names,
-                    templates: &templates,
-                };
-                if !d.layout.measured {
-                    d.layout.measured = true;
-                    d.layout.heights = measure_fields(ui.ctx(), d.spec, &d.values, &choices);
-                }
-                let room = d.layout.fields_height(d.spec, line, gap, &fields, room_cap);
-                let body = ui.scope(|ui| {
-                    ui.set_min_height(room);
-                    for fs in fields {
-                        let scoped = ui.scope(|ui| field_ui(ui, fs, &mut d.values, &choices));
-                        // a field with its own tooltip (`field:<kind of feature>.<field>`)
-                        let tip_key = format!("field:{}.{}", d.spec.feature_type, fs.key);
-                        if crate::tips::tip(&tip_key).is_some() {
-                            let id = ui.id().with(&tip_key);
-                            let r = ui.interact(scoped.response.rect, id, egui::Sense::hover());
-                            crate::tips::on(r, &tip_key, fs.label, None);
-                        }
-                        d.layout
-                            .heights
-                            .insert(fs.key, scoped.response.rect.height());
-                        if let Some(Ask::Browse(key)) = scoped.inner {
-                            browse = Some(key);
-                        }
-                    }
-                });
-                let _ = body;
-                ui.add_space(6.0);
-                if d.spec.feature_type == "derived"
-                    && let Some((id, _)) = &d.editing
-                {
-                    let b = ui.button("Refresh from the file");
-                    b.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, true, "Refresh from the file")
-                    });
-                    if crate::tips::on(b, "dialog:Refresh derived", "Refresh from the file", None)
-                        .clicked()
-                    {
-                        refresh = Some(*id);
-                    }
-                }
-                ui.horizontal(|ui| {
-                    let can = d.missing.is_none() && d.error.is_none();
-                    let b = ui.add_enabled(can, egui::Button::new("OK"));
-                    b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, can, "OK"));
-                    let b = crate::tips::on(
-                        b,
-                        "dialog:OK",
-                        "OK",
-                        d.missing.as_deref().or(d.error.as_deref()),
-                    );
-                    if b.clicked() {
-                        ok = true;
-                    }
-                    let c = ui.button("Cancel");
-                    c.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Cancel"));
-                    if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
-                        cancel = true;
-                    }
-                });
-                // (what is said about the values stands under the buttons: it is one line or
-                // three, and it comes and goes with the preview, so it must not push OK about)
-                if into_part {
-                    ui.label(
-                        RichText::new(
-                            "The sketch is on a face, so the cut goes into the part. \
-                             Untick Reverse the direction to cut outwards.",
-                        )
-                        .weak(),
-                    );
-                }
-                if let Some(w) = &warning {
-                    ui.label(RichText::new(w).color(Color32::from_rgb(235, 140, 60)));
-                }
-                if let Some(e) = &d.error {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
-                } else if let Some(m) = &d.missing {
-                    ui.label(RichText::new(m).weak());
-                } else if let Some(t) = d.inflight_since {
-                    // a slow try is said: the view keeps the part (and the last result) meanwhile
-                    let waited = t.elapsed();
-                    if waited >= PREVIEW_NOTE_AFTER {
-                        ui.label(RichText::new(PREVIEW_NOTE).weak());
+        let mut note_now = false;
+        let window = window.resizable(false);
+        dialogshell::show(ctx, egui::Id::new(DIALOG_WINDOW), window, &head, |ui| {
+            ui.set_min_width(300.0);
+            let fields = featuredlg::visible(d.spec, &d.values);
+            let room = d.layout.fields_height(d.spec, line, gap, &fields, room_cap);
+            // what the view has under the fields, less what stands under them (the footer with
+            // OK and Cancel, the notes as tall as they were last, a line at least, the margin)
+            let under = {
+                let sp = ui.spacing();
+                dialogshell::footer_height(ui)
+                    + if held {
+                        3.0 * ui.text_style_height(&egui::TextStyle::Body)
                     } else {
-                        ctx.request_repaint_after(PREVIEW_NOTE_AFTER - waited);
+                        d.layout
+                            .notes
+                            .max(ui.text_style_height(&egui::TextStyle::Body))
+                    }
+                    + 2.0 * sp.item_spacing.y
+                    + sp.window_margin.bottomf()
+            };
+            // (held under the cube: from where the window is put, not where egui laid it out in
+            // the frame it opens, when it is still as tall as the dialog before it)
+            let at = if held {
+                area.top()
+                    + top
+                    + ui.spacing().window_margin.topf()
+                    + ui.visuals().window_stroke.width
+                    + (ui.cursor().top() - ui.max_rect().top())
+            } else {
+                ui.cursor().top()
+            };
+            let left = (area.bottom() - at - under).max(least);
+            // the fields shown now (as tall as they were last drawn, a line for one not drawn
+            // yet); the room kept for others that may come is given up first when the view is short
+            let now: f32 = fields
+                .iter()
+                .map(|f| d.layout.heights.get(f.key).copied().unwrap_or(line))
+                .sum::<f32>()
+                + gap * fields.len().saturating_sub(1) as f32
+                + if d.layout.no_heads {
+                    0
+                } else {
+                    section_heads(d.spec, &fields).iter().flatten().count()
+                } as f32
+                    * (d.layout
+                        .heights
+                        .get(HEAD_KEY)
+                        .copied()
+                        .unwrap_or(1.5 * line)
+                        + gap);
+            let scroll = now > left + 0.5;
+            // (the classic layout keeps room for the tallest set of fields, so OK and Cancel do
+            // not move as fields come; the floating layout has no empty tail under its fields,
+            // run 6: about 180 px under the Hole dialog's at 1280x720)
+            // (nor where the room kept would be a large hole under the fields: Extrude's other
+            // extents bring several fields, and kept empty room for them was a fifth of it)
+            let hole =
+                d.spec.feature_type == "extrude" && room.min(left.max(now)) - now > 4.0 * line;
+            let keep = if scroll {
+                room
+            } else if floating || hole {
+                now.min(room)
+            } else {
+                room.min(left.max(now))
+            };
+            let draw = |ui: &mut egui::Ui| {
+                ui.set_min_height(keep);
+                let heads = if d.layout.no_heads {
+                    vec![None; fields.len()]
+                } else {
+                    section_heads(d.spec, &fields)
+                };
+                for (i, (fs, head)) in fields.iter().copied().zip(heads).enumerate() {
+                    if i > 0 {
+                        ui.add_space(air);
+                    }
+                    if let Some(h) = head {
+                        ui.scope(|ui| dialogshell::section(ui, h));
+                    }
+                    let scoped = ui.scope(|ui| field_ui(ui, fs, &mut d.values, &choices));
+                    // a field with its own tooltip (`field:<kind of feature>.<field>`)
+                    let tip_key = format!("field:{}.{}", d.spec.feature_type, fs.key);
+                    if crate::tips::tip(&tip_key).is_some() {
+                        let id = ui.id().with(&tip_key);
+                        let r = ui.interact(scoped.response.rect, id, egui::Sense::hover());
+                        crate::tips::on(r, &tip_key, fs.label, None);
+                    }
+                    d.layout
+                        .heights
+                        .insert(fs.key, scoped.response.rect.height());
+                    if let Some(Ask::Browse(key)) = scoped.inner {
+                        browse = Some(key);
                     }
                 }
-            });
+            };
+            if scroll {
+                // the fields shown now are taller than the view has room for (a dialog with
+                // many fields in a short view): they scroll, so OK and Cancel stay in the view
+                // (egui clips what reaches under it, and they could not be clicked)
+                // (a dialog that opens starts at its first field, wherever the one before it
+                // was scrolled to: the scrolled part has the same id)
+                // (across the whole width of the dialog, so the wheel scrolls it wherever the
+                // pointer is over it and the bar is at its right edge: run 6, the Loft dialog's
+                // right 55 px took no wheel)
+                let mut area = egui::ScrollArea::vertical()
+                    .id_salt("feature-dialog-fields")
+                    .auto_shrink([false, true])
+                    .max_height(left)
+                    .min_scrolled_height(left);
+                if opening {
+                    area = area.vertical_scroll_offset(0.0);
+                }
+                area.show(ui, draw);
+            } else {
+                ui.scope(draw);
+            }
+            if d.spec.feature_type == "derived"
+                && let Some((id, _)) = &d.editing
+            {
+                let b = ui.button("Refresh from the file");
+                b.widget_info(|| {
+                    WidgetInfo::labeled(WidgetType::Button, true, "Refresh from the file")
+                });
+                if crate::tips::on(b, "dialog:Refresh derived", "Refresh from the file", None)
+                    .clicked()
+                {
+                    refresh = Some(*id);
+                }
+            }
+            let can = d.missing.is_none() && d.error.is_none();
+            let pressed =
+                dialogshell::ok_cancel(ui, can, d.missing.as_deref().or(d.error.as_deref()));
+            ok |= pressed.ok;
+            cancel |= pressed.cancel;
+            let notes_from = ui.cursor().top();
+            // (what is said about the values stands under the buttons: it is one line or
+            // three, and it comes and goes with the preview, so it must not push OK about)
+            if into_part {
+                ui.label(
+                    RichText::new(
+                        "The sketch is on a face, so the cut goes into the part. \
+                             Turn Flipped off to cut outwards.",
+                    )
+                    .weak(),
+                );
+            }
+            if let Some(w) = &warning {
+                ui.label(RichText::new(w).color(crate::theme::tokens_of(ui).warning));
+            }
+            if let Some(e) = &d.error {
+                ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
+            } else if let Some(m) = &d.missing {
+                ui.label(RichText::new(m).weak());
+            } else if let Some(t) = d.inflight_since {
+                // a slow try is said: the view keeps the part (and the last result) meanwhile
+                let waited = t.elapsed();
+                if waited >= PREVIEW_NOTE_AFTER {
+                    ui.label(RichText::new(PREVIEW_NOTE).weak());
+                    note_now = true;
+                } else {
+                    ctx.request_repaint_after(PREVIEW_NOTE_AFTER - waited);
+                }
+            }
+            let notes = (ui.cursor().top() - notes_from).max(0.0);
+            if (notes - d.layout.notes).abs() > 0.5 {
+                d.layout.notes = notes;
+                ctx.request_repaint();
+            }
+        });
+        // the window grows to hold the note only on the frame after the one it comes in, so
+        // that frame would show it cut under the buttons (run 3): it is laid out again unshown
+        let note_id = egui::Id::new("feature-dialog-preview-note");
+        let note_before = ctx.data(|m| m.get_temp::<bool>(note_id)).unwrap_or(false);
+        if note_now != note_before {
+            ctx.data_mut(|m| m.insert_temp(note_id, note_now));
+            if note_now {
+                ctx.request_discard("the preview note came: the dialog grows to hold it");
+            }
+        }
         if let Some(id) = refresh
             && let Some(l) = &self.live
         {
@@ -1067,12 +1372,18 @@ struct Choices<'a> {
     /// The names of the bodies of the part.
     bodies: &'a [String],
     side: Option<&'a Value>,
+    /// The components a constraint can hold, with the work geometry of each.
+    owners: &'a [(String, Vec<String>)],
+    /// The kind of thing the dialog makes.
+    feature_type: &'a str,
     /// The documents that are open and have a file: (name, path).
     files: &'a [(String, String)],
     /// The work planes, axes, points and coordinate systems of the part.
     work: &'a crate::workui::WorkNames,
     /// The templates of the library (the answer of `feature.template_list`).
     templates: &'a [Value],
+    /// The parameters a number field can take.
+    params: &'a [(String, String)],
 }
 
 /// Something a field asks of the window round it.
@@ -1098,9 +1409,12 @@ fn field_ui(
         components,
         bodies,
         side,
+        owners,
+        feature_type,
         files,
         work,
         templates,
+        params,
     } = *env;
     match fs.kind {
         FieldKind::Template => {
@@ -1159,7 +1473,7 @@ fn field_ui(
                 .unwrap_or_default();
             for name in bodies {
                 let mut on = chosen.contains(name);
-                let r = ui.checkbox(&mut on, name);
+                let r = crate::theme::paint::checkbox(ui, &mut on, name);
                 r.widget_info(|| {
                     WidgetInfo::selected(WidgetType::Checkbox, true, on, format!("{label}: {name}"))
                 });
@@ -1191,7 +1505,7 @@ fn field_ui(
                 .unwrap_or_default();
             for (id, name) in list {
                 let mut on = chosen.contains(id);
-                let r = ui.checkbox(&mut on, name);
+                let r = crate::theme::paint::checkbox(ui, &mut on, name);
                 r.widget_info(|| {
                     WidgetInfo::selected(WidgetType::Checkbox, true, on, format!("{label}: {name}"))
                 });
@@ -1207,18 +1521,32 @@ fn field_ui(
         }
         FieldKind::Expr(_) => {
             ui.horizontal(|ui| {
-                ui.label(label);
+                // the unit goes into the field ("Depth" and "mm" in the box); the name a screen
+                // reader (and a test) finds it by stays the whole label
+                let (shown, unit) = split_unit(label);
+                ui.label(shown.as_ref());
                 let mut text = values
                     .get(fs.key)
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_owned();
-                let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(90.0));
+                let te =
+                    egui::TextEdit::singleline(&mut text).desired_width(90.0 + unit_room(ui, unit));
+                let r = crate::theme::paint::field(ui, te, unit);
                 r.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, label));
-                if r.changed() {
+                let typed = r.changed();
+                if crate::exprfield::track(ui, &r, &mut text) || typed {
+                    values.insert(fs.key.to_owned(), json!(text));
+                }
+                crate::exprfield::list(ui, &r, label, params);
+                if crate::exprfield::complete(ui, &r, &mut text, params) {
                     values.insert(fs.key.to_owned(), json!(text));
                 }
             });
+            // the plane window's Distance has a slider under it as well
+            if fs.key == "offset" && label == "Distance (mm)" {
+                crate::dialogicons::distance_slider(ui, fs.key, values);
+            }
         }
         FieldKind::Thread => {
             let cur = values
@@ -1404,6 +1732,14 @@ fn field_ui(
                 }
             });
         }
+        FieldKind::Choice(options)
+            if options == featuredlg::OPERATION || options == featuredlg::OPERATION_NEW =>
+        {
+            crate::dialogicons::operation_row(ui, label, fs.key, options, values);
+        }
+        FieldKind::Check(_) if fs.key == "reversed" && values.contains_key("extent") => {
+            crate::dialogicons::direction_row(ui, label, values);
+        }
         FieldKind::Choice(options) => {
             let cur = values
                 .get(fs.key)
@@ -1427,7 +1763,7 @@ fn field_ui(
         }
         FieldKind::Check(_) => {
             let mut on = values.get(fs.key).and_then(Value::as_bool).unwrap_or(false);
-            let r = ui.checkbox(&mut on, label);
+            let r = crate::theme::paint::checkbox(ui, &mut on, label);
             r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, label));
             if r.changed() {
                 values.insert(fs.key.to_owned(), json!(on));
@@ -1470,13 +1806,16 @@ fn field_ui(
         }
         FieldKind::OptNumber => {
             ui.horizontal(|ui| {
-                ui.label(label);
+                let (shown, unit) = split_unit(label);
+                ui.label(shown.as_ref());
                 let mut text = values
                     .get(fs.key)
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_owned();
-                let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(70.0));
+                let te =
+                    egui::TextEdit::singleline(&mut text).desired_width(70.0 + unit_room(ui, unit));
+                let r = crate::theme::paint::field(ui, te, unit);
                 r.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, label));
                 if r.changed() {
                     values.insert(fs.key.to_owned(), json!(text));
@@ -1614,17 +1953,12 @@ fn field_ui(
         }
         FieldKind::Side => {
             ui.label(label);
-            let shown = match values.get(fs.key) {
-                Some(v) if v.is_object() => {
-                    let (what, k) = if let Some(f) = v.get("face") {
-                        ("face", f["index"].clone())
-                    } else {
-                        ("edge", v["edge"]["index"].clone())
-                    };
-                    format!("{}, {what} {k}", v["occurrence"].as_str().unwrap_or("?"))
-                }
-                _ => "None yet. Select a face or an edge in the view, then use it.".to_owned(),
-            };
+            let shown = values
+                .get(fs.key)
+                .and_then(crate::datumpick::describe)
+                .unwrap_or_else(|| {
+                    "None yet. Select a face or an edge in the view, then use it.".to_owned()
+                });
             ui.label(RichText::new(shown).weak());
             let b = ui.add_enabled(
                 side.is_some(),
@@ -1650,6 +1984,10 @@ fn field_ui(
                 && let Some(s) = side
             {
                 values.insert(fs.key.to_owned(), s.clone());
+                values.remove(&format!("_whose_{}", fs.key));
+            }
+            if crate::datumpick::offered(feature_type, fs.key) {
+                crate::datumpick::side_lists(ui, label, fs.key, values, owners);
             }
         }
         FieldKind::Named(which) => crate::workui::named_field(ui, fs, which, values, work),
@@ -1757,6 +2095,49 @@ fn field_ui(
     None
 }
 
+/// The unit a field's label names, as it goes into the field: `"Depth (mm)"` is `Depth` with
+/// `mm`, `"Angle (degrees)"` is `Angle` with `deg`, and `"Gap (mm, empty: the sheet's)"` is
+/// `Gap (empty: the sheet's)` with `mm`. A label without a unit is given back as it is.
+pub fn split_unit(label: &str) -> (std::borrow::Cow<'_, str>, &'static str) {
+    use std::borrow::Cow;
+    let Some(open) = label.rfind(" (") else {
+        return (Cow::Borrowed(label), "");
+    };
+    let Some(inner) = label[open + 2..].strip_suffix(')') else {
+        return (Cow::Borrowed(label), "");
+    };
+    let (first, rest) = match inner.split_once(", ") {
+        Some((a, b)) => (a, Some(b)),
+        None => (inner, None),
+    };
+    let unit = match first {
+        "mm" => "mm",
+        "degrees" => "deg",
+        _ => return (Cow::Borrowed(label), ""),
+    };
+    let head = &label[..open];
+    match rest {
+        Some(r) => (Cow::Owned(format!("{head} ({r})")), unit),
+        None => (Cow::Borrowed(head), unit),
+    }
+}
+
+/// The room a unit takes inside a field (its text and the gap before it), so that the typing
+/// room stays what it was without the unit.
+fn unit_room(ui: &egui::Ui, unit: &str) -> f32 {
+    if unit.is_empty() {
+        return 0.0;
+    }
+    let font = egui::FontId::proportional(crate::theme::text::SMALL);
+    let ink = ui.visuals().weak_text_color();
+    let w = ui
+        .painter()
+        .layout_no_wrap(unit.to_owned(), font, ink)
+        .size()
+        .x;
+    w + ui.spacing().item_spacing.x
+}
+
 /// The label of a pattern's list of features (or of faces) with a small button beside it that
 /// switches what the pattern copies (`source`): the choice takes no row of its own, so the window
 /// is no taller than it was.
@@ -1785,4 +2166,46 @@ pub fn combo(
         .show_ui(ui, items);
     r.response
         .widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, label));
+}
+
+#[cfg(test)]
+mod section_tests {
+    use super::*;
+
+    fn spec(button: &str) -> &'static Spec {
+        featuredlg::SPECS
+            .iter()
+            .find(|s| s.button == button)
+            .expect("spec")
+    }
+
+    #[test]
+    fn dialogs_with_many_fields_get_headings_over_their_groups() {
+        for b in [
+            "Extrude",
+            "Revolve",
+            "Hole",
+            "Fillet",
+            "Chamfer",
+            "Shell",
+            "Rectangular Pattern",
+        ] {
+            let s = spec(b);
+            let all: Vec<_> = s.fields.iter().collect();
+            let heads = section_heads(s, &all);
+            let n = heads.iter().flatten().count();
+            assert!(n >= 2, "{b} has {n} headings");
+            assert!(heads[0].is_some(), "{b}: the first field has a heading");
+        }
+    }
+
+    #[test]
+    fn a_single_group_or_a_small_dialog_gets_no_heading() {
+        let s = spec("Extrude");
+        let one: Vec<_> = s.fields.iter().take(1).collect();
+        assert_eq!(section_heads(s, &one), vec![None]);
+        let m = spec("Mirror");
+        let all: Vec<_> = m.fields.iter().collect();
+        assert!(section_heads(m, &all).iter().all(Option::is_none));
+    }
 }

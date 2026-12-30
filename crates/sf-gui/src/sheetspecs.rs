@@ -43,6 +43,7 @@ pub const RELIEF_WITH_STYLE: &[(&str, &str)] = &[
 const CORNER_KIND: &[(&str, &str)] = &[
     ("closed", "Closed, the flanges meet"),
     ("open", "Open, with a seam"),
+    ("overlap", "Overlap, the first leg covers the second"),
 ];
 
 const CORNER_RELIEF: &[(&str, &str)] = &[
@@ -116,7 +117,7 @@ pub const SHEET_SPECS: &[Spec] = &[
             when(
                 f("gap", "Seam width (mm)", FieldKind::Expr("2")),
                 "kind",
-                "open",
+                "open|overlap",
             ),
             f("relief", "Corner relief", FieldKind::Choice(CORNER_RELIEF)),
             when(

@@ -10,6 +10,12 @@ use sf_spacemouse::settings::Settings;
 
 use crate::shell::Shell;
 
+/// The egui id of the SpaceMouse window.
+pub const WINDOW: &str = "SpaceMouse";
+
+/// The tip keys of the window's footer buttons (for `tests/tips.rs`).
+pub const TIP_KEYS: [&str; 2] = ["spacemouse:Reset", "spacemouse:Done"];
+
 /// The puck buttons that mean "fit all" in the old program.
 pub const FIT_BUTTONS: [u32; 4] = [0, 1, 2, 31];
 
@@ -35,6 +41,8 @@ pub struct Panel {
     pub open: bool,
     /// Saved settings are written when they change (off in tests).
     pub persist: bool,
+    /// The log has said that motion arrives.
+    pub moved_logged: bool,
 }
 
 impl Default for Panel {
@@ -47,6 +55,7 @@ impl Default for Panel {
             live: [0.0; 6],
             open: false,
             persist: false,
+            moved_logged: false,
         }
     }
 }
@@ -74,22 +83,28 @@ impl Panel {
 
 impl Shell {
     /// Take what the service has said and act on it.
-    pub fn pump_spacemouse(&mut self) {
+    pub fn pump_spacemouse(&mut self) -> usize {
         let mut msgs = Vec::new();
         if let Some(r) = &self.sm.running {
             while let Ok(m) = r.messages.try_recv() {
                 msgs.push(m);
             }
         }
+        let n = msgs.len();
         for m in msgs {
             self.handle_spacemouse(m);
         }
+        n
     }
 
     /// One message of the service.
     pub fn handle_spacemouse(&mut self, m: Message) {
         match m {
             Message::Moved(v) => {
+                if !self.sm.moved_logged {
+                    self.sm.moved_logged = true;
+                    crate::diagnostics::log("the 3D mouse sends motion");
+                }
                 self.sm.live = v;
                 let s = self.sm.settings();
                 let i = self.active;
@@ -115,21 +130,31 @@ impl Shell {
                 }
             }
             Message::Button(b) => {
+                crate::diagnostics::log(&format!("3D mouse button {b}"));
                 if FIT_BUTTONS.contains(&b) {
                     self.run_command("Fit");
                 }
             }
             Message::Connected(name) => {
+                crate::diagnostics::log(&format!("3D mouse connected: {name}"));
                 self.status = format!("{name} connected.");
                 self.sm.connected = Some(name);
             }
-            Message::Disconnected => self.sm.connected = None,
+            Message::Disconnected => {
+                crate::diagnostics::log("3D mouse gone");
+                self.sm.connected = None;
+                self.sm.moved_logged = false;
+            }
             Message::Status(s) => self.sm.status = s,
             Message::Raw(..) => {}
         }
     }
 
-    /// The tuning window.
+    /// The tuning window, in the dialog shell: the title with its purpose and the close cross,
+    /// the settings in a body that scrolls when the room is short, and under it, always in
+    /// sight, the footer ("Esc closes", Reset, and Done the one primary). Kept between the ribbon
+    /// and the status bar (real-window run 5: at 1280x720 it reached over the status bar, and
+    /// Reset and Done were at the end of the scrolled body).
     pub fn spacemouse_window(&mut self, ctx: &egui::Context) {
         if !self.sm.open {
             return;
@@ -137,65 +162,51 @@ impl Shell {
         let mut open = true;
         let mut s = self.sm.settings();
         let before = s.clone();
-        self.centred(egui::Window::new("SpaceMouse"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                let line = match &self.sm.connected {
-                    Some(n) => format!("{n}\\n{}", self.sm.status),
-                    None => {
-                        "No 3Dconnexion device found. Plug one in, or start spacenavd.".to_owned()
-                    }
-                };
-                ui.label(line.replace("\\n", "\n"));
-                ui.checkbox(&mut s.enabled, "Use the SpaceMouse to navigate");
-                egui::Grid::new("sm_speeds").num_columns(2).show(ui, |ui| {
-                    for (label, v, hi) in [
-                        ("Overall speed", &mut s.sensitivity, 3.0),
-                        ("Pan", &mut s.pan_speed, 3.0),
-                        ("Zoom", &mut s.zoom_speed, 3.0),
-                        ("Orbit", &mut s.rotate_speed, 3.0),
-                        ("Dead zone", &mut s.deadzone, 0.4),
-                    ] {
-                        let lo = if label == "Dead zone" { 0.0 } else { 0.1 };
-                        ui.label(label);
-                        let r = ui.add(
-                            egui::Slider::new(v, lo..=hi)
-                                .step_by(0.01)
-                                .fixed_decimals(2),
-                        );
-                        r.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, label)
-                        });
-                        ui.end_row();
-                    }
-                });
-                ui.checkbox(
-                    &mut s.dominant_axis,
-                    "Dominant axis only (one motion at a time)",
-                );
-                ui.group(|ui| {
-                    ui.label("Reverse an axis");
-                    for (axis, label) in AXIS_LABELS {
-                        ui.checkbox(&mut s.invert[axis], label);
-                    }
-                });
-                let live: Vec<String> = CANON
-                    .iter()
-                    .zip(self.sm.live)
-                    .map(|(n, v)| format!("{n} {v:+.2}"))
-                    .collect();
-                ui.label(RichText::new(live.join("  ")).monospace().weak());
-                ui.horizontal(|ui| {
-                    if ui.button("Reset").clicked() {
-                        s = Settings::default();
-                    }
-                    if ui.button("Done").clicked() {
-                        self.sm.open = false;
-                    }
-                });
+        let id = egui::Id::new(WINDOW);
+        let screen = ctx.content_rect();
+        let keep = self.under_ribbon_room(screen, crate::dialogplace::LEAST_KEEP);
+        let (area, _) = self.dialog_room();
+        let at = egui::pos2(
+            self.side_room().0.center().x,
+            area.center().y.clamp(keep.top(), keep.bottom()),
+        );
+        let win = egui::Window::new("SpaceMouse")
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(at)
+            .constrain_to(keep)
+            .resizable(false);
+        let purpose = crate::dialogshell::purpose_of("SpaceMouse");
+        let head = crate::dialogshell::Head::new("SpaceMouse")
+            .purpose(purpose)
+            .closable();
+        let mut done = false;
+        let shown = crate::dialogshell::show(ctx, id, win, &head, |ui| {
+            // the body is given the room the window has less its title, the footer and the
+            // frame's margins (and a little spare), so the footer stays in sight
+            let reserved = crate::dialogshell::title_height(ui, purpose.is_some())
+                + crate::dialogshell::footer_height(ui)
+                + ui.spacing().window_margin.sum().y
+                + 2.0 * crate::theme::size::WINDOW_MARGIN
+                + 12.0;
+            let row = ui.spacing().interact_size.y;
+            let most = (keep.height() - reserved).max(3.0 * row);
+            egui::ScrollArea::vertical()
+                .id_salt("spacemouse-scroll")
+                .max_height(most)
+                .auto_shrink([false, true])
+                .show(ui, |ui| self.spacemouse_body(ui, &mut s));
+            crate::dialogshell::footer(ui, Some(crate::sketchimage::ESC_CLOSES), |ui| {
+                let d = crate::dialogshell::primary_button(ui, "Done", true);
+                done = crate::tips::on(d, TIP_KEYS[1], "Done", None).clicked();
+                let r = crate::dialogshell::secondary_button(ui, "Reset", true);
+                if crate::tips::on(r, TIP_KEYS[0], "Reset", None).clicked() {
+                    s = Settings::default();
+                }
             });
+        });
+        if shown.closed || done {
+            open = false;
+        }
         if !open {
             self.sm.open = false;
         }
@@ -207,5 +218,51 @@ impl Shell {
                 sf_spacemouse::config::save_settings(&s);
             }
         }
+    }
+
+    /// The settings in the SpaceMouse window: what is connected, the speeds, the dead zone, the
+    /// reversed axes and the live values.
+    fn spacemouse_body(&self, ui: &mut egui::Ui, s: &mut Settings) {
+        let line = match &self.sm.connected {
+            Some(n) => format!("{n}\\n{}", self.sm.status),
+            None => "No 3Dconnexion device found. Plug one in, or start spacenavd.".to_owned(),
+        };
+        ui.label(line.replace("\\n", "\n"));
+        crate::theme::paint::checkbox(ui, &mut s.enabled, "Use the SpaceMouse to navigate");
+        egui::Grid::new("sm_speeds").num_columns(2).show(ui, |ui| {
+            for (label, v, hi) in [
+                ("Overall speed", &mut s.sensitivity, 3.0),
+                ("Pan", &mut s.pan_speed, 3.0),
+                ("Zoom", &mut s.zoom_speed, 3.0),
+                ("Orbit", &mut s.rotate_speed, 3.0),
+                ("Dead zone", &mut s.deadzone, 0.4),
+            ] {
+                let lo = if label == "Dead zone" { 0.0 } else { 0.1 };
+                ui.label(label);
+                let r = crate::theme::paint::slider(
+                    ui,
+                    egui::Slider::new(v, lo..=hi)
+                        .step_by(0.01)
+                        .fixed_decimals(2),
+                );
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, label));
+                ui.end_row();
+            }
+        });
+        crate::theme::paint::checkbox(
+            ui,
+            &mut s.dominant_axis,
+            "Dominant axis only (one motion at a time)",
+        );
+        crate::dialogshell::section(ui, "Reverse an axis");
+        for (axis, label) in AXIS_LABELS {
+            crate::theme::paint::checkbox(ui, &mut s.invert[axis], label);
+        }
+        let live: Vec<String> = CANON
+            .iter()
+            .zip(self.sm.live)
+            .map(|(n, v)| format!("{n} {v:+.2}"))
+            .collect();
+        ui.label(RichText::new(live.join("  ")).monospace().weak());
     }
 }

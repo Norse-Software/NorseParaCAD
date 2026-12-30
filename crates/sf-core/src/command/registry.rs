@@ -84,6 +84,14 @@ pub struct CommandSpec {
 }
 
 impl CommandSpec {
+    /// What a batch has to know about the command.
+    pub fn step_kind(&self) -> crate::batch::StepKind {
+        crate::batch::StepKind {
+            session: self.kind == CommandKind::Session,
+            writes_files: self.writes_files,
+        }
+    }
+
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name, "module": self.module, "kind": self.kind.as_str(),
@@ -153,6 +161,11 @@ pub trait CommandHooks {
     ) -> Vec<String> {
         Vec::new()
     }
+
+    /// A command that ran other commands (`commands.batch`) failed, and everything they did to
+    /// the documents was taken back. For a module that noted something about the documents
+    /// while they ran: they are as they were at `before`.
+    fn taken_back(&self, _session: &mut Session, _name: &str) {}
 }
 
 struct Entry {
@@ -376,6 +389,17 @@ impl CommandRegistry {
         }
         if !self.enabled(entry) {
             return Err(self.unknown(name));
+        }
+        // inside a batch nothing runs that the batch could not take back, whoever asks for it (a
+        // step, a command a step calls, a rule a step sets off)
+        if session.in_batch()
+            && let Some(why) = crate::batch::refusal(name, entry.spec.step_kind())
+        {
+            return Err(CommandError::new(
+                "not_in_batch",
+                format!("`{name}` cannot run inside a batch: {why}."),
+            )
+            .with_hint("Run it by itself, before or after the batch."));
         }
         session.attach_catalog(self);
         let args = if args.is_null() {

@@ -18,8 +18,37 @@ fn button(ui: &mut egui::Ui, label: &str, key: &str, enabled: bool) -> bool {
 }
 
 fn check(ui: &mut egui::Ui, value: &mut bool, label: &str, key: &str) -> bool {
-    let r = ui.checkbox(value, label);
+    let r = crate::theme::paint::checkbox(ui, value, label);
     tipped(r, key, label).changed()
+}
+
+/// The most of the height over the 3D view the brush bar takes (with its frame); what does not
+/// fit scrolls inside it.
+pub const BAR_SHARE: f32 = 0.3;
+
+/// Set while a group of the brush bar was laid out without its width known.
+const UNSETTLED: &str = "sculpt_bar_unsettled";
+
+/// Controls that stay on one row of a wrapping row (a slider with its number and name, a label
+/// with its box): when they do not fit in what is left of the row, they start the next one.
+/// (A wrapping row wraps single widgets only; a group of them ran out of the panel.) The width
+/// they took is remembered from the frame before.
+fn together(ui: &mut egui::Ui, key: &str, add: impl FnOnce(&mut egui::Ui)) {
+    let id = ui.id().with(("together", key));
+    let wide: Option<f32> = ui.ctx().data(|d| d.get_temp(id));
+    let at_start = ui.cursor().min.x <= ui.max_rect().min.x + 0.5;
+    if wide.is_none() {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::new(UNSETTLED), true));
+    }
+    if let Some(w) = wide
+        && !at_start
+        && ui.available_size_before_wrap().x < w
+    {
+        ui.end_row();
+    }
+    let r = ui.scope(add).response;
+    ui.ctx().data_mut(|d| d.insert_temp(id, r.rect.width()));
 }
 
 fn text_edit(ui: &mut egui::Ui, text: &mut String, name: &str, width: f32) -> egui::Response {
@@ -30,7 +59,7 @@ fn text_edit(ui: &mut egui::Ui, text: &mut String, name: &str, width: f32) -> eg
 
 fn error_line(ui: &mut egui::Ui, e: Option<&String>) {
     if let Some(e) = e {
-        ui.label(RichText::new(e).color(egui::Color32::from_rgb(220, 80, 70)));
+        ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
     }
 }
 
@@ -129,51 +158,137 @@ impl Shell {
     }
 
     /// The brush bar above the 3D view: the settings of the brush in use. It takes room from the
-    /// view (it is not laid over the model).
-    pub fn sculpt_brush_bar(&mut self, ui: &mut egui::Ui) {
-        let Some(brush) = self.sculpt.brush else {
-            return;
-        };
+    /// view (it is not laid over the model). It is there whenever the Sculpt tab of a part with
+    /// a sculpt is in front, with a brush in the hand or not (the settings are for the next
+    /// brush then), and it keeps the tallest height it had: a bar that came and went with the
+    /// brush changed the size of the view, and the camera the program framed was framed again
+    /// for the new size, so the skin moved away from under the pointer (real-window run 8).
+    ///
+    /// Its controls go on the next row when the row is full (a slider with its number and name
+    /// is kept together), and it takes at most [`BAR_SHARE`] of the height `reserve` points
+    /// above the bottom leave: what does not fit scrolls inside the bar, so a small window keeps
+    /// a 3D view to sculpt in (real-window run 9: at 150 % in 1000 x 720 the bar took all of it,
+    /// and its rows ran out of the panel).
+    pub fn sculpt_brush_bar(&mut self, ui: &mut egui::Ui, reserve: f32) {
+        let brush = self.sculpt.brush;
         let mut off = false;
         let mut mask_sends: Vec<Value> = Vec::new();
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("Brush: {}", brush.label())).strong());
-                if let Some(l) = self.sculpt.layer.clone() {
-                    ui.label(format!("on layer {l}"));
-                } else {
-                    ui.label(
-                        RichText::new("add a layer first (Layers)")
-                            .color(egui::Color32::from_rgb(220, 160, 70)),
-                    );
+        // a new width lays the rows out anew: the height kept is for this width
+        let width = ui.available_width();
+        if (width - self.sculpt.bar_w).abs() > 0.5 {
+            self.sculpt.bar_w = width;
+            self.sculpt.bar_h = 0.0;
+        }
+        let min_h = self.sculpt.bar_h;
+        let frame = egui::Frame::group(ui.style());
+        let margins = frame.total_margin().sum().y;
+        let total = (ui.available_height() - reserve).max(0.0);
+        let row = ui.spacing().interact_size.y;
+        let cap = (total * BAR_SHARE - margins).max(row);
+        let inner = frame.show(ui, |ui| {
+            // a slider with its number and name fits in the width of the bar (wider, it made the
+            // bar and the view under it wider than the panel, by how wide the widest one was)
+            let narrow = ui.available_width() - 4.0 * ui.spacing().interact_size.x;
+            let s = ui.spacing_mut();
+            s.slider_width = s.slider_width.min(narrow).max(40.0);
+            egui::ScrollArea::vertical()
+                .id_salt("sculpt_brush_bar")
+                .max_height(cap)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.set_min_height(min_h);
+                    self.sculpt_bar_rows(ui, brush, &mut off, &mut mask_sends);
+                    ui.min_rect().height()
+                })
+                .inner
+        });
+        // (a first pass, before the widths of the groups are known, lays them out too narrow
+        // and too high: its height is not kept)
+        let unsettled = ui
+            .ctx()
+            .data_mut(|d| d.remove_temp::<bool>(egui::Id::new(UNSETTLED)))
+            .unwrap_or(false);
+        if unsettled {
+            ui.ctx().request_repaint();
+        } else {
+            self.sculpt.bar_h = self.sculpt.bar_h.max(inner.inner);
+        }
+        self.sculpt.bar_rect = Some(inner.response.rect);
+        self.sculpt.bar_layout = Some(self.layout);
+        for a in mask_sends {
+            self.sculpt_send("sculpt.mask_set", a, Where::Brush);
+        }
+        if off {
+            self.sculpt.brush = None;
+            self.status = "Sculpting is off: the left button turns the view".into();
+        }
+    }
+
+    fn sculpt_bar_rows(
+        &mut self,
+        ui: &mut egui::Ui,
+        brush: Option<Brush>,
+        off: &mut bool,
+        mask_sends: &mut Vec<Value>,
+    ) {
+        ui.horizontal_wrapped(|ui| {
+            match brush {
+                Some(b) => {
+                    ui.label(RichText::new(format!("Brush: {}", b.label())).strong());
+                    if let Some(l) = self.sculpt.layer.clone() {
+                        ui.label(format!("on layer {l}"));
+                    } else {
+                        ui.label(
+                            RichText::new("add a layer first (Layers)")
+                                .color(crate::theme::tokens_of(ui).warning),
+                        );
+                    }
                 }
-                if button(ui, "Stop sculpting", "Stop sculpting", true) {
-                    off = true;
+                None => {
+                    ui.label(RichText::new("Brush: none").strong());
+                    ui.label("pick one in the Brushes group");
+                }
+            }
+            together(ui, "stop", |ui| {
+                if button(ui, "Stop sculpting", "Stop sculpting", brush.is_some()) {
+                    *off = true;
                 }
             });
-            ui.horizontal_wrapped(|ui| {
-                let r = ui.add(
+        });
+        ui.horizontal_wrapped(|ui| {
+            together(ui, "radius", |ui| {
+                let r = crate::theme::paint::slider(
+                    ui,
                     egui::Slider::new(&mut self.sculpt.radius, 0.5..=60.0)
                         .text("Radius")
                         .suffix(" mm"),
                 );
                 tipped(r, "Radius", "Radius");
-                if matches!(brush, Brush::Draw | Brush::Inflate) {
-                    let r = ui.add(
+            });
+            // (no brush yet: as for Draw, the first brush of the group)
+            if matches!(brush, None | Some(Brush::Draw | Brush::Inflate)) {
+                together(ui, "depth", |ui| {
+                    let r = crate::theme::paint::slider(
+                        ui,
                         egui::Slider::new(&mut self.sculpt.depth, 0.1..=20.0)
                             .text("Depth")
                             .suffix(" mm"),
                     );
                     tipped(r, "Depth", "Depth");
-                }
-                let r = ui.add(
+                });
+            }
+            together(ui, "strength", |ui| {
+                let r = crate::theme::paint::slider(
+                    ui,
                     egui::Slider::new(&mut self.sculpt.strength, 0.05..=1.0)
                         .text("Strength")
                         .fixed_decimals(2),
                 );
                 tipped(r, "Strength", "Strength");
             });
-            ui.horizontal_wrapped(|ui| {
+        });
+        ui.horizontal_wrapped(|ui| {
+            together(ui, "falloff", |ui| {
                 ui.label("Falloff");
                 let mut f = self.sculpt.falloff;
                 let combo = egui::ComboBox::from_id_salt("sculpt_falloff")
@@ -188,16 +303,33 @@ impl Shell {
                     .widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, "Falloff"));
                 tipped(combo.response, "Falloff", "Falloff");
                 self.sculpt.falloff = f;
+            });
+            together(ui, "cut in", |ui| {
                 check(ui, &mut self.sculpt.cut_in, "Cut in", "Cut in");
+            });
+            together(ui, "collide", |ui| {
+                check(
+                    ui,
+                    &mut self.sculpt.collide,
+                    "Stop at surfaces",
+                    "Stop at surfaces",
+                );
+            });
+            together(ui, "mirror", |ui| {
                 ui.label("Mirror");
-                for (k, n) in ["X", "Y", "Z"].iter().enumerate() {
+                check(ui, &mut self.sculpt.symmetry[0], "Symmetry X", "Symmetry X");
+            });
+            for (k, n) in ["Y", "Z"].iter().enumerate() {
+                together(ui, n, |ui| {
                     check(
                         ui,
-                        &mut self.sculpt.symmetry[k],
+                        &mut self.sculpt.symmetry[k + 1],
                         &format!("Symmetry {n}"),
                         &format!("Symmetry {n}"),
                     );
-                }
+                });
+            }
+            together(ui, "radial", |ui| {
                 let r = ui.add(
                     egui::DragValue::new(&mut self.sculpt.radial)
                         .range(1..=12)
@@ -206,28 +338,20 @@ impl Shell {
                 r.widget_info(|| WidgetInfo::labeled(WidgetType::DragValue, true, "Radial count"));
                 tipped(r, "Radial count", "Radial count");
                 ui.label("Radial count");
-                if brush == Brush::Mask {
-                    let l = self.sculpt.layer.clone();
-                    if button(ui, "Invert mask", "Invert mask", l.is_some())
-                        && let Some(l) = &l
-                    {
-                        mask_sends.push(json!({"layer": l, "action": "invert"}));
-                    }
-                    if button(ui, "Clear mask", "Clear mask", l.is_some())
-                        && let Some(l) = &l
-                    {
-                        mask_sends.push(json!({"layer": l, "action": "clear"}));
-                    }
-                }
             });
+            // (with every brush: the mask keeps all of them off, and buttons that came only
+            // with the Mask brush made the bar a row taller and the view smaller)
+            let l = self.sculpt.layer.clone();
+            for (label, action) in [("Invert mask", "invert"), ("Clear mask", "clear")] {
+                together(ui, label, |ui| {
+                    if button(ui, label, label, l.is_some())
+                        && let Some(l) = &l
+                    {
+                        mask_sends.push(json!({"layer": l, "action": action}));
+                    }
+                });
+            }
         });
-        for a in mask_sends {
-            self.sculpt_send("sculpt.mask_set", a, Where::Brush);
-        }
-        if off {
-            self.sculpt.brush = None;
-            self.status = "Sculpting is off: the left button turns the view".into();
-        }
     }
 
     fn sculpt_stretch_window(&mut self, ctx: &egui::Context) {
@@ -245,12 +369,14 @@ impl Shell {
             .resizable(false)
             .pivot(egui::Align2::RIGHT_BOTTOM)
             .default_pos(spot_bottom)
+            // (inside the view when it has room: not over the ribbon or the status bar)
+            .constrain_to(self.tool_window_keep(ctx, egui::Id::new(W_STRETCH)))
             .show(ctx, |ui| {
                 ui.set_min_width(380.0);
                 ui.label(
                     "Where the part was stretched, the sculpt is stretched too. Re-bake keeps the stretched shape as it is. Retarget plays the brush strokes again on the new size.",
                 );
-                let r = ui.add(
+                let r = crate::theme::paint::slider(ui,
                     egui::Slider::new(&mut self.sculpt.threshold, 1.01..=3.0)
                         .text("Stretch limit")
                         .fixed_decimals(2),
@@ -371,6 +497,8 @@ impl Shell {
             .resizable(false)
             .pivot(egui::Align2::RIGHT_BOTTOM)
             .default_pos(spot_bottom)
+            // (inside the view when it has room: not over the ribbon or the status bar)
+            .constrain_to(self.tool_window_keep(ctx, egui::Id::new(W_LOOSE)))
             .show(ctx, |ui| {
                 ui.set_min_width(380.0);
                 ui.label(
@@ -448,6 +576,8 @@ impl Shell {
             .resizable(false)
             .pivot(egui::Align2::RIGHT_TOP)
             .default_pos(spot_top)
+            // (inside the view when it has room: not over the ribbon or the status bar)
+            .constrain_to(self.tool_window_keep(ctx, egui::Id::new(W_FRAME)))
             .show(ctx, |ui| {
                 ui.set_min_width(320.0);
                 let Some(sc) = self.sculpt.sculpt().cloned() else {
@@ -537,6 +667,8 @@ impl Shell {
             .resizable(false)
             .pivot(egui::Align2::RIGHT_BOTTOM)
             .default_pos(spot_bottom)
+            // (inside the view when it has room: not over the ribbon or the status bar)
+            .constrain_to(self.tool_window_keep(ctx, egui::Id::new(W_HEALTH)))
             .show(ctx, |ui| {
                 ui.set_min_width(420.0);
                 if self.sculpt.sculpt().is_none() {

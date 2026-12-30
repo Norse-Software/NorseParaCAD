@@ -117,9 +117,14 @@ fn pick(h: &mut Harness<'static, App>, list: &str, entry: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
-    // the entry in the open list, to the right of the panels on the left
+    // the entry in the open list, at the window (which opens at either side of the view)
+    let window = egui::Id::new(sf_gui::featureui::DIALOG_WINDOW);
+    let from = h
+        .ctx
+        .memory(|m| m.area_rect(window))
+        .map_or(300.0, |r| r.left().min(300.0));
     h.get_all_by_label(entry)
-        .rfind(|n| n.rect().left() > 300.0)
+        .rfind(|n| n.rect().left() >= from)
         .unwrap_or_else(|| panic!("{entry} in {list}"))
         .click();
     h.run_steps(3);

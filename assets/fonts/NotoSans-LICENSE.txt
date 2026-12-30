@@ -1,4 +1,7 @@
 Noto Sans Regular (assets/fonts/NotoSans-Regular.ttf), version 2.015, unmodified.
+Noto Sans Medium (assets/fonts/NotoSans-Medium-subset.ttf), version 2.015, cut down with
+fontTools pyftsubset to Latin, punctuation, currency, arrows and mathematical signs (hinting
+kept); otherwise unchanged. The font declares no Reserved Font Name.
 Source: https://github.com/notofonts/latin-greek-cyrillic (as packaged by Arch Linux, noto-fonts).
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -361,7 +361,7 @@ fn several_modified_documents_are_asked_in_turn_with_a_shortcut() {
     h.get_by_label("2 more documents with changes are open.");
     press(&mut h, DONT_SAVE);
     assert!(asks_about(&h, "Part2"), "the next one is asked about");
-    h.get_by_label("1 more document with changes are open.");
+    h.get_by_label("1 more document with changes is open.");
     assert!(!h.state().shell.quit);
     press(&mut h, DONT_SAVE_ANY);
     assert!(h.state().shell.quit, "the shortcut answers for the rest");

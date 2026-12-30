@@ -10,6 +10,7 @@
 //! with `parent` and sits on its free end.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -17,15 +18,17 @@ use serde_json::{Map, Value, json};
 use sf_core::command::{CommandError, CommandKind, CommandRegistry, CommandResult, Output};
 use sf_core::params::ParameterTable;
 use sf_core::session::Session;
+use sf_sheet::Tree;
 use sf_sheet::rules::Style;
-use sf_sheet::{FlatPattern, Tree};
 
 use super::fields::FeatureFields;
 use super::state::{
-    build_report, feature_id, feature_type, features, features_mut, find, next_id, part_id,
-    rebuilt, rebuilt_first, unique_name,
+    build_report, feature_id, feature_name, feature_type, features, features_mut, find, next_id,
+    part_id, rebuilt, rebuilt_first, unique_name,
 };
 use super::types::{Expr, FeatureRef};
+use crate::Rebuilt;
+use crate::features::sheet_flat::{FlatNote, FlatSheet, is_sheet_kind};
 use crate::features::sheetmetal as work;
 
 const MODULE: &str = "sheetmetal";
@@ -59,6 +62,26 @@ pub struct BaseFields {
     /// The material, as a name.
     #[serde(default)]
     pub material: Option<String>,
+    /// The bend deduction table of the sheet (see `sheetmetal.deduction_set`, which keeps it).
+    #[serde(default)]
+    pub deductions: Option<Vec<DeductionRow>>,
+}
+
+/// One row of the bend deduction table.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeductionRow {
+    /// The material the row is for; blank for every material.
+    #[serde(default)]
+    pub material: Option<String>,
+    /// The sheet thickness in mm.
+    pub thickness: f64,
+    /// The inner bend radius in mm.
+    pub radius: f64,
+    /// The bend angle in degrees, above 0 and below 180.
+    pub angle: f64,
+    /// The bend deduction in mm: 2 (r + t) tan(angle / 2) minus the bend allowance.
+    pub deduction: f64,
 }
 
 impl FeatureFields for BaseFields {
@@ -333,18 +356,90 @@ fn evaluator(scope: &HashMap<String, f64>) -> impl Fn(&str, &str) -> Result<f64,
 
 /// The sheet-metal tree of the part as it stands, or why it cannot be had.
 fn tree_now(session: &mut Session, doc: Option<&str>) -> Result<(String, Tree), CommandError> {
+    let (id, tree, _) = tree_built(session, doc)?;
+    Ok((id, tree))
+}
+
+/// How many features of a part are built: up to where it is rolled back to.
+fn built_count(model: &Map<String, Value>) -> usize {
+    let all = features(model).len();
+    model
+        .get("rollback")
+        .and_then(Value::as_i64)
+        .map_or(all, |n| usize::try_from(n).unwrap_or(0).min(all))
+}
+
+/// The same, with the rebuild it was read from.
+fn tree_built(
+    session: &mut Session,
+    doc: Option<&str>,
+) -> Result<(String, Tree, Rc<Rebuilt>), CommandError> {
     let (id, built) = rebuilt(session, doc)?;
     let (_, entry) = session.entry(Some(&id))?;
     let scope = scope_of(&entry.doc.model);
     let list = features(&entry.doc.model);
-    let tree = work::tree_of(list, list.len(), &built.sketches, &evaluator(&scope))
+    let upto = built_count(&entry.doc.model);
+    let tree = work::tree_of(list, upto, &built.sketches, &evaluator(&scope))
         .map_err(invalid)?
         .ok_or_else(|| {
             CommandError::new("no_sheet_metal", "The part has no sheet-metal base.").with_hint(
                 "Define the sheet with sheetmetal.define, then add a base with feature.add_sheet_base.",
             )
         })?;
-    Ok((id, tree))
+    Ok((id, tree, built))
+}
+
+/// The flat pattern of the part as it stands: the sheet-metal features' own, with the holes and
+/// notches ordinary features made in it, and notes on what could not be laid flat.
+fn flat_now(
+    session: &mut Session,
+    doc: Option<&str>,
+) -> Result<(String, Tree, FlatSheet), CommandError> {
+    let (id, tree, built) = tree_built(session, doc)?;
+    let mut flat = built.sheet_log.flat_pattern(&tree).map_err(invalid)?;
+    // a feature that does not build has done nothing to the folded part
+    let (_, entry) = session.entry(Some(&id))?;
+    let list = features(&entry.doc.model);
+    for (fid, why) in built.errors.iter().filter(|(fid, _)| *fid >= 0) {
+        let Some(f) = list.iter().find(|f| feature_id(f) == *fid) else {
+            continue;
+        };
+        let kind = feature_type(f);
+        if matches!(
+            kind,
+            "sketch" | "space_sketch" | "workplane" | "work_axis" | "work_point" | "ucs"
+        ) {
+            continue;
+        }
+        let name = feature_name(f).to_owned();
+        let what = if is_sheet_kind(kind) {
+            "the flat pattern has it and the folded part does not"
+        } else {
+            "it is not in the flat pattern"
+        };
+        flat.notes.push(FlatNote {
+            feature: *fid,
+            text: format!("{name} does not build, so {what}: {why}"),
+            name,
+            kind: "check",
+        });
+    }
+    Ok((id, tree, flat))
+}
+
+/// An answer with the notes of a flat pattern as its warnings.
+fn with_notes(mut out: Output, flat: &FlatSheet) -> Output {
+    for n in &flat.notes {
+        out = out.with_warning(n.text.clone());
+    }
+    out
+}
+
+fn notes_json(flat: &FlatSheet) -> Value {
+    flat.notes
+        .iter()
+        .map(|n| json!({"feature": n.feature, "name": n.name, "kind": n.kind, "text": n.text}))
+        .collect()
 }
 
 fn text_of(e: &Expr) -> Value {
@@ -441,7 +536,7 @@ fn define(session: &mut Session, i: DefineInput) -> CommandResult {
 // ------------------------------------------------------------------ adding
 
 /// Add a feature after checking that the sheet-metal tree stays sound with it in place.
-fn add_checked(
+pub(super) fn add_checked(
     session: &mut Session,
     doc: &str,
     name: Option<String>,
@@ -838,9 +933,9 @@ fn add_flange(session: &mut Session, mut i: AddFlangeInput) -> CommandResult {
         let model = &session.document_mut(Some(&doc))?.model;
         let list = features(model);
         let at = find(list, p)?;
-        if feature_type(&list[at]) != "sheet_flange" {
+        if !matches!(feature_type(&list[at]), "sheet_flange" | "sheet_bend") {
             return Err(invalid(format!(
-                "`{p}` is not a flange: a flange can sit on another flange only."
+                "`{p}` is not a flange or a bend: a flange can sit on another flange or on a bend only."
             )));
         }
         fields.insert("parent".into(), json!(feature_id(&list[at])));
@@ -1174,10 +1269,13 @@ struct AddCornerInput {
     flange1: FeatureRef,
     /// The second flange, on the neighbouring edge, by id or name.
     flange2: FeatureRef,
-    /// `closed` (the flanges meet, no gap; the default) or `open` (each flange is cut back by
-    /// half the gap, so a seam of `gap` is left between them).
+    /// `closed` (the flanges meet, no gap; the default), `open` (each flange is cut back by
+    /// half the gap, so a seam of `gap` is left between them) or `overlap` (the leg of `flange1`
+    /// runs on past the corner by the other's radius plus the thickness and covers the end of
+    /// `flange2`, whose leg reaches to `gap` from it; both flanges bent 90 degrees).
     kind: Option<String>,
     /// The seam of an open corner in mm, above 0. Must be left out (or 0) for a closed corner.
+    /// For an overlapping corner the clearance between the two legs (0 or more, 0 when left out).
     gap: Option<Expr>,
     /// A relief cut at the corner point so the sheet does not tear where the two bends meet:
     /// `none` (the default), `square` (a square of `relief_size` on each side of the corner point:
@@ -1502,277 +1600,8 @@ fn style_set(session: &mut Session, i: StyleSetInput) -> CommandResult {
 
 // ------------------------------------------------------------------ convert a solid
 
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct ConvertInput {
-    /// The part's document id. The active document when left out.
-    doc: Option<String>,
-    /// The sheet thickness in mm. Left out: the sheet defined with sheetmetal.define.
-    thickness: Option<Expr>,
-    /// The inner bend radius. The sheet's, or the thickness, when left out.
-    radius: Option<Expr>,
-    /// The material (steel, stainless, aluminium, copper, brass). Only with `thickness`.
-    material: Option<String>,
-    /// The open face of the box: `top` (the floor is the bottom face and the walls rise) or
-    /// `bottom`. `top` when left out.
-    open_face: Option<String>,
-    /// The width of the seam ripped open at each of the four corners, in mm. 0 (the default)
-    /// closes the corners: the walls meet.
-    corner_gap: Option<Expr>,
-}
-
-fn convert(session: &mut Session, i: ConvertInput) -> CommandResult {
-    let doc = part_id(session, i.doc.as_deref())?;
-    let open = i
-        .open_face
-        .clone()
-        .unwrap_or_else(|| "top".to_owned())
-        .trim()
-        .to_ascii_lowercase();
-    if open != "top" && open != "bottom" {
-        return Err(CommandError::new(
-            "invalid_input",
-            format!("The open face is `top` or `bottom`, found `{open}`."),
-        ));
-    }
-    let (_, built) = rebuilt(session, Some(&doc))?;
-    let live: Vec<&crate::context::Body> = built.bodies.iter().filter(|b| b.valid()).collect();
-    let unsupported = |why: String| {
-        CommandError::new("cannot_convert", why).with_hint(
-            "Supported: one body that is a plain box (cuboid) with its edges along x, y and z: it is turned into a sheet-metal tray with the same outer size (a floor and four walls bent up, or down for an open bottom). Anything else (several bodies, rounded or cut boxes, other shapes) is not converted yet: build the sheet-metal part from a base and flanges.",
-        )
-    };
-    let [body] = live.as_slice() else {
-        return Err(unsupported(format!(
-            "The part has {} bodies; conversion needs exactly one.",
-            live.len()
-        )));
-    };
-    let props = body
-        .shape
-        .properties()
-        .map_err(|e| unsupported(format!("The body could not be measured: {e}")))?;
-    let Some(bb) = props.bbox else {
-        return Err(unsupported("The body has no size.".to_owned()));
-    };
-    let size = bb.size();
-    let box_volume = size[0] * size[1] * size[2];
-    if props.solids != 1
-        || props.faces != 6
-        || (props.volume - box_volume).abs() > 1e-6 * box_volume.max(1.0)
-    {
-        return Err(unsupported(format!(
-            "The body is not a plain box: it has {} faces and a volume of {:.3} where its bounding box holds {:.3}.",
-            props.faces, props.volume, box_volume
-        )));
-    }
-    // the sheet
-    let thickness = match &i.thickness {
-        Some(t) => t.clone(),
-        None => {
-            let model = &session.document_mut(Some(&doc))?.model;
-            match model.get("sheetmetal").and_then(|d| d.get("thickness")) {
-                Some(Value::String(t)) => Expr::of(t),
-                Some(v) if v.is_number() => Expr::of(&v.to_string()),
-                _ => {
-                    return Err(CommandError::new(
-                        "no_sheet_defined",
-                        "The sheet is not defined yet.",
-                    )
-                    .with_hint("Give `thickness`, or define the sheet with sheetmetal.define."));
-                }
-            }
-        }
-    };
-    let (t, r, gap) = {
-        let (_, entry) = session.entry(Some(&doc))?;
-        let scope = scope_of(&entry.doc.model);
-        let eval = evaluator(&scope);
-        let t = eval(&thickness.0, "thickness").map_err(invalid)?;
-        let r = match &i.radius {
-            Some(r) => eval(&r.0, "radius").map_err(invalid)?,
-            None => match entry
-                .doc
-                .model
-                .get("sheetmetal")
-                .and_then(|d| d.get("radius"))
-            {
-                Some(Value::String(x)) if i.thickness.is_none() => {
-                    eval(x, "radius").map_err(invalid)?
-                }
-                Some(v) if v.is_number() && i.thickness.is_none() => v.as_f64().unwrap_or(t),
-                _ => t,
-            },
-        };
-        let gap = match &i.corner_gap {
-            Some(g) => eval(&g.0, "corner gap").map_err(invalid)?,
-            None => 0.0,
-        };
-        (t, r, gap)
-    };
-    let inset = r + t;
-    if t.is_nan() || r.is_nan() || t <= 0.0 || r < 0.0 {
-        return Err(invalid(format!(
-            "The thickness must be above 0 and the radius 0 or more, got {t} and {r}."
-        )));
-    }
-    if size[0] <= 2.0 * inset + 1e-9 || size[1] <= 2.0 * inset + 1e-9 {
-        return Err(invalid(format!(
-            "The box is {} x {} mm in plan: with a thickness of {t} and a radius of {r} the walls take {} mm on each side and leave nothing for the floor.",
-            size[0], size[1], inset
-        )));
-    }
-    let wall = size[2] - t - r;
-    if wall <= 1e-9 {
-        return Err(invalid(format!(
-            "The box is {} mm high: it must be higher than the thickness plus the radius ({}) to have walls.",
-            size[2],
-            t + r
-        )));
-    }
-    // the solid-making features go; sketches and work features stay
-    let suppressed: Vec<i64> = {
-        let model = &mut session.document_mut(Some(&doc))?.model;
-        let mut out = Vec::new();
-        for f in features_mut(model).iter_mut() {
-            if matches!(
-                feature_type(f),
-                "sketch" | "workplane" | "work_axis" | "work_point" | "ucs"
-            ) || f.get("suppressed").and_then(Value::as_bool) == Some(true)
-            {
-                continue;
-            }
-            if let Some(o) = f.as_object_mut() {
-                o.insert("suppressed".into(), json!(true));
-                out.push(feature_id(f));
-            }
-        }
-        out
-    };
-    let up = open == "top";
-    // a sheet that is defined already keeps its material and K-factor
-    let (material, keep_k, old_sheet) = {
-        let model = &session.document_mut(Some(&doc))?.model;
-        let def = model.get("sheetmetal").cloned();
-        let word = |k: &str| {
-            def.as_ref().and_then(|d| d.get(k)).map(|v| match v {
-                Value::String(x) => x.clone(),
-                other => other.to_string(),
-            })
-        };
-        let material = i.material.clone().or_else(|| word("material"));
-        let keep_k = if i.thickness.is_none() {
-            word("k_factor").map(|k| Expr::of(&k))
-        } else {
-            None
-        };
-        (material, keep_k, def)
-    };
-    let z0 = if up { bb.min[2] } else { bb.max[2] - t };
-    let (x0, x1) = (bb.min[0] + inset, bb.max[0] - inset);
-    let (y0, y1) = (bb.min[1] + inset, bb.max[1] - inset);
-    let made = (|| -> CommandResult {
-        let base = add_base(
-            session,
-            AddBaseInput {
-                doc: Some(doc.clone()),
-                name: None,
-                index: None,
-                sketch_id: None,
-                points: Some(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]),
-                z: Some(z0),
-                thickness: Some(thickness.clone()),
-                radius: Some(Expr::of(&r.to_string())),
-                k_factor: keep_k.clone(),
-                material: material.clone(),
-            },
-        )?;
-        let mut ids = vec![base.value["feature"].as_i64().unwrap_or(0)];
-        let mut flanges = Vec::new();
-        for edge in 0..4 {
-            let f = add_flange(
-                session,
-                AddFlangeInput {
-                    doc: Some(doc.clone()),
-                    name: None,
-                    index: None,
-                    edge: Some(EdgeInput {
-                        index: Some(edge),
-                        near: None,
-                    }),
-                    parent: None,
-                    length: Expr::of(&wall.to_string()),
-                    angle: Some(Expr::of("90")),
-                    radius: Some(Expr::of(&r.to_string())),
-                    width: None,
-                    offset: None,
-                    direction: Some(if up { "up" } else { "down" }.to_owned()),
-                    relief: None,
-                    relief_width: None,
-                    relief_depth: None,
-                },
-            )?;
-            let id = f.value["feature"].as_i64().unwrap_or(0);
-            flanges.push(id);
-            ids.push(id);
-        }
-        if gap > 0.0 {
-            for k in 0..4 {
-                let c = add_corner(
-                    session,
-                    AddCornerInput {
-                        doc: Some(doc.clone()),
-                        name: None,
-                        index: None,
-                        flange1: FeatureRef::Id(flanges[k]),
-                        flange2: FeatureRef::Id(flanges[(k + 1) % 4]),
-                        kind: Some("open".to_owned()),
-                        gap: Some(Expr::of(&gap.to_string())),
-                        relief: None,
-                        relief_size: None,
-                    },
-                )?;
-                ids.push(c.value["feature"].as_i64().unwrap_or(0));
-            }
-        }
-        Ok(Output::new(json!({
-            "doc": doc, "features": ids, "suppressed": suppressed,
-            "thickness": t, "radius": r, "wall_leg": wall, "open_face": open,
-            "corner_gap": gap,
-            "outer_size": size,
-        })))
-    })();
-    match made {
-        Ok(out) => Ok(out),
-        Err(e) => {
-            // put the part back as it was: the new features go, the old ones come back
-            let model = &mut session.document_mut(Some(&doc))?.model;
-            let list = features_mut(model);
-            list.retain(|f| {
-                !matches!(
-                    feature_type(f),
-                    "sheet_base" | "sheet_flange" | "sheet_corner"
-                ) || suppressed.contains(&feature_id(f))
-            });
-            for f in list.iter_mut() {
-                if suppressed.contains(&feature_id(f))
-                    && let Some(o) = f.as_object_mut()
-                {
-                    o.insert("suppressed".into(), json!(false));
-                }
-            }
-            match old_sheet {
-                Some(d) => {
-                    model.insert("sheetmetal".into(), d);
-                }
-                None => {
-                    model.remove("sheetmetal");
-                }
-            }
-            Err(e)
-        }
-    }
-}
+// in `sheetmetal/convert.rs`
+mod convert;
 
 // ------------------------------------------------------------------ flat pattern
 
@@ -1787,7 +1616,8 @@ fn point(p: [f64; 2]) -> Value {
     json!([p[0], p[1]])
 }
 
-fn pattern_json(doc: &str, tree: &Tree, flat: &FlatPattern) -> Value {
+fn pattern_json(doc: &str, tree: &Tree, sheet: &FlatSheet) -> Value {
+    let flat = &sheet.pattern;
     let bends: Vec<Value> = flat
         .bends
         .iter()
@@ -1796,6 +1626,7 @@ fn pattern_json(doc: &str, tree: &Tree, flat: &FlatPattern) -> Value {
                 "bend": b.bend, "flange": b.flange, "from": point(b.from), "to": point(b.to),
                 "angle": b.angle, "direction": b.direction.name(), "radius": b.radius,
                 "allowance": b.allowance, "length": b.length,
+                "rule": if tree.deduction_for(b.angle, b.radius).is_some() { "deduction" } else { "k_factor" },
             })
         })
         .collect();
@@ -1806,10 +1637,40 @@ fn pattern_json(doc: &str, tree: &Tree, flat: &FlatPattern) -> Value {
             json!({
                 "bend": b.bend, "angle": b.angle, "radius": b.radius,
                 "direction": b.direction.name(), "allowance": b.allowance, "length": b.length,
+                "rule": if tree.deduction_for(b.angle, b.radius).is_some() { "deduction" } else { "k_factor" },
             })
         })
         .collect();
     let outline: Vec<Value> = flat.outline.iter().copied().map(point).collect();
+    let mut outlines = vec![json!(outline)];
+    outlines.extend(
+        sheet
+            .others
+            .iter()
+            .map(|o| o.iter().copied().map(point).collect::<Value>()),
+    );
+    let mut holes: Vec<Value> = flat
+        .holes
+        .iter()
+        .map(|h| {
+            json!({
+                "cutout": h.id, "flange": h.flange,
+                "polygon": h.polygon.iter().copied().map(point).collect::<Vec<_>>(),
+                "area": h.area,
+            })
+        })
+        .collect();
+    holes.extend(sheet.holes.iter().map(|h| {
+        let mut v = json!({
+            "cutout": h.feature, "feature": h.feature, "name": h.name, "flange": h.flange,
+            "polygon": h.polygon.iter().copied().map(point).collect::<Vec<_>>(),
+            "area": h.area,
+        });
+        if let Some((c, r)) = h.circle {
+            v["circle"] = json!({"centre": point(c), "diameter": 2.0 * r});
+        }
+        v
+    }));
     json!({
         "doc": doc,
         "sheet": {
@@ -1819,7 +1680,7 @@ fn pattern_json(doc: &str, tree: &Tree, flat: &FlatPattern) -> Value {
         },
         "z": tree.base.z0,
         "outline": outline,
-        "outlines": [outline],
+        "outlines": outlines,
         "bend_lines": bends,
         "bend_table": table,
         "bend_count": flat.bends.len(),
@@ -1828,11 +1689,8 @@ fn pattern_json(doc: &str, tree: &Tree, flat: &FlatPattern) -> Value {
             "min": point(flat.min), "max": point(flat.max),
         },
         "relief_cutouts": flat.cutouts.iter().map(|c| c.iter().copied().map(point).collect::<Vec<_>>()).collect::<Vec<_>>(),
-        "holes": flat.holes.iter().map(|h| json!({
-            "cutout": h.id, "flange": h.flange,
-            "polygon": h.polygon.iter().copied().map(point).collect::<Vec<_>>(),
-            "area": h.area,
-        })).collect::<Vec<_>>(),
+        "holes": holes,
+        "notes": notes_json(sheet),
         "form_marks": flat.marks.iter().map(|(id, kind, marks)| json!({
             "form": id, "kind": kind.name(),
             "marks": marks.iter().map(|m| json!({
@@ -1847,9 +1705,9 @@ fn pattern_json(doc: &str, tree: &Tree, flat: &FlatPattern) -> Value {
 }
 
 fn flat_pattern(session: &mut Session, i: DocInput) -> CommandResult {
-    let (doc, tree) = tree_now(session, i.doc.as_deref())?;
-    let flat = tree.flat_pattern().map_err(|e| invalid(e.0))?;
-    Ok(Output::new(pattern_json(&doc, &tree, &flat)))
+    let (doc, tree, flat) = flat_now(session, i.doc.as_deref())?;
+    let answer = pattern_json(&doc, &tree, &flat);
+    Ok(with_notes(Output::new(answer), &flat))
 }
 
 // ------------------------------------------------------------------ dxf
@@ -1883,10 +1741,12 @@ fn export_dxf(session: &mut Session, i: ExportInput) -> CommandResult {
         )
         .with_hint("Choose another name, or set overwrite: true."));
     }
-    let (doc, tree) = tree_now(session, i.doc.as_deref())?;
-    let flat = tree.flat_pattern().map_err(|e| invalid(e.0))?;
+    let (doc, _, sheet) = flat_now(session, i.doc.as_deref())?;
+    let flat = &sheet.pattern;
     let mut dxf = sf_dxf::DxfDocument::new();
-    dxf.polyline(&flat.outline, true, "CUT");
+    for outline in std::iter::once(&flat.outline).chain(&sheet.others) {
+        dxf.polyline(outline, true, "CUT");
+    }
     // the relief notches are part of the outline, which goes round them
     for b in &flat.bends {
         dxf.line(b.from, b.to, "BEND");
@@ -1894,6 +1754,13 @@ fn export_dxf(session: &mut Session, i: ExportInput) -> CommandResult {
     // cut-outs are holes: closed polylines on the cutting layer
     for h in &flat.holes {
         dxf.polyline(&h.polygon, true, "CUT");
+    }
+    // the holes ordinary features made: a round one is a true circle
+    for h in &sheet.holes {
+        match h.circle {
+            Some((centre, radius)) => dxf.circle(centre, radius, "CUT"),
+            None => dxf.polyline(&h.polygon, true, "CUT"),
+        }
     }
     // the marks of the stamped forms are not cut
     for (_, _, marks) in &flat.marks {
@@ -1913,15 +1780,222 @@ fn export_dxf(session: &mut Session, i: ExportInput) -> CommandResult {
             format!("could not write {}: {e}", target.display()),
         )
     })?;
-    Ok(Output::new(json!({
+    let answer = json!({
         "doc": doc,
         "path": target.display().to_string(),
         "entities": dxf.len(),
         "layers": dxf.layers(),
         "bends": flat.bends.len(),
+        "holes": flat.holes.len() + sheet.holes.len(),
         "blank": {"width": flat.width(), "height": flat.height()},
         "area": flat.area,
-    })))
+        "notes": notes_json(&sheet),
+    });
+    Ok(with_notes(Output::new(answer), &sheet))
+}
+
+// ------------------------------------------------------------------ bend deduction table
+
+fn deduction_rows(model: &Map<String, Value>) -> Vec<Value> {
+    features(model)
+        .iter()
+        .find(|f| feature_type(f) == "sheet_base")
+        .and_then(|f| f.get("deductions"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn same_row(a: &Value, material: &str, thickness: f64, radius: f64, angle: f64) -> bool {
+    let n = |k: &str| a.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    a.get("material")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .eq_ignore_ascii_case(material)
+        && (n("thickness") - thickness).abs() < 1e-6
+        && (n("radius") - radius).abs() < 1e-6
+        && (n("angle") - angle).abs() < 1e-6
+}
+
+/// Write the rows on every base of the part, build again, and say what the sheet makes of them.
+fn store_deductions(session: &mut Session, doc: &str, rows: Vec<Value>) -> CommandResult {
+    let model = &mut session.document_mut(Some(doc))?.model;
+    let mut bases = Vec::new();
+    for f in features_mut(model).iter_mut() {
+        if feature_type(f) != "sheet_base" {
+            continue;
+        }
+        if let Some(o) = f.as_object_mut() {
+            if rows.is_empty() {
+                o.remove("deductions");
+            } else {
+                o.insert("deductions".into(), Value::Array(rows.clone()));
+            }
+            bases.push(feature_id(f));
+        }
+    }
+    let Some(&first) = bases.first() else {
+        return Err(
+            CommandError::new("no_sheet_metal", "The part has no sheet-metal base.").with_hint(
+                "Define the sheet with sheetmetal.define, then add a base with feature.add_sheet_base.",
+            ),
+        );
+    };
+    let (report, error, _) = build_report(session, doc, first)?;
+    let mut out = deduction_report(session, doc, &rows)?;
+    out["built"] = report["built"].clone();
+    let mut o = Output::new(out);
+    if let Some(e) = error {
+        o = o.with_warning(format!("The part does not build with this table: {e}"));
+    }
+    Ok(o)
+}
+
+fn deduction_report(
+    session: &mut Session,
+    doc: &str,
+    rows: &[Value],
+) -> Result<Value, CommandError> {
+    let sheet = tree_now(session, Some(doc)).ok().map(|(_, t)| t);
+    let list: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            let n = |k: &str| r.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let row = sf_sheet::BendDeduction {
+                thickness: n("thickness"),
+                radius: n("radius"),
+                angle: n("angle"),
+                deduction: n("deduction"),
+            };
+            let material = r.get("material").and_then(Value::as_str).unwrap_or("");
+            let applies = sheet.as_ref().is_some_and(|t| {
+                (material.is_empty() || material.eq_ignore_ascii_case(&t.def.material))
+                    && (row.thickness - t.def.thickness).abs() < 1e-6
+            });
+            json!({
+                "material": material, "thickness": row.thickness, "radius": row.radius,
+                "angle": row.angle, "deduction": row.deduction,
+                "allowance": row.allowance(), "setback_sum": row.setback_sum(),
+                "applies": applies,
+            })
+        })
+        .collect();
+    Ok(json!({"doc": doc, "rows": list, "count": list.len()}))
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct DeductionSetInput {
+    /// The part's document id. The active document when left out.
+    doc: Option<String>,
+    /// The material the row is for (blank: the sheet's material).
+    material: Option<String>,
+    /// The sheet thickness in mm (the sheet's when left out).
+    thickness: Option<f64>,
+    /// The inner bend radius in mm (the sheet's when left out).
+    radius: Option<f64>,
+    /// The bend angle in degrees, above 0 and below 180.
+    angle: f64,
+    /// The bend deduction in mm, as the press brake's table gives it. Give this or `allowance`.
+    deduction: Option<f64>,
+    /// Or the bend allowance in mm (the flat length of the bend); the deduction is worked out.
+    allowance: Option<f64>,
+}
+
+fn deduction_set(session: &mut Session, i: DeductionSetInput) -> CommandResult {
+    let (doc, tree) = tree_now(session, i.doc.as_deref())?;
+    let thickness = i.thickness.unwrap_or(tree.def.thickness);
+    let radius = i.radius.unwrap_or(tree.def.radius);
+    let material = i
+        .material
+        .clone()
+        .unwrap_or_else(|| tree.def.material.clone())
+        .trim()
+        .to_ascii_lowercase();
+    let mut row = sf_sheet::BendDeduction {
+        thickness,
+        radius,
+        angle: i.angle,
+        deduction: 0.0,
+    };
+    row.deduction = match (i.deduction, i.allowance) {
+        (Some(d), None) => d,
+        (None, Some(a)) => {
+            if !a.is_finite() {
+                return Err(invalid("the allowance must be a number"));
+            }
+            row.setback_sum() - a
+        }
+        _ => {
+            return Err(invalid(
+                "give either `deduction` or `allowance` (the other is worked out)",
+            ));
+        }
+    };
+    row.validate().map_err(|e| invalid(e.0))?;
+    let mut rows = deduction_rows(&session.entry(Some(&doc))?.1.doc.model);
+    rows.retain(|r| !same_row(r, &material, thickness, radius, i.angle));
+    rows.push(json!({
+        "material": material, "thickness": thickness, "radius": radius,
+        "angle": i.angle, "deduction": row.deduction,
+    }));
+    store_deductions(session, &doc, rows)
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct DeductionRemoveInput {
+    /// The part's document id. The active document when left out.
+    doc: Option<String>,
+    /// Take away every row.
+    #[serde(default)]
+    all: bool,
+    /// The material of the row (blank: the sheet's material).
+    material: Option<String>,
+    /// The thickness of the row (the sheet's when left out).
+    thickness: Option<f64>,
+    /// The inner radius of the row (the sheet's when left out).
+    radius: Option<f64>,
+    /// The angle of the row.
+    angle: Option<f64>,
+}
+
+fn deduction_remove(session: &mut Session, i: DeductionRemoveInput) -> CommandResult {
+    let (doc, tree) = tree_now(session, i.doc.as_deref())?;
+    let mut rows = deduction_rows(&session.entry(Some(&doc))?.1.doc.model);
+    if i.all {
+        rows.clear();
+    } else {
+        let Some(angle) = i.angle else {
+            return Err(invalid("give the `angle` of the row, or `all: true`"));
+        };
+        let material = i
+            .material
+            .clone()
+            .unwrap_or_else(|| tree.def.material.clone())
+            .trim()
+            .to_ascii_lowercase();
+        let (t, r) = (
+            i.thickness.unwrap_or(tree.def.thickness),
+            i.radius.unwrap_or(tree.def.radius),
+        );
+        let before = rows.len();
+        rows.retain(|x| !same_row(x, &material, t, r, angle));
+        if rows.len() == before {
+            return Err(CommandError::new(
+                "no_such_row",
+                "The table has no row for that material, thickness, radius and angle.",
+            )
+            .with_hint("sheetmetal.deduction_list shows the rows."));
+        }
+    }
+    store_deductions(session, &doc, rows)
+}
+
+fn deduction_list(session: &mut Session, i: StyleListInput) -> CommandResult {
+    let doc = part_id(session, i.doc.as_deref())?;
+    let rows = deduction_rows(&session.entry(Some(&doc))?.1.doc.model);
+    Ok(Output::new(deduction_report(session, &doc, &rows)?))
 }
 
 pub fn register(r: &mut CommandRegistry) {
@@ -1964,14 +2038,14 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "sheetmetal.flat_pattern",
         CommandKind::Read,
-        "The flat pattern of a sheet-metal part, in the base's coordinates seen from the top face: the outline as a closed polygon (`outline`, also `outlines`), the bend lines (`bend_lines`: from, to, angle, direction up or down, radius, allowance; each in the middle of its bend zone), the blank size and area, and the bend table (`bend_table`). The area is the sum of the base and the blanks of the flanges (leg plus bend allowance); the folded solid's volume differs from area * thickness by the K-factor model: it is equal only for K = 0.5.",
+        "The flat pattern of a sheet-metal part, in the base's coordinates seen from the top face: the outline as a closed polygon (`outline`, also `outlines`), the bend lines (`bend_lines`: from, to, angle, direction up or down, radius, allowance; each in the middle of its bend zone), the blank size and area, and the bend table (`bend_table`). `holes` are the cut-outs and also the ordinary holes and cuts (feature.add_hole, a cut by extrude, patterns and mirrors of them) that go square through the plate or a leg: each with its `polygon` and `area`, a round one with its `circle` (centre, diameter); one that reaches the edge is a notch in the outline. What cannot be laid flat (a cut across a bend, a slanted hole, a pocket, added material) is left out and named in `notes` and in the warnings: read them before cutting. The area is the sum of the base and the blanks of the flanges (leg plus bend allowance) less the holes; the folded solid's volume differs from area * thickness by the K-factor model: it is equal only for K = 0.5.",
         flat_pattern,
     );
     r.add(
         MODULE,
         "sheetmetal.export_dxf",
         CommandKind::Session,
-        "Write the flat pattern of a sheet-metal part as a DXF: the outline as one closed polyline on layer CUT and each bend line on layer BEND. The path is inside the project folder.",
+        "Write the flat pattern of a sheet-metal part as a DXF: the outline as one closed polyline on layer CUT and each bend line on layer BEND. Holes are on CUT too, round ordinary holes as true circles. An ordinary cut that cannot be laid flat is not in the file: `notes` and the warnings name it. The path is inside the project folder.",
         export_dxf,
     );
     r.add(
@@ -1985,7 +2059,7 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "feature.add_corner",
         CommandKind::Write,
-        "Join two flanges on neighbouring edges of a right-angled corner of the base: `closed` (they meet; checks that both reach the corner) or `open` (each flange is cut back by half the gap, so a seam of `gap` mm is left, in the solid and in the flat blank). Both flanges must be bent at most 90 degrees in the same direction and have no flange on them. Example: {\"flange1\": 3, \"flange2\": 4, \"kind\": \"open\", \"gap\": 2}",
+        "Join two flanges on neighbouring edges of a right-angled corner of the base: `closed` (they meet; checks that both reach the corner) or `open` (each flange is cut back by half the gap, so a seam of `gap` mm is left, in the solid and in the flat blank) or `overlap` (flange1's leg gets a tab of r2 + t past the corner, flush with the outer face of flange2, and flange2's leg a tab of r1 - gap towards it, so the legs close the corner with `gap` between them; a square hole of the bends stays below; both flanges bent 90 degrees; no corner relief). Both flanges must be bent at most 90 degrees in the same direction and have no flange on them. Example: {\"flange1\": 3, \"flange2\": 4, \"kind\": \"open\", \"gap\": 2}",
         add_corner,
     );
     r.add(
@@ -2025,10 +2099,31 @@ pub fn register(r: &mut CommandRegistry) {
     );
     r.add(
         MODULE,
+        "sheetmetal.deduction_list",
+        CommandKind::Read,
+        "The bend deduction table of the sheet: for each row the material, thickness, inner radius, angle, deduction, the bend allowance it gives (2 (r + t) tan(angle / 2) minus the deduction) and whether it applies to this sheet. A bend with a row gets its flat length from the row, a bend without one from the K-factor. Example: {}",
+        deduction_list,
+    );
+    r.add(
+        MODULE,
+        "sheetmetal.deduction_set",
+        CommandKind::Write,
+        "Add or replace a row of the bend deduction table (material, thickness and radius default to the sheet's): give the angle and either the press brake's `deduction` or the `allowance`. Bends of that angle and radius in a sheet of that thickness and material then use it in the flat pattern, the DXF and the bend table. Example: {\"angle\": 90, \"deduction\": 3.2}",
+        deduction_set,
+    );
+    r.add(
+        MODULE,
+        "sheetmetal.deduction_remove",
+        CommandKind::Write,
+        "Take a row out of the bend deduction table (angle, and material, thickness, radius as in sheetmetal.deduction_set), or every row with `all: true`. The bends go back to the K-factor. Example: {\"angle\": 90}",
+        deduction_remove,
+    );
+    r.add(
+        MODULE,
         "feature.convert_to_sheet_metal",
         CommandKind::Write,
-        "Convert a solid box into a sheet-metal tray of the same outer size: the solid-making features are suppressed, and a base (the floor, inset by radius + thickness on every side) and four flanges (the walls) are added, with open corners of `corner_gap` if given. Supported: one body that is a plain cuboid with edges along x, y and z; `open_face` top or bottom. Anything else is refused with the reason. Example: {\"thickness\": 2, \"radius\": 2, \"material\": \"steel\", \"open_face\": \"top\", \"corner_gap\": 0}",
-        convert,
+        "Convert the solid of a part into sheet metal; the solid-making features are suppressed and everything is undone in one step. A plain box (cuboid along x, y, z) or a prism standing on XY with a convex outline of straight sides becomes a tray of the same outer size: a base (the floor, inset by radius + thickness on every side) and a flange (wall) on every side, the open face `top` or `bottom`, with open corners of `corner_gap` at the right-angled corners if given. A bent profile, a prism along x or y whose section is a strip of one thickness folded at sharp corners (L, U, Z, hat), becomes a base (its longest flat wall) and flanges on either side, each further wall a flange on the one before; the flat faces stay where they were and the sharp corners get the inner radius. The thickness of a profile is read from it when not given. Curved faces (tubes, cylinders with a flange), holes and other shapes are refused with the reason. Example: {\"thickness\": 2, \"radius\": 2, \"material\": \"steel\", \"open_face\": \"top\", \"corner_gap\": 0}",
+        convert::convert,
     );
     r.mark_writes_files("sheetmetal.export_dxf");
 }

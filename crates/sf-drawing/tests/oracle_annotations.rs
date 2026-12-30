@@ -11,7 +11,7 @@
 
 mod common;
 
-use common::{first_difference, root};
+use common::{first_difference, report_in_todays_words, root};
 use serde_json::{Value, json};
 use sf_drawing::{
     Annotation, Drawing, Generator, State, cache_from_json, nearest_corner, projected_vertices,
@@ -137,7 +137,7 @@ fn everything_written_on_a_view_follows_the_model_as_it_did_in_the_python_app() 
                                      "missing": r.missing, "errors": r.errors, "message": r.message()});
                     wrong.extend(first_difference(
                         &got,
-                        &step["report"],
+                        &report_in_todays_words(&step["report"]),
                         &format!("{at}.report"),
                         1e-9,
                     ));

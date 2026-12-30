@@ -1,13 +1,16 @@
-//! Standard parts: bolts, screws, nuts and washers, as the tables of their standards give them.
+//! Standard parts: bolts, screws, studs, threaded rod, nuts and washers, as the tables of their
+//! standards give them.
 //!
 //! The tables are data files (`crates/sf-standards/data/fasteners`, read by [`crate::data`]); every
-//! row names the standard it is typed from, its licence and whether it was verified. Only the
-//! sizes of the first choice (M3, M4, M5, M6, M8, M10, M12, M16, M20, M24, M30) are there, and only
-//! where the standard has them; the second choice sizes (M14, M18, M22, M27) are left out until a
-//! person has checked them. Where a table has a minimum and a maximum, the value kept is the
-//! nominal one, or the maximum when the standard gives no nominal (head heights, nut heights, head
-//! diameters), as a part is drawn at. A person compares every row with the documents before a
-//! release (see docs/KNOWN-LIMITS.md).
+//! row names the standard it is typed from, its licence and whether it was verified. The sizes
+//! run from M1.6 to M64 where the standard has them, first and second choice, as far as the thread
+//! table goes (M45, M52 and M60 are not in it). Where a table has a minimum and a maximum, the
+//! value kept is the nominal one, or the maximum when the standard gives no nominal (head heights,
+//! nut heights, head diameters), as a part is drawn at. A person compares every row with the
+//! documents before a release (see docs/KNOWN-LIMITS.md).
+//!
+//! The kinds a property class of ISO 898-1 applies to name the classes they are made in; for a
+//! size, [`strength`] gives the stress area of its thread and the loads of each class.
 //!
 //! The threads themselves come from [`crate::Thread`]: every size here is a metric coarse thread
 //! of that table.
@@ -94,8 +97,20 @@ pub struct Dimensions {
     pub d1: Option<f64>,
     /// The outside of a washer.
     pub d2: Option<f64>,
-    /// The thickness of a washer.
+    /// The thickness of a washer (of the section, for a spring washer).
     pub h: Option<f64>,
+    /// The width of a slot in a head.
+    pub n: Option<f64>,
+    /// The diameter of the point of a set screw (flat or cup).
+    pub dp: Option<f64>,
+    /// The radial width of the section of a spring washer.
+    pub b: Option<f64>,
+    /// The length of the metal end of a stud.
+    pub bm: Option<f64>,
+    /// The diameter of a flange.
+    pub dc: Option<f64>,
+    /// The thickness of a flange at its rim.
+    pub c: Option<f64>,
 }
 
 impl Dimensions {
@@ -112,6 +127,12 @@ impl Dimensions {
             ("d1", self.d1),
             ("d2", self.d2),
             ("h", self.h),
+            ("n", self.n),
+            ("dp", self.dp),
+            ("b", self.b),
+            ("bm", self.bm),
+            ("dc", self.dc),
+            ("c", self.c),
         ] {
             if let Some(x) = x {
                 v.push((n, x));
@@ -210,6 +231,12 @@ pub fn dimensions(kind: &str, size: &str) -> Option<Dimensions> {
         d1: r.get("d1"),
         d2: r.get("d2"),
         h: r.get("h"),
+        n: r.get("n"),
+        dp: r.get("dp"),
+        b: r.get("b"),
+        bm: r.get("bm"),
+        dc: r.get("dc"),
+        c: r.get("c"),
     })
 }
 
@@ -221,21 +248,95 @@ pub fn provenance(kind: &str, size: &str) -> Option<&'static Provenance> {
 }
 
 /// How long the thread of a bolt or screw is: the whole length for a full thread (ISO 4017,
-/// ISO 10642 here), and for a partial thread the reference length b of the standard, or the
-/// whole length when the screw is shorter than that.
+/// ISO 10642, ISO 7380-1, the set screws and threaded rod here), and for a partial thread the
+/// reference length b of the standard, or the whole length when the screw is shorter than that.
+/// For a stud it is the thread of the nut end (the metal end is `bm` long).
 ///
-/// ISO 4014: b = 2d + 6 up to 125 long, 2d + 12 up to 200, 2d + 25 above.
+/// ISO 4014, DIN 938, DIN 835: b = 2d + 6 up to 125 long, 2d + 12 up to 200, 2d + 25 above.
 /// ISO 4762: b = 2d + 12.
+/// ISO 1207, ISO 1580: threaded to the head up to 30 long (M3 and smaller) or 40 long, else b = 25
+/// or 38.
 pub fn thread_length(kind: &str, size: &str, length: f64) -> Option<f64> {
     let k = self::kind(kind)?;
     let d = dimensions(k.id, size)?.d;
     let b = match k.id {
-        "iso4014" if length <= 125.0 => 2.0 * d + 6.0,
-        "iso4014" if length <= 200.0 => 2.0 * d + 12.0,
-        "iso4014" => 2.0 * d + 25.0,
+        "iso4014" | "din938" | "din835" if length <= 125.0 => 2.0 * d + 6.0,
+        "iso4014" | "din938" | "din835" if length <= 200.0 => 2.0 * d + 12.0,
+        "iso4014" | "din938" | "din835" => 2.0 * d + 25.0,
         "iso4762" => 2.0 * d + 12.0,
-        "iso4017" | "iso10642" => length,
+        "iso1207" | "iso1580" => {
+            let (whole, b) = if d <= 3.0 { (30.0, 25.0) } else { (40.0, 38.0) };
+            if length <= whole { length } else { b }
+        }
+        "iso4017" | "iso10642" | "iso7380-1" | "iso4026" | "iso4029" | "din976-1" => length,
         _ => return None,
     };
     Some(b.min(length))
+}
+
+/// Other words a kind is looked up by (`DIN 933`, `grub screw`); empty for an unknown kind.
+pub fn aliases(kind: &str) -> &'static [String] {
+    self::kind(kind)
+        .and_then(|k| data::table(k.id))
+        .map_or(&[], |t| t.aliases.as_slice())
+}
+
+/// The property classes of ISO 898-1 a kind is commonly made in (`8.8`, `10.9`); empty for a kind
+/// they do not apply to (nuts, washers, set screws) and for an unknown kind.
+pub fn property_classes(kind: &str) -> &'static [String] {
+    self::kind(kind)
+        .and_then(|k| data::table(k.id))
+        .map_or(&[], |t| t.property_classes.as_slice())
+}
+
+/// The tensile stress area of a metric thread (ISO 898-1): As = pi / 4 ((d2 + d3) / 2)^2, with the
+/// pitch diameter d2 = d - 0.649519 P and d3 = d - 1.226869 P (the minor diameter of the bolt
+/// less a sixth of the fundamental triangle), in mm2.
+pub fn stress_area(d: f64, pitch: f64) -> f64 {
+    let d2 = d - 0.649_519 * pitch;
+    let d3 = d - 1.226_869 * pitch;
+    std::f64::consts::PI / 4.0 * ((d2 + d3) / 2.0).powi(2)
+}
+
+/// What a property class means for one size: its stresses and the loads they give on the stress
+/// area of the thread.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Strength {
+    /// `8.8`.
+    pub class: String,
+    /// The tensile stress area, mm2.
+    pub stress_area: f64,
+    /// MPa.
+    pub rm_nominal: f64,
+    pub rm_min: f64,
+    pub yield_min: f64,
+    pub proof_stress: f64,
+    /// The proof load (stress area times proof stress), N.
+    pub proof_load: f64,
+    /// The least breaking load (stress area times least tensile strength), N.
+    pub min_tensile_load: f64,
+}
+
+/// The property classes of a kind for a size, each with its loads; a class with no row for the
+/// size (ISO 898-1 ends at M39) is left out. Empty for a kind without property classes.
+pub fn strength(kind: &str, size: &str) -> Vec<Strength> {
+    let Some(dims) = dimensions(kind, size) else {
+        return Vec::new();
+    };
+    let area = stress_area(dims.d, dims.pitch);
+    let classes = data::classes();
+    property_classes(kind)
+        .iter()
+        .filter_map(|c| classes.find(c, dims.d))
+        .map(|r| Strength {
+            class: r.class.clone(),
+            stress_area: area,
+            rm_nominal: r.rm_nominal,
+            rm_min: r.rm_min,
+            yield_min: r.yield_min,
+            proof_stress: r.proof_stress,
+            proof_load: area * r.proof_stress,
+            min_tensile_load: area * r.rm_min,
+        })
+        .collect()
 }

@@ -7,7 +7,7 @@ mod common;
 use common::{Client, scratch};
 use serde_json::json;
 
-const TOOLS: [&str; 22] = [
+const TOOLS: [&str; 23] = [
     "sculpt_create",
     "sculpt_delete",
     "sculpt_list",
@@ -26,6 +26,7 @@ const TOOLS: [&str; 22] = [
     "sculpt_rebake",
     "sculpt_retarget",
     "sculpt_remesh",
+    "sculpt_voxel_remesh",
     "sculpt_mesh",
     "sculpt_health",
     "sculpt_mask_set",

@@ -8,6 +8,7 @@ use eframe::egui::{Color32, Mesh, Painter, Pos2, Shape, Stroke, Vec2, vec2};
 
 use super::obsidian::{BALL, BALL_RIM, X, Y, Z, along_light, bounds, glass_round, rgb, rim};
 use super::skins::{FacetInfo, Skin, gradient_fan, gradient_tris, mix};
+use crate::theme::Tokens;
 
 // the faces, from the light corner (up left) to the dark corner: the pair of a face turned away
 // from the light and the pair of a lit one
@@ -142,7 +143,7 @@ fn texture(p: &Painter, q: &[Pos2], info: FacetInfo) {
 pub struct GreyCement;
 
 impl Skin for GreyCement {
-    fn palette(&self) -> Vec<Color32> {
+    fn palette(&self, _t: &Tokens) -> Vec<Color32> {
         vec![
             FACE_DARK.0,
             FACE_DARK.1,
@@ -181,7 +182,7 @@ impl Skin for GreyCement {
         ]
     }
 
-    fn contrast_pairs(&self) -> Vec<(&'static str, Color32, Color32, f64)> {
+    fn contrast_pairs(&self, _t: &Tokens) -> Vec<(&'static str, Color32, Color32, f64)> {
         let mut v = Vec::new();
         for face in [FACE_DARK.0, FACE_DARK.1, FACE_LIT.0, FACE_LIT.1] {
             v.push(("engraving on a face", GLYPH_INK, face, 3.0));
@@ -221,7 +222,7 @@ impl Skin for GreyCement {
         }
     }
 
-    fn engraving(&self, hot: bool) -> Vec<(Vec2, Color32)> {
+    fn engraving(&self, hot: bool, _t: &Tokens) -> Vec<(Vec2, Color32)> {
         vec![
             // the shadow inside the cut, up left
             (vec2(-0.8, -0.8), CUT_SHADOW),
@@ -231,7 +232,7 @@ impl Skin for GreyCement {
         ]
     }
 
-    fn axis(&self, k: usize) -> Color32 {
+    fn axis(&self, k: usize, _t: &Tokens) -> Color32 {
         [X, Y, Z][k.min(2)]
     }
 
@@ -240,7 +241,7 @@ impl Skin for GreyCement {
         p.circle_stroke(c, r, Stroke::new(0.8, BALL_RIM));
     }
 
-    fn dot(&self) -> Color32 {
+    fn dot(&self, _t: &Tokens) -> Color32 {
         BALL
     }
 

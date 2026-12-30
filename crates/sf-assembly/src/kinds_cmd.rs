@@ -16,6 +16,9 @@ use crate::placement::V3;
 /// Where an attachment stands in the solved assembly: its origin and direction in the world,
 /// and a vector of the part (`r`) turned into the world with it.
 fn world_of(b: &Built, att: &Attachment, r: V3) -> Option<(V3, V3, V3)> {
+    if crate::datum::on_assembly(att) {
+        return Some((att.frame.origin, att.frame.direction, r));
+    }
     let o = b.solved().occurrence(att.occurrence)?;
     let f = o.reflect();
     Some((
@@ -41,9 +44,21 @@ pub(crate) fn complete(
     scope: &HashMap<String, f64>,
 ) -> Result<(), CommandError> {
     let kind = c.kind.clone();
+    if (is_motion(&kind) || kind == crate::path_cam::CAM)
+        && (crate::datum::on_assembly(&c.a) || crate::datum::on_assembly(&c.b))
+    {
+        return Err(CommandError::new(
+            "cannot_pair",
+            format!(
+                "{} needs two components that move; the assembly itself does not.",
+                crate::frames::kind_label(&kind)
+            ),
+        )
+        .with_hint("Hold it to the same axis of a grounded component."));
+    }
     if mid.is_some() != (kind == SYMMETRIC) {
         return Err(invalid(if kind == SYMMETRIC {
-            "A symmetric constraint needs `mid`: the flat face of a component the two pieces are mirrored in."
+            "A symmetric constraint needs `mid`: the flat face of a component, or the plane (`datum`), the two pieces are mirrored in."
         } else {
             "`mid` is for symmetric constraints only."
         }));
@@ -58,7 +73,7 @@ pub(crate) fn complete(
                     m.frame.label
                 ),
             )
-            .with_hint("Pick a planar face (or a work plane's face) of a component for `mid`."));
+            .with_hint("Pick a planar face of a component for `mid`, or an origin plane or work plane by `datum`."));
         }
         c.extra.insert("mid".into(), m.to_json());
     }

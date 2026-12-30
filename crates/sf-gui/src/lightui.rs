@@ -5,7 +5,7 @@
 //! checking the boxes. A box that does not hold a number in its range is said so in the group
 //! and nothing is sent until it is mended.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
@@ -135,7 +135,8 @@ fn slider(
     ui.label(label);
     let before = *value;
     ui.horizontal(|ui| {
-        let r = ui.add(
+        let r = crate::theme::paint::slider(
+            ui,
             egui::Slider::new(value, range)
                 .show_value(false)
                 .step_by(step),
@@ -262,12 +263,10 @@ impl Shell {
         }
         // the lamps
         let mut remove = None;
-        let lamps = self.picture_ui.light.lamps.len();
-        for i in 0..lamps {
+        for (i, l) in self.picture_ui.light.lamps.iter_mut().enumerate() {
             let n = i + 1;
             ui.horizontal(|ui| {
                 ui.label(format!("Light {n}"));
-                let l = &mut self.picture_ui.light.lamps[i];
                 for (axis, text) in [("x", &mut l.x), ("y", &mut l.y), ("z", &mut l.z)] {
                     ui.label(axis);
                     let name = format!("Light {n} {axis}");
@@ -304,7 +303,7 @@ impl Shell {
             }
         });
         if let Err(e) = self.picture_ui.light.lighting() {
-            ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+            ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
         }
     }
 }

@@ -5,12 +5,10 @@
 //! change is one `assembly.representation_*` command, as an agent gives it; the table is read
 //! again with `assembly.representation_list` after each.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
-
-const RED: Color32 = Color32::from_rgb(220, 80, 70);
 
 /// The kinds, as the command calls them and as the window says them.
 pub const KINDS: [(&str, &str, &str); 3] = [
@@ -260,7 +258,7 @@ impl Shell {
                     reps_entries(ui, &mut w, kind, &chosen, &entry, &mut send);
                 }
                 if let Some(e) = &w.error {
-                    ui.colored_label(RED, e.as_str());
+                    ui.colored_label(crate::theme::tokens_of(ui).danger, e.as_str());
                 }
                 ui.separator();
                 let c = ui.button("Close");
@@ -346,7 +344,7 @@ fn reps_entries(
                     ui.label(c);
                     let e = &entry["components"][c];
                     let mut shown = e["visible"].as_bool().unwrap_or(true);
-                    let r = ui.checkbox(&mut shown, "");
+                    let r = crate::theme::paint::checkbox(ui, &mut shown, "");
                     let l = format!("Shown {c}");
                     r.widget_info(|| {
                         WidgetInfo::selected(WidgetType::Checkbox, true, shown, l.clone())

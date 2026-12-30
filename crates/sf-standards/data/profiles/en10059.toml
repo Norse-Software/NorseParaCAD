@@ -1,0 +1,37 @@
+# Hot rolled square bars, sides 10 to 100. The rolled corner radius is not modelled.
+# Values typed by the program's makers from memory of the standard named (facts re-keyed into our
+# own columns; no text, figure or table layout of the standard is copied). Not compared with the
+# document by a person and not with a second open source: every row is "unverified"
+# (docs/CATALOGUE-DATA.md).
+id = "en10059"
+name = "Square bar"
+standard = "EN 10059"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "a", unit = "mm", what = "side" },
+]
+
+rows = [
+  { size = "10", a = 10.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "12", a = 12.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "14", a = 14.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "16", a = 16.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "18", a = 18.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "20", a = 20.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "22", a = 22.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "25", a = 25.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "28", a = 28.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "30", a = 30.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "32", a = 32.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "36", a = 36.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "40", a = 40.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "45", a = 45.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "50", a = 50.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "60", a = 60.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "70", a = 70.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "80", a = 80.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+  { size = "100", a = 100.0, source = ["en10059"], licence = "facts", verified = "unverified" },
+]

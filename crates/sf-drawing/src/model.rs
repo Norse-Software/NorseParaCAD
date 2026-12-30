@@ -791,6 +791,7 @@ impl Annotation {
             || self.owner != 0
             || matches!(self.shape.as_str(), "mark" | "line" | "callout")
             || crate::symbols::is_symbol(&self.kind)
+            || crate::richnote::handles(self)
     }
 
     /// Whether this is tied to the model or just sitting on the paper.

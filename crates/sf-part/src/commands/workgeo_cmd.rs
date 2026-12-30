@@ -237,6 +237,7 @@ pub fn curve_keys(kind: &str) -> &'static [(&'static str, &'static str)] {
         "work_axis" | "work_point" => &[("edge", "edge_ref")],
         "pattern" => &[("path", "path_ref")],
         "face_edit" => &[("axis_edge", "axis_ref")],
+        "hole" => &[("edge1", "edge1_ref"), ("edge2", "edge2_ref")],
         _ => &[],
     }
 }

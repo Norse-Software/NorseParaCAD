@@ -1,0 +1,40 @@
+# Radial shaft seals (rotary shaft lip seals), the preferred sizes: shaft d1, outside d2, width b. The part draws a plain
+# ring of those three sizes (no lip, no spring, no metal case).
+# Values typed by the program's makers from memory of the standard named (facts re-keyed into our
+# own columns; no text, figure or table layout of the standard is copied). Not compared with the
+# document by a person and not with a second open source: every row is "unverified"
+# (docs/CATALOGUE-DATA.md).
+id = "iso6194"
+name = "Radial shaft seal"
+standard = "ISO 6194-1"
+group = "Seals"
+lengths = "none"
+
+columns = [
+  { name = "d1", unit = "mm", what = "shaft diameter" },
+  { name = "d2", unit = "mm", what = "outside diameter" },
+  { name = "b", unit = "mm", what = "width" },
+]
+
+rows = [
+  { size = "12x22x7", d1 = 12.0, d2 = 22.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "15x24x7", d1 = 15.0, d2 = 24.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "15x30x7", d1 = 15.0, d2 = 30.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "16x30x7", d1 = 16.0, d2 = 30.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "17x30x7", d1 = 17.0, d2 = 30.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "20x30x7", d1 = 20.0, d2 = 30.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "20x35x7", d1 = 20.0, d2 = 35.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "25x35x7", d1 = 25.0, d2 = 35.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "25x40x7", d1 = 25.0, d2 = 40.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "30x42x7", d1 = 30.0, d2 = 42.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "30x47x7", d1 = 30.0, d2 = 47.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "35x47x7", d1 = 35.0, d2 = 47.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "35x52x7", d1 = 35.0, d2 = 52.0, b = 7.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "40x55x8", d1 = 40.0, d2 = 55.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "40x62x8", d1 = 40.0, d2 = 62.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "45x62x8", d1 = 45.0, d2 = 62.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "50x65x8", d1 = 50.0, d2 = 65.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "50x72x8", d1 = 50.0, d2 = 72.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "60x80x8", d1 = 60.0, d2 = 80.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+  { size = "60x85x8", d1 = 60.0, d2 = 85.0, b = 8.0, source = ["iso6194-1"], licence = "facts", verified = "unverified" },
+]

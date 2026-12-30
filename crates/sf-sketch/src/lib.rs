@@ -20,14 +20,14 @@ pub mod space;
 mod text;
 
 pub use conic::{ConicFrame, OFFSET_TOLERANCE, OffsetPiece, is_conic};
-pub use draw::{point_in_polygon, polygon_area, spline_samples};
+pub use draw::{OpenEnd, point_in_polygon, polygon_area, spline_samples};
 pub use model::{
     CONSTRAINT_KINDS, Constraint, DIMENSION_KINDS, Entity, Plane, Point, Projection, Sketch,
     SketchError, has_radius, is_ellipse,
 };
 pub use ops::{Edit, MirrorAxis, Move, OpError, Side};
 pub use slot::{SlotKind, SlotMade};
-pub use solve::SolveOptions;
+pub use solve::{KEPT_EXPRESSION, SolveOptions};
 pub use space::{SPACE_CONSTRAINT_KINDS, SpaceConstraint, SpaceEntity, SpacePoint, SpaceSketch};
 pub use text::{
     FONTS, TextShape, TextStyle, check_style, layout as text_layout, width as text_width,

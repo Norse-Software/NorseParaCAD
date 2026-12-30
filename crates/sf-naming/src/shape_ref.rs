@@ -360,6 +360,19 @@ impl ShapeRef {
         Ok(pool.get(self.index).cloned())
     }
 
+    /// Whether `face` can be the face this reference was taken from: a surface of the same kind
+    /// that looks much the same way. What [`ShapeRef::resolve`] hands back when nothing fits is
+    /// only the face that has the old number now, and this tells the two apart.
+    pub fn could_be(&self, face: &Shape) -> Result<bool, KernelError> {
+        if self.geom != "?" && face.surface_type()?.as_str() != self.geom {
+            return Ok(false);
+        }
+        Ok(match (self.normal, face_normal(face)) {
+            (Some(want), Some(have)) => (0..3).map(|i| have[i] * want[i]).sum::<f64>() >= 0.6,
+            _ => true,
+        })
+    }
+
     /// Find this reference's sub-shape in `shape` after a rebuild.
     pub fn resolve(&mut self, shape: &Shape) -> Result<Option<Shape>, KernelError> {
         self.resolve_in(shape, &mut Cache::default())

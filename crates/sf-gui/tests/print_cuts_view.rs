@@ -205,6 +205,7 @@ fn show_cuts_draws_the_slits_as_dark_gaps_in_the_cut_face_and_the_cavities_in_th
     );
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(&mut h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;

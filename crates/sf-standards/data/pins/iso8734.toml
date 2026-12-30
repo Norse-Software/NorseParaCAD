@@ -1,14 +1,16 @@
 # Parallel pin of hardened steel, type A.
-# The chamfers and rounded ends are not in the table. Only the sizes 2 to 20 are here.
+# The chamfers and rounded ends are not in the table. Sizes 1 to 20.
 # Values typed by the program's makers from the standard named (facts re-keyed into our own
-# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
-# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
 id = "iso8734"
 name = "Parallel pin, hardened (dowel pin)"
 standard = "ISO 8734"
 group = "Pins"
 lengths = "series"
 length_series = "pin_lengths"
+aliases = ["DIN 6325", "dowel pin", "hardened pin"]
 
 columns = [
   { name = "d", unit = "mm", what = "nominal diameter" },
@@ -17,6 +19,8 @@ columns = [
 ]
 
 rows = [
+  { size = "1", d = 1.0, l_min = 3.0, l_max = 10.0, source = ["iso8734"], licence = "facts", verified = "unverified" },
+  { size = "1.5", d = 1.5, l_min = 4.0, l_max = 16.0, source = ["iso8734"], licence = "facts", verified = "unverified" },
   { size = "2", d = 2.0, l_min = 5.0, l_max = 20.0, source = ["iso8734"], licence = "facts", verified = "unverified" },
   { size = "2.5", d = 2.5, l_min = 6.0, l_max = 24.0, source = ["iso8734"], licence = "facts", verified = "unverified" },
   { size = "3", d = 3.0, l_min = 8.0, l_max = 30.0, source = ["iso8734"], licence = "facts", verified = "unverified" },

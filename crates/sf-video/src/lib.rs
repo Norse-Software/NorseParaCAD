@@ -8,16 +8,27 @@
 //! * [`detect`]: which encoders this ffmpeg has, and which hardware encoders work here.
 //! * [`run`]: starts ffmpeg, follows the progress, and says what went wrong.
 //! * [`probe`]: `ffprobe` on a file.
+//! * [`edit`]: clip editing (trim, split, tracks, transitions, colour, sound mix) as one
+//!   filter graph; [`overlay`]: logo, text band, subtitles, watermark, colour correction.
 //! * [`commands`]: `video.encoders`, `video.plan`, `video.encode`, `video.probe`; call
 //!   [`commands::register`] beside the other modules.
+//! * [`thumbnail`], [`publish`], [`publish_commands`]: the thumbnail with text, publishing
+//!   presets, chapters and the description (`video.thumbnail`, `video.publish_preset`,
+//!   `video.description`; F15.3, files next to the film, nothing uploaded).
 
 pub mod commands;
 pub mod detect;
+pub mod edit;
+pub mod editcmd;
+pub mod overlay;
 pub mod plan;
 pub mod probe;
 pub mod progress;
+pub mod publish;
+pub mod publish_commands;
 pub mod report;
 pub mod run;
+pub mod thumbnail;
 
 use sf_core::command::CommandError;
 

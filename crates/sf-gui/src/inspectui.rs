@@ -392,7 +392,8 @@ fn slider(
     suffix: &str,
 ) -> bool {
     ui.spacing_mut().slider_width = SLIDER_WIDTH;
-    let r = ui.add(
+    let r = crate::theme::paint::slider(
+        ui,
         egui::Slider::new(value, range)
             .text(label)
             .suffix(suffix)
@@ -405,7 +406,7 @@ fn slider(
 }
 
 fn checkbox(ui: &mut egui::Ui, value: &mut bool, label: &str, tip: &str) -> bool {
-    let r = ui.checkbox(value, label);
+    let r = crate::theme::paint::checkbox(ui, value, label);
     r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, *value, label));
     let changed = r.changed();
     crate::tips::on(r, tip, label, None);
@@ -1011,7 +1012,7 @@ impl Shell {
                     ui.label(RichText::new("Working...").weak());
                 }
                 if let Some(e) = &st.error {
-                    let warn = Color32::from_rgb(230, 160, 60);
+                    let warn = crate::theme::tokens_of(ui).warning;
                     let l = ui.label(RichText::new(e).color(warn));
                     l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, e));
                 }

@@ -8,9 +8,10 @@
 //! `sculpt.layer_remove`, `sculpt.layer_rename`, `sculpt.layer_set_weight`,
 //! `sculpt.layer_set_visible`, `sculpt.layer_set_mode`; `sculpt.stroke`, `sculpt.strokes`;
 //! `sculpt.resize_frame`; `sculpt.loose_list`, `sculpt.loose_reattach`, `sculpt.loose_delete`;
-//! `sculpt.rebake`, `sculpt.retarget`, `sculpt.remesh`; `sculpt.mesh`, `sculpt.health`; `sculpt.mask_set`, `sculpt.heat`.
+//! `sculpt.rebake`, `sculpt.retarget`, `sculpt.remesh`, `sculpt.voxel_remesh`; `sculpt.mesh`, `sculpt.health`; `sculpt.mask_set`, `sculpt.heat`.
 
 mod edit;
+pub mod live;
 mod query;
 pub mod store;
 
@@ -20,6 +21,8 @@ const MODULE: &str = "sculpt";
 
 /// Add the sculpt commands.
 pub fn register(r: &mut CommandRegistry) {
+    // the Look of the document (F14.3): `look.get`, `look.set`, `look.clear`
+    crate::look::register(r);
     r.add(
         MODULE,
         "sculpt.create",
@@ -162,6 +165,13 @@ pub fn register(r: &mut CommandRegistry) {
         CommandKind::Write,
         "Make the skin finer or coarser; the layers are carried over by position, loose offsets are dropped. Example: {\"resolution\": 32}.",
         edit::remesh,
+    );
+    r.add(
+        MODULE,
+        "sculpt.voxel_remesh",
+        CommandKind::Write,
+        "Voxel remesh a sculpt on a body: a new, even skin over the volume the sculpt encloses now, so parts that overlap or were pushed into each other become one volume with no walls inside. The shape stays (within a voxel) and every layer is carried over. `resolution` is the voxels along the longest side (4 to 192; default: the cells of the skin now). Example: {\"resolution\": 64}.",
+        edit::voxel_remesh,
     );
     r.add(
         MODULE,

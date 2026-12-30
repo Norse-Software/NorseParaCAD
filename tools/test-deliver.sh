@@ -49,4 +49,9 @@ check "no Releases variable: a note, no WARNING" "echo \"\$out\" | grep -q '^not
 export DIST_DIR=/proc/nope NORSE_PARACAD_RELEASES_DIR=$t/missing
 "$deliver" "$t/in.AppImage" "$name" >/dev/null 2>&1; rc=$?
 check "dist and Releases both fail: non-zero" "[ $rc != 0 ]"
+# the examples that go into the AppDir (tools/pack-examples.sh)
+check "examples are packed" "bash '$here/pack-examples.sh' '$t/app' >/dev/null"
+check "packed examples pass the check" "bash '$here/pack-examples.sh' --check '$t/app' >/dev/null"
+rm "$t/app/usr/share/norseparacad/examples/hinge/Arm.sforge"
+check "a missing example fails the check" "! bash '$here/pack-examples.sh' --check '$t/app' >/dev/null 2>&1"
 [ "$fail" = 0 ] && echo "ALL OK" || { echo "SOME FAILED"; exit 1; }

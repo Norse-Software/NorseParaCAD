@@ -2,7 +2,7 @@
 //! relief a new flange gets. It shows and changes what `sheetmetal.style_list` and
 //! `sheetmetal.style_set` give an agent, so the numbers are checked by the same code.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
@@ -239,7 +239,7 @@ impl Shell {
                     }
                 });
                 if let Some(e) = &w.error {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+                    ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                 }
                 ui.horizontal(|ui| {
                     for (label, flag) in [

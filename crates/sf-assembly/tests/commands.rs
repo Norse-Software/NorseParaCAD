@@ -995,3 +995,25 @@ fn flip_on_a_mate_turns_the_block_over_so_its_faces_look_the_same_way() {
         "{lo} {hi}"
     );
 }
+
+#[test]
+fn the_picture_takes_the_colours_of_the_window_view_when_a_window_shows_one() {
+    let (r, mut s, _) = project("look");
+    two(&r, &mut s);
+    let alone = run(&r, &mut s, "assembly.render", json!({"axes": false}));
+    assert_eq!(ok(&alone)["colours"], "the default");
+    // a window writes the colours of its view into the session's look link
+    s.ext::<sf_core::look::LookLink>().update(|l| {
+        l.view = Some(sf_core::look::ViewPalette {
+            top: [10, 20, 30],
+            bottom: [40, 50, 60],
+            edge: [200, 200, 200],
+        });
+    });
+    let shown = run(&r, &mut s, "assembly.render", json!({"axes": false}));
+    assert_eq!(ok(&shown)["colours"], "the window's look");
+    assert_ne!(
+        ok(&alone)["image"]["data_base64"],
+        ok(&shown)["image"]["data_base64"]
+    );
+}

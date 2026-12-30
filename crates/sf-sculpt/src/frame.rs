@@ -41,6 +41,13 @@ pub trait Frame {
     fn raw_tangents(&self, p: Param) -> [V3; 2];
     /// The surface parameter nearest to a world point.
     fn param_of(&self, point: V3) -> Param;
+    /// The surface parameter nearest to a world point that lies close to the place `hint` (a
+    /// frame made of faces looks on the face of `hint` first). The same as `param_of` unless a
+    /// frame knows better.
+    fn param_near(&self, point: V3, hint: Param) -> Param {
+        let _ = hint;
+        self.param_of(point)
+    }
     /// The characteristic size along each world axis (what the proportional mode scales by).
     fn scales(&self) -> V3;
     /// Whether the place still exists: false when every face that meets there is gone, or the
@@ -53,6 +60,18 @@ pub trait Frame {
         let n = self.normal_at(p);
         let [a, b] = self.raw_tangents(p);
         [sub(a, scale(n, dot(a, n))), sub(b, scale(n, dot(b, n)))]
+    }
+
+    /// The bodies of the part this skin covers (a skin over bodies that touch or overlap is one
+    /// skin over their union). Empty for a box, cylinder or sphere frame.
+    fn covers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Bodies that touch the ones this skin covers but could not be fused with them (the union
+    /// failed), so their skins overlap. Empty when all went well.
+    fn not_fused(&self) -> Vec<String> {
+        Vec::new()
     }
 }
 

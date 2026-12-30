@@ -48,6 +48,8 @@ const DRAG_WEIGHT: f64 = 0.05;
 /// Fixed points are held by a stiff pull towards where they are.
 const FIXED_WEIGHT: f64 = 50.0;
 const RAD_TO_DEG: f64 = 57.29577951308232;
+/// Where a reference dimension keeps the expression it had while it drove.
+pub const KEPT_EXPRESSION: &str = "kept_expression";
 const TAU: f64 = std::f64::consts::TAU;
 
 /// Python's `%` for a positive modulus: the result has the sign of the divisor.
@@ -322,13 +324,19 @@ impl System {
                 );
                 vec![ax - bx, ay - by]
             }
-            "horizontal" => {
-                let ((_, ay), (_, by)) = ln(0)?;
-                vec![ay - by]
-            }
-            "vertical" => {
-                let ((ax, _), (bx, _)) = ln(0)?;
-                vec![ax - bx]
+            // a line level or upright, or two points level or upright with each other (lined
+            // up while drawing: no line runs between them)
+            "horizontal" | "vertical" => {
+                let ((ax, ay), (bx, by)) = if c.entities.is_empty() {
+                    (pt(0)?, pt(1)?)
+                } else {
+                    ln(0)?
+                };
+                vec![if c.kind == "horizontal" {
+                    ay - by
+                } else {
+                    ax - bx
+                }]
             }
             "parallel" => {
                 let (d1, d2, n1, n2) = dirs(ln(0)?, ln(1)?);
@@ -445,6 +453,22 @@ impl System {
                     let (cx, cy) = self.point(x, *circ.points.first()?)?;
                     let (dx, dy) = (bx - ax, by - ay);
                     let n = unit(dx.hypot(dy));
+                    // a line that ends on an end of the arc (a slot's rail, a tangent arc drawn
+                    // on from a line): the line is square to the radius at that shared point.
+                    // The distance form below says the same there, but its row is then a copy
+                    // of the arc's own "this end is on my radius" row (same gradient), so the
+                    // Jacobian loses rank and `redundant` calls every such tangent repeated.
+                    let shared = if circ.kind == "arc" {
+                        line.points
+                            .iter()
+                            .find(|p| circ.points.get(1..).is_some_and(|ends| ends.contains(p)))
+                    } else {
+                        None
+                    };
+                    if let Some(&p) = shared {
+                        let (px, py) = self.point(x, p)?;
+                        return Some(vec![(dx * (px - cx) + dy * (py - cy)) / n]);
+                    }
                     let dist = ((cx - ax) * dy - (cy - ay) * dx).abs() / n;
                     vec![dist - self.radius(x, circ_id)?]
                 } else {
@@ -705,11 +729,19 @@ impl Sketch {
         } else {
             lstsq::jacobian(&hard as Residuals<'_>, &x, &residual)
         };
-        let rank = if j.is_empty() {
+        let mut rank = if j.is_empty() {
             0
         } else {
             lstsq::rank(&j, 1e-8)
         };
+        let mut j = j;
+        if converged
+            && rank > 0
+            && let Some((fewer, r)) = self.rank_without_repeats(&index, &scope, &x, &j, rank)
+        {
+            j = fewer;
+            rank = r;
+        }
         self.dof = n.saturating_sub(rank);
         self.analyse_freedom(&index, &j, rank);
         if !converged {
@@ -724,6 +756,76 @@ impl Sketch {
         }
         self.refresh_reference_values();
         converged
+    }
+
+    /// The Jacobian and its rank without the driving dimensions that only repeat the others,
+    /// or `None` when none does. The absolute cut-off `solve` counts rank with reads the error
+    /// of a forward difference as rank: a distance of 40 mm along a horizontal line, given
+    /// again as a horizontal distance of 40 mm, would seem to take one more degree of freedom
+    /// away. A dimension repeats the others when taking its rows out leaves the rank relative
+    /// to the largest singular value (as [`lstsq::degrees_of_freedom`], and
+    /// [`Sketch::redundant`]) as it was. Looked for only when the two counts of the whole
+    /// Jacobian differ, latest dimension first (of two copies the older one keeps driving).
+    fn rank_without_repeats(
+        &self,
+        index: &Index,
+        scope: &HashMap<String, f64>,
+        x: &[f64],
+        j: &DMatrix<f64>,
+        rank: usize,
+    ) -> Option<(DMatrix<f64>, usize)> {
+        let n = x.len();
+        let relative = |m: &DMatrix<f64>| n - lstsq::degrees_of_freedom(m, n);
+        let base = relative(j);
+        if base >= rank {
+            return None;
+        }
+        let driving: Vec<u64> = self
+            .constraints
+            .values()
+            .filter(|c| c.driving)
+            .map(|c| c.id)
+            .collect();
+        if driving.len() > MAX_CONFLICT_SEARCH {
+            return None;
+        }
+        let jacobian_of = |keep: &HashSet<u64>| {
+            let system = System::build(self, index, scope, Some(keep));
+            let rows = system.eval(x);
+            let f = |v: &[f64]| system.eval(v);
+            let m = if rows.is_empty() {
+                DMatrix::zeros(0, n)
+            } else {
+                lstsq::jacobian(&f as Residuals<'_>, x, &rows)
+            };
+            (rows.len(), m)
+        };
+        let mut keep: HashSet<u64> = driving.iter().copied().collect();
+        let mut rows_now = j.nrows();
+        let mut dropped = false;
+        for id in driving.iter().rev() {
+            if !self.constraints[id].is_dimension() {
+                continue;
+            }
+            let mut trial = keep.clone();
+            trial.remove(id);
+            let (rows, m) = jacobian_of(&trial);
+            if rows < rows_now && relative(&m) == base {
+                keep = trial;
+                rows_now = rows;
+                dropped = true;
+            }
+        }
+        if !dropped {
+            return None;
+        }
+        let (_, m) = jacobian_of(&keep);
+        let r = if m.is_empty() {
+            0
+        } else {
+            lstsq::rank(&m, 1e-8)
+        };
+        Some((m, r))
     }
 
     /// Which points and radii the constraints still leave loose. The null space
@@ -923,9 +1025,61 @@ impl Sketch {
         !solved || with.dof >= without.dof
     }
 
+    /// The driving constraints that repeat what the others already hold: the sketch solves, and
+    /// taking any one of them out leaves just as much free (their rows of the constraint
+    /// Jacobian depend on the others). Two that repeat each other are both listed, since either
+    /// can go. Read at the sketch as it stands (solve it first); empty when it does not solve
+    /// (then [`Sketch::conflicting`] says what is wrong), when nothing repeats, or with more than
+    /// `MAX_CONFLICT_SEARCH` driving constraints (one Jacobian per constraint would be too slow).
+    pub fn redundant(&self, options: &SolveOptions) -> Vec<u64> {
+        // (working out the dimensions' numbers writes them on the constraints: on a copy)
+        let mut me = self.clone();
+        let scope = me.dimension_scope(&options.scope);
+        let me = &me;
+        let (index, x) = me.variables();
+        let full = System::build(me, &index, &scope, None);
+        let r0 = full.eval(&x);
+        if r0.is_empty() || r0.iter().any(|r| r.abs() >= 1e-6) {
+            return vec![];
+        }
+        let driving: Vec<u64> = me
+            .constraints
+            .values()
+            .filter(|c| c.driving)
+            .map(|c| c.id)
+            .collect();
+        if driving.is_empty() || driving.len() > MAX_CONFLICT_SEARCH {
+            return vec![];
+        }
+        // relative to the largest singular value, as `degrees_of_freedom`: a forward-difference
+        // Jacobian is only good to about the square root of machine epsilon
+        let rank_of = |rows: &[f64], system: &System| -> usize {
+            let f = |v: &[f64]| system.eval(v);
+            let j = lstsq::jacobian(&f as Residuals<'_>, &x, rows);
+            x.len() - lstsq::degrees_of_freedom(&j, x.len())
+        };
+        let rank = rank_of(&r0, &full);
+        if rank >= r0.len() {
+            return vec![];
+        }
+        let all: HashSet<u64> = driving.iter().copied().collect();
+        driving
+            .into_iter()
+            .filter(|id| {
+                let mut keep = all.clone();
+                keep.remove(id);
+                let without = System::build(me, &index, &scope, Some(&keep));
+                let rows = without.eval(&x);
+                // a constraint that gives no rows (what it names is gone) repeats nothing
+                rows.len() < r0.len() && rank_of(&rows, &without) == rank
+            })
+            .collect()
+    }
+
     /// A dimension that does not drive only reports: its number is what the geometry has.
-    /// (An expression it was given while it drove is dropped, because it would otherwise
-    /// overwrite the measured number the next time the dimensions are worked out.)
+    /// (An expression it was given while it drove is set aside, because it would otherwise
+    /// overwrite the measured number the next time the dimensions are worked out. It comes
+    /// back when the dimension drives again: [`KEPT_EXPRESSION`].)
     pub fn refresh_reference_values(&mut self) {
         let fresh: Vec<(u64, f64)> = self
             .constraints
@@ -936,7 +1090,10 @@ impl Sketch {
         for (id, v) in fresh {
             if let Some(c) = self.constraints.get_mut(&id) {
                 c.value = v;
-                c.expression.clear();
+                if !c.expression.is_empty() {
+                    let kept = std::mem::take(&mut c.expression);
+                    c.extra.insert(KEPT_EXPRESSION.into(), kept.into());
+                }
             }
         }
     }

@@ -31,6 +31,8 @@ pub struct ScriptState {
     pub can_allow: bool,
     /// What each document's watching rules last saw, by document.
     seen: HashMap<String, IndexMap<String, f64>>,
+    /// What they had seen when the batch that is running began, for when it is taken back.
+    seen_before_batch: Option<HashMap<String, IndexMap<String, f64>>>,
     /// A rule is running: rules set off by what it does would be a loop.
     busy: bool,
 }
@@ -43,6 +45,7 @@ impl Default for ScriptState {
             trust,
             can_allow: false,
             seen: HashMap::new(),
+            seen_before_batch: None,
             busy: false,
         }
     }
@@ -346,6 +349,10 @@ impl CommandHooks for ScriptHooks {
         for id in session.ids() {
             ensure_baseline(session, &id);
         }
+        if name == sf_core::batch::NAME {
+            let st = state(session);
+            st.seen_before_batch = Some(st.seen.clone());
+        }
         if name != "document.save" {
             return vec![];
         }
@@ -371,7 +378,7 @@ impl CommandHooks for ScriptHooks {
         if state(session).busy || ["rule.", "script."].iter().any(|p| name.starts_with(p)) {
             return vec![];
         }
-        if name == "document.open" {
+        if name == "document.open" || name == "example.open" {
             return match output.value["doc"].as_str() {
                 Some(id) => {
                     ensure_baseline(session, id);
@@ -380,11 +387,25 @@ impl CommandHooks for ScriptHooks {
                 None => vec![],
             };
         }
+        // the steps of a batch have set the rules off already, each its own
+        if name == sf_core::batch::NAME {
+            state(session).seen_before_batch = None;
+            return vec![];
+        }
         let mut out = Vec::new();
         for id in changed {
             out.extend(event_notes(session, id, Event::Rebuild));
         }
         out
+    }
+
+    fn taken_back(&self, session: &mut Session, name: &str) {
+        if name == sf_core::batch::NAME
+            && let Some(seen) = state(session).seen_before_batch.take()
+        {
+            // the parameters are what they were, so that is what the watching rules have seen
+            state(session).seen = seen;
+        }
     }
 }
 

@@ -62,6 +62,18 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../data/fasteners/iso4014.toml"),
     ),
     (
+        "fasteners/din976-1.toml",
+        include_str!("../data/fasteners/din976-1.toml"),
+    ),
+    (
+        "fasteners/din938.toml",
+        include_str!("../data/fasteners/din938.toml"),
+    ),
+    (
+        "fasteners/din835.toml",
+        include_str!("../data/fasteners/din835.toml"),
+    ),
+    (
         "fasteners/iso4762.toml",
         include_str!("../data/fasteners/iso4762.toml"),
     ),
@@ -70,16 +82,72 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../data/fasteners/iso10642.toml"),
     ),
     (
+        "fasteners/iso7380-1.toml",
+        include_str!("../data/fasteners/iso7380-1.toml"),
+    ),
+    (
+        "fasteners/iso1207.toml",
+        include_str!("../data/fasteners/iso1207.toml"),
+    ),
+    (
+        "fasteners/iso1580.toml",
+        include_str!("../data/fasteners/iso1580.toml"),
+    ),
+    (
+        "fasteners/iso4026.toml",
+        include_str!("../data/fasteners/iso4026.toml"),
+    ),
+    (
+        "fasteners/iso4029.toml",
+        include_str!("../data/fasteners/iso4029.toml"),
+    ),
+    (
         "fasteners/iso4032.toml",
         include_str!("../data/fasteners/iso4032.toml"),
+    ),
+    (
+        "fasteners/iso4033.toml",
+        include_str!("../data/fasteners/iso4033.toml"),
     ),
     (
         "fasteners/iso4035.toml",
         include_str!("../data/fasteners/iso4035.toml"),
     ),
     (
+        "fasteners/iso7040.toml",
+        include_str!("../data/fasteners/iso7040.toml"),
+    ),
+    (
+        "fasteners/en1661.toml",
+        include_str!("../data/fasteners/en1661.toml"),
+    ),
+    (
         "fasteners/iso7089.toml",
         include_str!("../data/fasteners/iso7089.toml"),
+    ),
+    (
+        "fasteners/iso7090.toml",
+        include_str!("../data/fasteners/iso7090.toml"),
+    ),
+    (
+        "fasteners/iso7091.toml",
+        include_str!("../data/fasteners/iso7091.toml"),
+    ),
+    (
+        "fasteners/iso7092.toml",
+        include_str!("../data/fasteners/iso7092.toml"),
+    ),
+    (
+        "fasteners/iso7093-1.toml",
+        include_str!("../data/fasteners/iso7093-1.toml"),
+    ),
+    (
+        "fasteners/iso7094.toml",
+        include_str!("../data/fasteners/iso7094.toml"),
+    ),
+    (
+        "fasteners/din127.toml",
+        include_str!("../data/fasteners/din127.toml"),
     ),
     (
         "pins/iso2338.toml",
@@ -92,6 +160,14 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "pins/iso2339.toml",
         include_str!("../data/pins/iso2339.toml"),
+    ),
+    (
+        "pins/iso8752.toml",
+        include_str!("../data/pins/iso8752.toml"),
+    ),
+    (
+        "pins/iso13337.toml",
+        include_str!("../data/pins/iso13337.toml"),
     ),
     (
         "bearings/iso15.toml",
@@ -136,6 +212,42 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "profiles/upn.toml",
         include_str!("../data/profiles/upn.toml"),
+    ),
+    (
+        "profiles/hea.toml",
+        include_str!("../data/profiles/hea.toml"),
+    ),
+    (
+        "profiles/heb.toml",
+        include_str!("../data/profiles/heb.toml"),
+    ),
+    (
+        "profiles/en10056_rolled.toml",
+        include_str!("../data/profiles/en10056_rolled.toml"),
+    ),
+    (
+        "profiles/en10060.toml",
+        include_str!("../data/profiles/en10060.toml"),
+    ),
+    (
+        "profiles/en10059.toml",
+        include_str!("../data/profiles/en10059.toml"),
+    ),
+    (
+        "bearings/iso15_nu.toml",
+        include_str!("../data/bearings/iso15_nu.toml"),
+    ),
+    (
+        "bearings/iso355.toml",
+        include_str!("../data/bearings/iso355.toml"),
+    ),
+    (
+        "seals/iso6194.toml",
+        include_str!("../data/seals/iso6194.toml"),
+    ),
+    (
+        "seals/iso3601_metric.toml",
+        include_str!("../data/seals/iso3601_metric.toml"),
     ),
 ];
 
@@ -371,6 +483,146 @@ pub fn generator(id: &str) -> Option<&'static Generator> {
     generators().iter().find(|g| g.id == id)
 }
 
+/// The mechanical property classes of bolts, screws and studs of carbon and alloy steel
+/// (ISO 898-1): what the strength numbers of a class are, re-keyed as facts.
+pub const CLASSES_FILE: &str = include_str!("../data/property_classes.toml");
+
+/// One property class of ISO 898-1 for a range of thread diameters (`d_from` < d <= `d_to`): a
+/// class whose numbers change with the size (8.8 above M16) has a row for each range. Stresses
+/// in MPa (N/mm2).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropertyClass {
+    /// As it is marked on the head: `8.8`.
+    pub class: String,
+    /// The range of thread diameters the row is for, in mm: above `d_from`, up to `d_to`.
+    pub d_from: f64,
+    pub d_to: f64,
+    /// The nominal tensile strength (the first number of the class times 100).
+    pub rm_nominal: f64,
+    /// The least tensile strength.
+    pub rm_min: f64,
+    /// The least lower yield strength, or the least 0.2 % proof strength of a class without a
+    /// marked yield point.
+    pub yield_min: f64,
+    /// The stress under the proof load: a bolt must carry it without lasting stretch.
+    pub proof_stress: f64,
+}
+
+/// The property classes and where their numbers come from.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Classes {
+    pub rows: Vec<PropertyClass>,
+    pub provenance: Provenance,
+}
+
+impl Classes {
+    /// The row of a class for a thread diameter, or `None` when the class has no row that covers
+    /// it (ISO 898-1 stops at M39).
+    pub fn find(&self, class: &str, d: f64) -> Option<&PropertyClass> {
+        self.rows
+            .iter()
+            .find(|r| r.class == class && d > r.d_from + 1e-9 && d <= r.d_to + 1e-9)
+    }
+
+    /// The classes there are, each once, in the order of the file.
+    pub fn names(&self) -> Vec<&str> {
+        let mut out: Vec<&str> = Vec::new();
+        for r in &self.rows {
+            if !out.contains(&r.class.as_str()) {
+                out.push(&r.class);
+            }
+        }
+        out
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawClasses {
+    source: Vec<String>,
+    licence: String,
+    verified: String,
+    #[serde(default)]
+    checked: String,
+    #[serde(default)]
+    note: String,
+    classes: Vec<PropertyClass>,
+}
+
+/// Read the property classes and hold them to the shape and the policy: the provenance of a row,
+/// numbers that make sense (the least tensile strength above the yield, the proof stress under
+/// the yield, ranges that rise and do not overlap), and every class a kind names in `data` must be
+/// there. The classes that could be read, and what is wrong.
+pub fn parse_classes(text: &str, data: &Data) -> (Classes, Vec<String>) {
+    let mut problems = Vec::new();
+    let raw: RawClasses = match toml::from_str(text) {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                Classes::default(),
+                vec![format!("property_classes.toml: {e}")],
+            );
+        }
+    };
+    let provenance = Provenance {
+        source: raw.source,
+        licence: raw.licence,
+        verified: raw.verified,
+        checked: raw.checked,
+        note: raw.note,
+    };
+    check_provenance(data, "property_classes.toml", &provenance, &mut problems);
+    for (i, r) in raw.classes.iter().enumerate() {
+        let at = format!("property_classes.toml, {} up to {}", r.class, r.d_to);
+        if !(r.d_from < r.d_to && r.d_from >= 0.0) {
+            problems.push(format!("{at}: the range of diameters is empty"));
+        }
+        if !(r.yield_min < r.rm_min && r.proof_stress < r.yield_min && r.proof_stress > 0.0) {
+            problems.push(format!(
+                "{at}: proof stress, yield and tensile strength must rise in that order"
+            ));
+        }
+        if raw.classes[..i]
+            .iter()
+            .any(|o| o.class == r.class && o.d_from < r.d_to && r.d_from < o.d_to)
+        {
+            problems.push(format!("{at}: overlaps another row of the class"));
+        }
+    }
+    let classes = Classes {
+        rows: raw.classes,
+        provenance,
+    };
+    for t in &data.tables {
+        for c in &t.property_classes {
+            if !classes.rows.iter().any(|r| r.class == *c) {
+                problems.push(format!(
+                    "{}: property class `{c}` is not in property_classes.toml",
+                    t.file
+                ));
+            }
+        }
+    }
+    (classes, problems)
+}
+
+/// The property classes compiled into the program, read once and held to the policy like the
+/// tables.
+pub fn classes() -> &'static Classes {
+    static CLASSES: OnceLock<Classes> = OnceLock::new();
+    CLASSES.get_or_init(|| {
+        let (c, problems) = parse_classes(CLASSES_FILE, data());
+        if !problems.is_empty() {
+            panic!(
+                "the catalogue's property_classes.toml is wrong:\n{}",
+                problems.join("\n")
+            );
+        }
+        c
+    })
+}
+
 /// How far a row was checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -498,6 +750,13 @@ pub struct Table {
     pub lengths: String,
     /// The series the lengths are taken from (`bolt_lengths` …), for `series` and `free`.
     pub length_series: Option<String>,
+    /// Other words the kind is looked up by: an older or national number with the same sizes
+    /// (`DIN 125`), a common name, or a trade name (trade names are only ever here, never in a
+    /// name).
+    pub aliases: Vec<String>,
+    /// The property classes of ISO 898-1 the kind is commonly made in (`8.8`, `10.9`), each one of
+    /// [`classes`]; empty for a kind the classes do not apply to (nuts, washers, pins).
+    pub property_classes: Vec<String>,
     pub columns: Vec<Column>,
     pub rows: Vec<TableRow>,
 }
@@ -574,6 +833,10 @@ struct RawKind {
     group: String,
     lengths: String,
     length_series: Option<String>,
+    #[serde(default)]
+    aliases: Vec<String>,
+    #[serde(default)]
+    property_classes: Vec<String>,
     columns: Vec<Column>,
     rows: Vec<toml::Table>,
 }
@@ -692,6 +955,11 @@ fn kind_of(path: &str, text: &str, problems: &mut Vec<String>) -> Option<Table> 
     if rows.is_empty() {
         problems.push(format!("{path}: no rows"));
     }
+    for (i, a) in raw.aliases.iter().enumerate() {
+        if a.trim().is_empty() || raw.aliases[..i].contains(a) {
+            problems.push(format!("{path}: alias `{a}` is empty or there twice"));
+        }
+    }
     Some(Table {
         file: path.to_owned(),
         id: raw.id,
@@ -700,6 +968,8 @@ fn kind_of(path: &str, text: &str, problems: &mut Vec<String>) -> Option<Table> 
         group: raw.group,
         lengths: raw.lengths,
         length_series: raw.length_series,
+        aliases: raw.aliases,
+        property_classes: raw.property_classes,
         columns: raw.columns,
         rows,
     })

@@ -21,14 +21,18 @@ pub enum Filter {
     Edges,
     /// Only whole bodies.
     Bodies,
+    /// Only whole components: in an assembly the part placed, in a part a whole body (each
+    /// component is drawn as one body).
+    Components,
 }
 
 impl Filter {
-    pub const ALL: [Filter; 4] = [
+    pub const ALL: [Filter; 5] = [
         Filter::Anything,
         Filter::Faces,
         Filter::Edges,
         Filter::Bodies,
+        Filter::Components,
     ];
 
     pub fn label(self) -> &'static str {
@@ -37,6 +41,20 @@ impl Filter {
             Filter::Faces => "Faces",
             Filter::Edges => "Edges",
             Filter::Bodies => "Bodies",
+            Filter::Components => "Components",
+        }
+    }
+
+    /// What a selection box takes under this filter: anything is faces in a part and whole
+    /// components in an assembly.
+    pub fn grain(self, assembly: bool) -> sf_viewport::select::Grain {
+        use sf_viewport::select::Grain;
+        match self {
+            Filter::Faces => Grain::Faces,
+            Filter::Edges => Grain::Edges,
+            Filter::Bodies | Filter::Components => Grain::Bodies,
+            Filter::Anything if assembly => Grain::Bodies,
+            Filter::Anything => Grain::Faces,
         }
     }
 }
@@ -80,11 +98,43 @@ pub fn filtered(
     };
     match (filter, el) {
         (Filter::Anything, _) => pick,
-        (Filter::Bodies, _) => Some((body, None)),
+        (Filter::Bodies | Filter::Components, _) => Some((body, None)),
         (Filter::Faces, Element::Face(_)) | (Filter::Edges, Element::Edge(_)) => pick,
         (Filter::Faces, Element::Edge(_)) => face_under(),
         (Filter::Edges, Element::Face(_)) => None,
     }
+}
+
+/// A pick of the view as the document takes it: in an assembly (`components`: no window open that
+/// asks for a face or an edge) Anything names the whole component; Faces, Edges and the others
+/// are as `filtered` makes them, so a face or an edge of a component can be picked by choosing
+/// Faces or Edges.
+pub fn for_document(
+    filter: Filter,
+    components: bool,
+    pick: Option<Sel>,
+    face_under: impl FnOnce() -> Option<Sel>,
+) -> Option<Sel> {
+    if components && filter == Filter::Anything {
+        return pick.map(|(b, _)| (b, None));
+    }
+    filtered(filter, pick, face_under)
+}
+
+/// What is under the pointer, front to back, as the filter lets it be picked, each once: the list
+/// "Select other" offers. Under Faces an edge is left out (the faces it bounds are in the list
+/// already); whole bodies come once each, where they are first met.
+pub fn others(filter: Filter, components: bool, under: &[Sel]) -> Vec<Sel> {
+    let mut out: Vec<Sel> = Vec::new();
+    for s in under {
+        let Some(t) = for_document(filter, components, Some(*s), || None) else {
+            continue;
+        };
+        if !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    out
 }
 
 /// The set with `s` taken out when it is in it, or put at the end when it is not.

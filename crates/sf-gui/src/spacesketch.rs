@@ -565,8 +565,13 @@ impl crate::shell::Shell {
                     l.command(&name, args);
                 }
             }
+            let unit = self.docs.get(e.doc).map(|d| d.units).unwrap_or_default();
             self.status = match &e.view {
-                Some(v) => format!("Finished {}: a path {:.3} mm long", v.name, v.path_length),
+                Some(v) => format!(
+                    "Finished {}: a path {} long",
+                    v.name,
+                    sf_core::units::length(v.path_length, unit)
+                ),
                 None => "Finished the 3D sketch".into(),
             };
         }
@@ -802,8 +807,9 @@ impl crate::shell::Shell {
         let painter = ui.painter_at(rect);
         e.grips.clear();
         e.lines.clear();
-        let accent = Color32::from_rgb(70, 150, 240);
-        let chosen = Color32::from_rgb(255, 150, 40);
+        let t = crate::theme::tokens_of(ui);
+        let accent = t.view_hover;
+        let chosen = t.view_selected;
         // the working plane: a faint square round where it crosses the axes
         let (po, n) = e.plane_frame();
         let (u, v) = match e.plane {
@@ -820,7 +826,7 @@ impl crate::shell::Shell {
             .collect();
         if square.len() == 5 {
             for w in square.windows(2) {
-                painter.line_segment([w[0], w[1]], Stroke::new(1.0, Color32::from_gray(140)));
+                painter.line_segment([w[0], w[1]], Stroke::new(1.0, t.border_strong));
             }
         }
         if let Some(view) = &e.view {
@@ -846,7 +852,7 @@ impl crate::shell::Shell {
                 let col = if e.selection.contains(&SpacePick::Point(p.id)) {
                     chosen
                 } else if p.fixed {
-                    Color32::from_rgb(200, 60, 60)
+                    t.danger
                 } else {
                     Color32::WHITE
                 };
@@ -867,13 +873,10 @@ impl crate::shell::Shell {
             };
             let screen: Vec<Pos2> = shown.iter().filter_map(|p| to(*p)).collect();
             if screen.len() >= 2 {
-                painter.add(egui::Shape::line(
-                    screen,
-                    Stroke::new(1.4, Color32::from_rgb(120, 200, 120)),
-                ));
+                painter.add(egui::Shape::line(screen, Stroke::new(1.4, t.success)));
             }
             if let Some(q) = to(c) {
-                painter.circle_stroke(q, 4.0, Stroke::new(1.2, Color32::from_rgb(120, 200, 120)));
+                painter.circle_stroke(q, 4.0, Stroke::new(1.2, t.success));
             }
         }
     }
@@ -885,6 +888,7 @@ impl crate::shell::Shell {
         };
         let mut finish = false;
         let mut status: Option<String> = None;
+        let unit = self.docs.get(e.doc).map(|d| d.units).unwrap_or_default();
         let centre = self.viewport_rects.get(&e.doc).map_or_else(
             || ctx.content_rect().center(),
             |r| r.right_top() + vec2(-170.0, 120.0),
@@ -952,10 +956,10 @@ impl crate::shell::Shell {
                 ui.separator();
                 if let Some(v) = &e.view {
                     ui.label(format!(
-                        "{}: {} DOF, path {:.3} mm{}",
+                        "{}: {} DOF, path {}{}",
                         v.name,
                         v.dof,
-                        v.path_length,
+                        sf_core::units::length(v.path_length, unit),
                         if v.solved { "" } else { " (does not solve)" }
                     ));
                 }

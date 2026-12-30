@@ -9,6 +9,7 @@ use eframe::egui::{Color32, Painter, Pos2, Shape, Stroke, Vec2, vec2};
 
 use super::obsidian::{BALL, BALL_RIM, X, Y, Z, along_light, bounds, glass_round, rgb, rim};
 use super::skins::{FacetInfo, Skin, gradient_fan, gradient_tris, mix};
+use crate::theme::Tokens;
 
 const FACE_DARK: (Color32, Color32) = (rgb(0x4a2f1b), rgb(0x2f1c0e));
 const FACE_LIT: (Color32, Color32) = (rgb(0x543520), rgb(0x3a2312));
@@ -78,7 +79,7 @@ fn grain(p: &Painter, q: &[Pos2], info: FacetInfo) {
 pub struct DarkTimber;
 
 impl Skin for DarkTimber {
-    fn palette(&self) -> Vec<Color32> {
+    fn palette(&self, _t: &Tokens) -> Vec<Color32> {
         vec![
             FACE_DARK.0,
             FACE_DARK.1,
@@ -112,7 +113,7 @@ impl Skin for DarkTimber {
         ]
     }
 
-    fn contrast_pairs(&self) -> Vec<(&'static str, Color32, Color32, f64)> {
+    fn contrast_pairs(&self, _t: &Tokens) -> Vec<(&'static str, Color32, Color32, f64)> {
         let mut v = Vec::new();
         for face in [FACE_DARK.0, FACE_DARK.1, FACE_LIT.0, FACE_LIT.1] {
             v.push(("engraving on a face", GOLD, face, 4.5));
@@ -151,7 +152,7 @@ impl Skin for DarkTimber {
         }
     }
 
-    fn engraving(&self, hot: bool) -> Vec<(Vec2, Color32)> {
+    fn engraving(&self, hot: bool, _t: &Tokens) -> Vec<(Vec2, Color32)> {
         vec![
             (vec2(-0.8, -0.8), CUT_SHADOW),
             (vec2(0.7, 0.7), alpha(GOLD, 70)),
@@ -159,7 +160,7 @@ impl Skin for DarkTimber {
         ]
     }
 
-    fn axis(&self, k: usize) -> Color32 {
+    fn axis(&self, k: usize, _t: &Tokens) -> Color32 {
         [X, Y, Z][k.min(2)]
     }
 
@@ -168,7 +169,7 @@ impl Skin for DarkTimber {
         p.circle_stroke(c, r, Stroke::new(0.8, BALL_RIM));
     }
 
-    fn dot(&self) -> Color32 {
+    fn dot(&self, _t: &Tokens) -> Color32 {
         BALL
     }
 

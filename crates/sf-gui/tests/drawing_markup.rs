@@ -594,7 +594,11 @@ fn a_tolerance_and_a_fit_are_put_on_a_dimension_in_the_panel_and_taken_off_again
     click_sheet(&mut h, plate_at(60.0, 0.0));
     wait_notes(&mut h, 1);
     assert_eq!(sheet_of(&h).notes[0].caption, "60");
-    // pick it in the list: the form shows what it has (nothing)
+    // pick it in the list: the form shows what it has (nothing); the list stands under the
+    // title block and the Drawing Standards button, below the fold of the panel: scroll to it
+    // first as a person would
+    h.get_by_label("linear 60").scroll_to_me();
+    h.run_steps(3);
     h.get_by_label("linear 60").click();
     h.run_steps(3);
     choose(&mut h, "Tolerance kind", "Symmetric");
@@ -706,7 +710,13 @@ fn a_tolerance_from_the_fit_class_is_chosen_in_the_panel_and_follows_the_size() 
         "{}",
         h.state().shell.status
     );
-    // pick the dimension and change it to the limit form of a hole H7 (60 mm: IT7 is 30)
+    // pick the dimension and change it to the limit form of a hole H7 (60 mm: IT7 is 30); the
+    // list is below the fold of the panel: scroll to it first as a person would
+    h.query_all_by_label_contains("linear 40")
+        .next()
+        .expect("the dimension in the list")
+        .scroll_to_me();
+    h.run_steps(3);
     h.query_all_by_label_contains("linear 40")
         .next()
         .expect("the dimension in the list")
@@ -714,6 +724,11 @@ fn a_tolerance_from_the_fit_class_is_chosen_in_the_panel_and_follows_the_size() 
     h.run_steps(3);
     choose(&mut h, "Tolerance kind", "From fit (limits)");
     type_into(&mut h, "Fit", "H7");
+    // (the longer kind widens its list, the form wraps to one more line and Apply can go under
+    // the bottom of the panel, which scrolls)
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Apply the tolerance")
+        .scroll_to_me();
+    h.run_steps(8);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Apply the tolerance")
         .click();
     settle(&mut h, "the limits", |a| {
@@ -796,13 +811,15 @@ fn a_hole_table_is_made_by_one_click_with_the_holes_grouped_and_is_drawn() {
         s.notes.iter().filter(|n| n.owner == s.tables[0].id).count(),
         4
     );
-    // it is listed with Remove, and taking it off takes the tags
+    // it is listed with Remove, and taking it off takes the tags (the list of tables is the
+    // last thing in the panel, under the views and the notes: the panel scrolls to it)
     h.get_by_label_contains("hole: HOLES (4 rows)");
-    h.get_by_role_and_label(
-        egui::accesskit::Role::Button,
-        &format!("Remove hole table {}", s.tables[0].id),
-    )
-    .click();
+    let remove = format!("Remove hole table {}", s.tables[0].id);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &remove)
+        .scroll_to_me();
+    h.run_steps(8);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &remove)
+        .click();
     wait_tables(&mut h, 0);
     assert!(sheet_of(&h).notes.is_empty());
 }

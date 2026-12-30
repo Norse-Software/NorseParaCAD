@@ -17,7 +17,7 @@
 //! face is the section code of Show cuts ([`crate::printview::cap_faces`]), sampled at the middle
 //! of the layer as a slicer does.
 
-use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, WidgetInfo, WidgetType};
+use eframe::egui::{self, Pos2, Rect, RichText, Sense, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 use sf_kernel::mesh::FaceMesh;
 use sf_viewport::{Body, Surface};
@@ -43,8 +43,6 @@ pub const SLIDER_TOP: f32 = 256.0;
 pub const SLIDER_BOTTOM: f32 = 64.0;
 /// The half width of the place that takes the pointer.
 const GRIP: f32 = 16.0;
-
-const ACCENT: Color32 = Color32::from_rgb(0, 200, 220);
 
 /// Where the picture is cut.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -158,6 +156,13 @@ pub fn y_of(layer: usize, top: f32, bottom: f32, count: usize) -> f32 {
 /// The part of a face below (`below`) or above the plane at height `z`: triangles cut where the
 /// plane runs through them (positions and normals worked out along the cut edge).
 pub fn clip_face(f: &FaceMesh, z: f64, below: bool) -> Option<FaceMesh> {
+    clip_face_with(f, z, below, false)
+}
+
+/// [`clip_face`]; with `drop_cap_level` the upward-facing pieces lying on the plane are left out
+/// of the part below as well: the cut face is drawn there, solid at the same height, and two solid
+/// faces on one place fight in the picture (z-fighting).
+pub fn clip_face_with(f: &FaceMesh, z: f64, below: bool, drop_cap_level: bool) -> Option<FaceMesh> {
     let p = |k: u32| {
         let o = k as usize * 3;
         [f.positions[o], f.positions[o + 1], f.positions[o + 2]]
@@ -217,6 +222,14 @@ pub fn clip_face(f: &FaceMesh, z: f64, below: bool) -> Option<FaceMesh> {
         if !below && poly.iter().all(|(q, _)| side(*q) <= ON_PLANE) {
             continue;
         }
+        if below
+            && drop_cap_level
+            && poly
+                .iter()
+                .all(|(q, nn)| (q[2] - z).abs() <= ON_PLANE && nn[2] > 0.5)
+        {
+            continue;
+        }
         let base = (positions.len() / 3) as u32;
         for (q, nn) in &poly {
             positions.extend(q);
@@ -248,17 +261,19 @@ pub fn layered(bodies: Vec<Body>, lv: &LayerView, tag: u64) -> Vec<Body> {
     let mut out = Vec::with_capacity(bodies.len() * 2);
     let (mut ghost_id, mut cap_id) = (GHOST_FROM, CAP_FROM);
     for b in bodies {
+        let cap = crate::printview::cap_faces(std::slice::from_ref(&b), lv.mid);
+        let has_cap = cap.is_some();
         let part = |below: bool| -> Vec<Option<FaceMesh>> {
             b.faces
                 .iter()
                 .flatten()
-                .filter_map(|f| clip_face(f, lv.top, below))
+                .filter_map(|f| clip_face_with(f, lv.top, below, below && has_cap))
                 .map(Some)
                 .collect()
         };
         let low = part(true);
         let high = if lv.ghost { part(false) } else { Vec::new() };
-        if let Some(mut cap) = crate::printview::cap_faces(std::slice::from_ref(&b), lv.mid) {
+        if let Some(mut cap) = cap {
             // the cut face lies at the top of the layer
             for p in cap.positions.as_chunks_mut::<3>().0 {
                 p[2] = lv.top;
@@ -456,7 +471,11 @@ impl Shell {
         let (mut on, ghost_off) = self
             .print_layers()
             .map_or((false, false), |l| (l.on, l.ghost_off));
-        let r = ui.add_enabled(usable, egui::Checkbox::new(&mut on, "Layer preview"));
+        let r = crate::theme::paint::check_enabled(
+            ui,
+            usable,
+            egui::Checkbox::new(&mut on, "Layer preview"),
+        );
         r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, usable, on, "Layer preview"));
         let why = (!usable).then_some("Needs a part: open or make one");
         crate::tips::on(r, "print:Layer preview", "Layer preview", why);
@@ -495,7 +514,7 @@ impl Shell {
             b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Apply layers"));
             apply = crate::tips::on(b, "print:Apply layers", "Apply layers", None).clicked();
         });
-        let r = ui.checkbox(&mut ghost, "Ghost of the model above");
+        let r = crate::theme::paint::checkbox(ui, &mut ghost, "Ghost of the model above");
         r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, ghost, "Layer ghost"));
         crate::tips::on(r, "print:Layer ghost", "Layer ghost", None);
         if let Some(e) = &l.error {
@@ -622,25 +641,27 @@ impl Shell {
         let resp = crate::tips::on(resp, "print:Layer slider", "Layer slider", None);
         let painter = ui.painter_at(rect);
         let hy = y_of(layer, top, bottom, count);
-        let rail = Color32::from_gray(150);
+        let tk = crate::theme::tokens_of(ui);
+        let rail = tk.border_strong;
+        let accent = tk.accent;
         painter.line_segment(
             [Pos2::new(x, top), Pos2::new(x, bottom)],
             egui::Stroke::new(4.0, rail),
         );
         painter.line_segment(
             [Pos2::new(x, hy), Pos2::new(x, bottom)],
-            egui::Stroke::new(4.0, ACCENT),
+            egui::Stroke::new(4.0, accent),
         );
         let lit = resp.hovered() || resp.dragged();
         painter.circle_filled(
             Pos2::new(x, hy),
             if lit { 10.0 } else { 8.0 },
-            Color32::WHITE,
+            tk.text_strong,
         );
         painter.circle_stroke(
             Pos2::new(x, hy),
             if lit { 10.0 } else { 8.0 },
-            egui::Stroke::new(2.0, ACCENT),
+            egui::Stroke::new(2.0, accent),
         );
         let font = egui::FontId::proportional(13.0);
         let ink = ui.visuals().text_color();

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use sf_gui::app::App;
 use sf_gui::docs::{Doc, Kind};
 use sf_gui::live::Live;
@@ -340,6 +340,49 @@ fn ctrl_z_and_ctrl_shift_z_undo_and_redo_in_the_sketch() {
 }
 
 #[test]
+fn ctrl_y_redoes_too_in_the_sketch() {
+    // Redo is Ctrl+Shift+Z, and many programs also take Ctrl+Y: it brings the line back here too
+    let mut h = window();
+    start(&mut h);
+    tool(&mut h, "Line");
+    click_at(&mut h, [0.0, 0.0]);
+    click_at(&mut h, [30.0, 0.0]);
+    idle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    h.run_steps(3);
+    idle(&mut h);
+    assert_eq!(count_lines(&h), 0, "Ctrl+Z took the line back");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Y);
+    h.run_steps(3);
+    idle(&mut h);
+    assert_eq!(count_lines(&h), 1, "Ctrl+Y brought it back");
+}
+
+#[test]
+fn undo_past_the_start_of_the_sketch_closes_the_sketch_and_says_so() {
+    // Ctrl+Z once more than there are steps in the sketch takes the sketch itself away; the
+    // editor must not stay open on a sketch that is gone (every tool then failed in silence)
+    let mut h = window();
+    start(&mut h);
+    tool(&mut h, "Line");
+    click_at(&mut h, [0.0, 0.0]);
+    click_at(&mut h, [30.0, 0.0]);
+    idle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    h.run_steps(3);
+    idle(&mut h);
+    assert_eq!(count_lines(&h), 0);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    h.run_steps(3);
+    settle(&mut h, "the sketch editor to close", |a| {
+        a.shell.sketch.is_none()
+    });
+    h.run_steps(3);
+    let status = h.state().shell.status.clone();
+    assert!(status.contains("Redo"), "{status}");
+}
+
+#[test]
 fn a_tool_button_is_lit_only_while_its_tool_is_on() {
     let mut h = window();
     start(&mut h);
@@ -366,4 +409,125 @@ fn a_tool_button_is_lit_only_while_its_tool_is_on() {
     assert!(lit(&h, "Line") && !lit(&h, "Select"));
     press(&mut h, "Select");
     assert!(!lit(&h, "Line") && lit(&h, "Select"));
+}
+
+fn n_kind(h: &Harness<'static, App>, kind: &str) -> usize {
+    view(h)
+        .constraints
+        .iter()
+        .filter(|c| c.kind == kind)
+        .count()
+}
+
+/// The middle of the line that has the point nearest `near`.
+fn line_middle(h: &Harness<'static, App>, near: V2) -> V2 {
+    let v = view(h);
+    let (a, b) = v
+        .entities
+        .iter()
+        .filter(|e| e.kind == "line")
+        .filter_map(|e| v.line_ends(e))
+        .min_by(|x, y| {
+            let d = |p: (V2, V2)| {
+                sf_gui::sketchedit::dist(p.0, near).min(sf_gui::sketchedit::dist(p.1, near))
+            };
+            d(*x).total_cmp(&d(*y))
+        })
+        .unwrap();
+    [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]
+}
+
+#[test]
+fn a_constraint_button_can_be_pressed_first_and_the_objects_clicked_after() {
+    let mut h = window();
+    start(&mut h);
+    tool(&mut h, "Line");
+    click_at(&mut h, [0.0, 0.0]);
+    click_at(&mut h, [30.0, 0.0]);
+    idle(&mut h);
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
+    tool(&mut h, "Line");
+    click_at(&mut h, [45.0, 10.0]);
+    click_at(&mut h, [75.0, 30.0]);
+    idle(&mut h);
+    tool(&mut h, "Select");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
+    assert!(edit(&h).selection.is_empty());
+    // nothing selected: the button can still be pressed, and it says what to click
+    let coincident = h.get_by_role_and_label(egui::accesskit::Role::Button, "Coincident");
+    assert!(
+        !coincident.accesskit_node().is_disabled(),
+        "a constraint button is not grey with nothing selected"
+    );
+    let before = n_kind(&h, "coincident");
+    press(&mut h, "Coincident");
+    assert_eq!(edit(&h).constrain, Some("coincident"));
+    let status = h.state().shell.status.clone();
+    assert!(status.contains("click two points"), "{status}");
+    assert!(status.contains("Esc"), "{status}");
+    click_at(&mut h, [30.0, 0.0]);
+    let status = h.state().shell.status.clone();
+    assert!(status.contains("one more point"), "{status}");
+    click_at(&mut h, [45.0, 10.0]);
+    idle(&mut h);
+    assert_eq!(
+        n_kind(&h, "coincident"),
+        before + 1,
+        "the two clicked points are joined"
+    );
+    assert_eq!(
+        edit(&h).constrain,
+        Some("coincident"),
+        "the tool waits for the next pair"
+    );
+    assert!(edit(&h).selection.is_empty());
+    // Esc leaves the tool
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
+    assert_eq!(edit(&h).constrain, None);
+    // a tool of two lines: a click near the end of a line picks the line, not its point
+    let parallel = n_kind(&h, "parallel");
+    press(&mut h, "Parallel");
+    let a = line_middle(&h, [0.0, 0.0]);
+    let b = line_middle(&h, [75.0, 30.0]);
+    click_at(&mut h, [a[0] - 14.0, a[1]]);
+    click_at(&mut h, b);
+    idle(&mut h);
+    assert_eq!(
+        n_kind(&h, "parallel"),
+        parallel + 1,
+        "Parallel made from two clicks"
+    );
+    // another tool ends it too
+    tool(&mut h, "Line");
+    assert_eq!(edit(&h).constrain, None);
+    tool(&mut h, "Select");
+    // selection first still works as before: Equal on two lines picked with Shift
+    let equal = n_kind(&h, "equal");
+    let a = line_middle(&h, [0.0, 0.0]);
+    let b = line_middle(&h, [75.0, 30.0]);
+    click_at(&mut h, a);
+    let second = view(&h).pick(b, 0.5);
+    assert!(matches!(second, Some(sf_gui::sketchedit::Pick::Entity(_))));
+    h.state_mut()
+        .shell
+        .sketch
+        .as_mut()
+        .unwrap()
+        .select(second, true);
+    h.run_steps(2);
+    press(&mut h, "Equal");
+    idle(&mut h);
+    assert_eq!(
+        n_kind(&h, "equal"),
+        equal + 1,
+        "Equal made from the selection"
+    );
+    assert_eq!(
+        edit(&h).constrain,
+        None,
+        "with a fitting selection the button does not wait"
+    );
 }

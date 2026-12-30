@@ -108,6 +108,7 @@ fn click(h: &mut Harness<'static, App>, label: &str) {
 fn show_print(h: &mut Harness<'static, App>) {
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;
@@ -221,7 +222,7 @@ fn free(h: &Harness<'static, App>, p: egui::Pos2) -> bool {
     rect.shrink(2.0).contains(p)
         && h.ctx
             .layer_id_at(p)
-            .is_none_or(|l| l.order == egui::Order::Background)
+            .is_none_or(|l| l == egui::LayerId::background())
 }
 
 /// A place on the screen with no window over it where the first thing under the pointer (a

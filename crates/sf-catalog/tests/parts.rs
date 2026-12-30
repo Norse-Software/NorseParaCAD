@@ -112,6 +112,14 @@ fn want(kind: &str, row: &parts::Row, l: f64, balls: f64) -> Want {
                 [d / 2.0, d / 2.0, l],
             )
         }
+        "iso8752" | "iso13337" => {
+            // a tube of d with a wall s and a slot as wide as the wall on the +X side
+            let (d, s) = (g("d"), g("s"));
+            let (big, small) = (d / 2.0, d / 2.0 - s);
+            let area = PI * (big * big - small * small) - (strip(big, s) - strip(small, s));
+            let x = (big * big - s * s / 4.0).sqrt();
+            w(area * l, [-big, -big, 0.0], [x, big, l])
+        }
         "iso2339" => {
             let d = g("d");
             let big = d + l / 50.0;
@@ -152,7 +160,7 @@ fn want(kind: &str, row: &parts::Row, l: f64, balls: f64) -> Want {
                 [l / 2.0, b / 2.0, h],
             )
         }
-        "iso3601" => {
+        "iso3601" | "iso3601_metric" => {
             let (d1, d2) = (g("d1"), g("d2"));
             let out = d1 / 2.0 + d2;
             w(
@@ -162,9 +170,22 @@ fn want(kind: &str, row: &parts::Row, l: f64, balls: f64) -> Want {
             )
         }
         "rhs" => {
+            // EN 10219-2: outer corner radius 2 t up to 6 mm wall, 2.5 t up to 10, 3 t beyond; the
+            // inner radius is that less the wall. Area = box less the four corners, less the hole
+            // (also with its corners rounded)
             let (h, b, t) = (g("h"), g("b"), g("t"));
+            let ro = if t <= 6.0 {
+                2.0 * t
+            } else if t <= 10.0 {
+                2.5 * t
+            } else {
+                3.0 * t
+            };
+            let ri = ro - t;
+            let outer = b * h - (4.0 - PI) * ro * ro;
+            let hole = (b - 2.0 * t) * (h - 2.0 * t) - (4.0 - PI) * ri * ri;
             w(
-                (b * h - (b - 2.0 * t) * (h - 2.0 * t)) * l,
+                (outer - hole) * l,
                 [-b / 2.0, -h / 2.0, 0.0],
                 [b / 2.0, h / 2.0, l],
             )
@@ -185,12 +206,56 @@ fn want(kind: &str, row: &parts::Row, l: f64, balls: f64) -> Want {
             let (b, t) = (g("b"), g("t"));
             w(b * t * l, [-b / 2.0, -t / 2.0, 0.0], [b / 2.0, t / 2.0, l])
         }
-        "ipe" => {
-            let (h, b, tw, tf) = (g("h"), g("b"), g("tw"), g("tf"));
+        "ipe" | "hea" | "heb" => {
+            // flanges and web plus the four root fillets, each (1 - pi / 4) r^2
+            let (h, b, tw, tf, r) = (g("h"), g("b"), g("tw"), g("tf"), g("r"));
             w(
-                (2.0 * b * tf + (h - 2.0 * tf) * tw) * l,
+                (2.0 * b * tf + (h - 2.0 * tf) * tw + (4.0 - PI) * r * r) * l,
                 [-b / 2.0, -h / 2.0, 0.0],
                 [b / 2.0, h / 2.0, l],
+            )
+        }
+        "angle_rolled" => {
+            // two legs less the corner counted twice, plus the root fillet, less two toe corners
+            let (a, t, r1, r2) = (g("a"), g("t"), g("r1"), g("r2"));
+            w(
+                (t * (2.0 * a - t) + (1.0 - PI / 4.0) * (r1 * r1 - 2.0 * r2 * r2)) * l,
+                [0.0, 0.0, 0.0],
+                [a, a, l],
+            )
+        }
+        "en10060" => {
+            let d = g("d");
+            w(
+                disc(d) * l,
+                [-d / 2.0, -d / 2.0, 0.0],
+                [d / 2.0, d / 2.0, l],
+            )
+        }
+        "en10059" => {
+            let a = g("a");
+            w(a * a * l, [-a / 2.0, -a / 2.0, 0.0], [a / 2.0, a / 2.0, l])
+        }
+        "iso15_nu" | "iso355" => {
+            // rings as for the ball bearing; rollers 0.28 (D - d) across and 0.7 of the width long
+            let (d, od) = (g("d"), g("D"));
+            let width = if kind == "iso355" { g("T") } else { g("B") };
+            let t = 0.1 * (od - d);
+            let rings = (disc(od) - disc(od - 2.0 * t) + disc(d + 2.0 * t) - disc(d)) * width;
+            let roller = disc(0.28 * (od - d)) * 0.7 * width;
+            Want {
+                volume: rings + balls * roller,
+                min: [-od / 2.0, -od / 2.0, 0.0],
+                max: [od / 2.0, od / 2.0, width],
+                bodies: 3,
+            }
+        }
+        "iso6194" => {
+            let (d1, d2, b) = (g("d1"), g("d2"), g("b"));
+            w(
+                (disc(d2) - disc(d1)) * b,
+                [-d2 / 2.0, -d2 / 2.0, 0.0],
+                [d2 / 2.0, d2 / 2.0, b],
             )
         }
         "upn" => {
@@ -233,7 +298,7 @@ fn bbox_all(made: &Value) -> ([f64; 3], [f64; 3]) {
 
 fn assert_box(made: &Value, min: [f64; 3], max: [f64; 3], what: &str) {
     let (lo, hi) = bbox_all(made);
-    if made["kind"] == "iso3601" {
+    if matches!(made["kind"].as_str(), Some("iso3601" | "iso3601_metric")) {
         // the kernel's box of a torus is not tight across: it reaches out by up to the cord's
         // diameter more than the ring does. Up and down it is exact; across it must hold the
         // ring and be no wider than that (the volume pins the sizes down)
@@ -306,10 +371,10 @@ fn every_row_of_every_new_table_builds_the_right_bodies_volume_and_box() {
                 );
                 let what = format!("{} {} {l:?}", k.id, row.size);
                 let doc = made["doc"].clone();
-                let balls = if k.id == "iso15" {
-                    param(&r, &mut s, &doc, "balls")
-                } else {
-                    0.0
+                let balls = match k.id {
+                    "iso15" => param(&r, &mut s, &doc, "balls"),
+                    "iso15_nu" | "iso355" => param(&r, &mut s, &doc, "rollers"),
+                    _ => 0.0,
                 };
                 let w = want(k.id, &row, l.unwrap_or(0.0), balls);
                 let bs = bodies(&made);
@@ -317,7 +382,9 @@ fn every_row_of_every_new_table_builds_the_right_bodies_volume_and_box() {
                 for b in &bs {
                     let v = b["volume"].as_f64().unwrap();
                     assert!(v > 0.0, "{what}: {b}");
-                    if k.id == "iso15" && b["name"] == "Balls" {
+                    if (k.id == "iso15" && b["name"] == "Balls")
+                        || (matches!(k.id, "iso15_nu" | "iso355") && b["name"] == "Rollers")
+                    {
                         assert_eq!(b["solids"].as_f64().unwrap(), balls, "{what}");
                     } else {
                         assert_eq!(b["solids"], 1, "{what}: {b}");
@@ -335,11 +402,22 @@ fn every_row_of_every_new_table_builds_the_right_bodies_volume_and_box() {
             }
         }
     }
-    // 3 pin kinds x 11 sizes x 2 lengths, 39 bearings, 2 x 8 rings, 13 keys x 2 lengths,
-    // 37 O-rings, 15 + 6 + 9 + 9 + 7 + 5 profiles
+    // the pins (17 + 13 + 17 sizes of the parallel and taper pins and 22 + 22 of the spring pins
+    // since P2) x 2 lengths, 39 bearings, 43 + 43 rings (P2), 13 keys x 2 lengths, 37 O-rings,
+    // 15 + 6 + 9 + 9 + 7 + 5 profiles, and wave 3: 11 + 11 + 13 + 22 + 19 profiles (HEA, HEB,
+    // rolled angles, round and square bars), 13 + 13 roller bearings, 20 shaft seals, 79 O-rings
     assert_eq!(
         count,
-        3 * 11 * 2 + 39 + 16 + 13 * 2 + 37 + (15 + 6 + 9 + 9 + 7 + 5)
+        (17 + 13 + 17 + 22 + 22) * 2
+            + 39
+            + (43 + 43)
+            + 13 * 2
+            + 37
+            + (15 + 6 + 9 + 9 + 7 + 5)
+            + (11 + 11 + 13 + 22 + 19)
+            + (13 + 13)
+            + 20
+            + 79
     );
 }
 
@@ -526,7 +604,8 @@ fn profiles_are_cut_to_length_with_the_sections_of_their_tables() {
         json!({"kind": "ipe", "size": "100", "length": 1000}),
     );
     assert_eq!(ipe["title"], "IPE 100 x 1000");
-    let area = 2.0 * 55.0 * 5.7 + (100.0 - 11.4) * 4.1;
+    // with the four root fillets of r 7: (4 - pi) r^2 more than the sharp section
+    let area = 2.0 * 55.0 * 5.7 + (100.0 - 11.4) * 4.1 + (4.0 - PI) * 49.0;
     assert!(near(total(&ipe), area * 1000.0, 5e-3), "{}", total(&ipe));
     assert_box(&ipe, [-27.5, -50.0, 0.0], [27.5, 50.0, 1000.0], "IPE 100");
     let c = &bodies(&ipe)[0]["centre_of_mass"];
@@ -574,7 +653,9 @@ fn profiles_are_cut_to_length_with_the_sections_of_their_tables() {
         &mut s,
         json!({"kind": "rhs", "size": "60x40x4", "length": 123.5}),
     );
-    assert!(near(total(&rhs), (2400.0 - 52.0 * 32.0) * 123.5, 5e-3));
+    // outer corner radius 2 t = 8, inner 4: the box less four corners, the hole less four corners
+    let hollow = 2400.0 - (4.0 - PI) * 64.0 - (52.0 * 32.0 - (4.0 - PI) * 16.0);
+    assert!(near(total(&rhs), hollow * 123.5, 5e-3));
     assert_box(&rhs, [-20.0, -30.0, 0.0], [20.0, 30.0, 123.5], "RHS");
     let chs = make(
         &r,
@@ -621,7 +702,7 @@ fn the_new_kinds_are_listed_in_their_groups_and_found_by_words() {
     }
     assert_eq!(
         ids_of(&list(&mut s, json!({"group": "pins"}))),
-        ["iso2338", "iso8734", "iso2339"]
+        ["iso2338", "iso8734", "iso2339", "iso8752", "iso13337"]
     );
     assert_eq!(
         ids_of(&list(&mut s, json!({"group": "Rings"}))),
@@ -629,7 +710,27 @@ fn the_new_kinds_are_listed_in_their_groups_and_found_by_words() {
     );
     assert_eq!(
         ids_of(&list(&mut s, json!({"group": "Profiles"}))),
-        ["rhs", "chs", "en10056", "en10058", "ipe", "upn"]
+        [
+            "rhs",
+            "chs",
+            "en10056",
+            "en10058",
+            "ipe",
+            "upn",
+            "hea",
+            "heb",
+            "angle_rolled",
+            "en10060",
+            "en10059"
+        ]
+    );
+    assert_eq!(
+        ids_of(&list(&mut s, json!({"group": "Bearings"}))),
+        ["iso15", "iso15_nu", "iso355"]
+    );
+    assert_eq!(
+        ids_of(&list(&mut s, json!({"group": "Seals"}))),
+        ["iso3601", "iso6194", "iso3601_metric"]
     );
     // a bearing by its number
     let q = list(&mut s, json!({"query": "bearing 6204"}));
@@ -645,14 +746,17 @@ fn the_new_kinds_are_listed_in_their_groups_and_found_by_words() {
     let q = list(&mut s, json!({"query": "IPE 100"}));
     assert_eq!(ids_of(&q), ["ipe"]);
     assert_eq!(q["kinds"][0]["free_length"], true);
-    // a pin 6 x 30: all three pin standards make it
+    // a pin 6 x 30: all five pin standards make it
     let q = list(&mut s, json!({"query": "pin 6x30"}));
-    assert_eq!(ids_of(&q), ["iso2338", "iso8734", "iso2339"]);
+    assert_eq!(
+        ids_of(&q),
+        ["iso2338", "iso8734", "iso2339", "iso8752", "iso13337"]
+    );
     assert_eq!(q["kinds"][0]["sizes"][0]["lengths"], json!([30.0]));
     // ISO 2339 6 starts at 22
     assert_eq!(
         ids_of(&list(&mut s, json!({"query": "pin 6x16"}))),
-        ["iso2338", "iso8734"]
+        ["iso2338", "iso8734", "iso8752", "iso13337"]
     );
     // a key by size and length; the last x before the length
     let q = list(&mut s, json!({"query": "key 8x7x40"}));
@@ -660,7 +764,7 @@ fn the_new_kinds_are_listed_in_their_groups_and_found_by_words() {
     assert_eq!(q["kinds"][0]["sizes"][0]["lengths"], json!([40.0]));
     // a profile size with a length of its own: both kinds of that size, cut to it
     let q = list(&mut s, json!({"query": "40x40x4x1234"}));
-    assert_eq!(ids_of(&q), ["rhs", "en10056"]);
+    assert_eq!(ids_of(&q), ["rhs", "en10056", "angle_rolled"]);
     assert_eq!(q["kinds"][0]["sizes"][0]["lengths"], json!([1234.0]));
     // a standard two kinds share
     assert_eq!(
@@ -752,9 +856,9 @@ fn what_the_new_tables_do_not_have_is_refused_in_words() {
         assert_eq!(code, "unknown_length", "{bad}");
         assert!(msg.contains("cannot be cut"), "{msg}");
     }
-    let (code, _, hint) = err(&mk(&mut s, json!({"kind": "din471", "size": "11"})));
+    let (code, _, hint) = err(&mk(&mut s, json!({"kind": "din471", "size": "21"})));
     assert_eq!(code, "unknown_size");
-    assert!(hint.contains("10, 12, 15"), "{hint}");
+    assert!(hint.contains("20, 22, 24"), "{hint}");
     let (code, _, hint) = err(&mk(&mut s, json!({"kind": "bearing", "size": "6204"})));
     assert_eq!(code, "unknown_kind");
     assert!(

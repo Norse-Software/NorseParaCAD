@@ -8,22 +8,34 @@
 mod annotate;
 mod circles;
 pub mod commands;
+pub mod cutparts;
 mod dxf;
 mod fields;
+pub mod flatview;
+mod follow;
 pub mod fx;
 mod generate;
 mod hatch;
 pub mod hlr;
+mod holes;
 mod layout;
 mod model;
 mod paint;
 mod pdf;
+mod pins;
 mod png;
+mod printlayout;
 mod projection;
+pub mod richnote;
+pub mod richtext;
 mod scene;
+pub mod standards;
 mod svg;
 pub mod symbols;
+pub mod tables;
 mod text;
+pub mod threads;
+pub mod viewstyle;
 
 pub use annotate::{
     BalloonTarget, default_columns, nearest_corner, projected_vertices, row_for_key,
@@ -52,10 +64,14 @@ pub use model::{
 pub use paint::{PAPER, PAPER_EDGE, PaintOptions, SELECTED, SICK, STALE, paint, row_value};
 pub use pdf::to_pdf;
 pub use png::to_png;
-pub use projection::{
-    BREAK, CUT, Cache, HIDDEN, OUTLINE, Polyline, Projection, SMOOTH, Shade, Trail, VISIBLE,
-    cache_from_json, cache_to_json,
+pub use printlayout::{
+    PagePlan, PrintScale, PrintSetup, Turn, paper_named, parse_range, parse_scale, plan_page,
+    to_pdf_printed,
 };
-pub use scene::{Item, Pen, Pt, Scene};
+pub use projection::{
+    BREAK, CUT, Cache, CutPart, HIDDEN, OUTLINE, Polyline, Projection, SMOOTH, Shade, Trail,
+    VISIBLE, cache_from_json, cache_to_json,
+};
+pub use scene::{Item, Mark, Pen, Pt, Scene};
 pub use svg::to_svg;
 pub use text::{cap_ratio, font_size, shown, start_x, text_width};

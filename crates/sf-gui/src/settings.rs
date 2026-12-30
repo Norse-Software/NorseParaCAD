@@ -1,4 +1,4 @@
-//! What the window remembers between runs: the size of the interface, the theme, the edition, and whether edges are drawn. Kept as a small JSON file in the settings folder; a
+//! What the window remembers between runs: the size of the interface, the look and its mode, the layout, the edition, and whether edges are drawn. Kept as a small JSON file in the settings folder; a
 //! missing or damaged file means the defaults.
 
 use std::path::{Path, PathBuf};
@@ -11,6 +11,14 @@ use crate::ribbon::Edition;
 pub struct Settings {
     pub ui_scale: f32,
     pub dark: bool,
+    /// The colour pack: Frost (the default), Navy or Rose (`Look::ALL`).
+    pub look: crate::theme::Look,
+    /// Classic (the default) or floating (cards over a 3D view that fills the window).
+    pub layout: crate::theme::Layout,
+    /// Where the floating layout's cards are, and whether each is folded or docked.
+    pub cards: crate::floating::Cards,
+    /// The classic layout's panels as arranged (`paneldock`); null: as the program starts.
+    pub panels: Value,
     pub edition: Edition,
     pub show_edges: bool,
     /// Shaded, shaded with wire, or wire only.
@@ -23,26 +31,41 @@ pub struct Settings {
     pub recent: Vec<String>,
     /// The keys the person changed.
     pub keys: crate::shortcuts::Keys,
+    /// The ribbon as the person arranged it (hidden commands, Quick access).
+    pub ribbon: crate::ribboncustom::RibbonCustom,
     /// Show the Print tab (F16, a preview: off unless the person turns it on).
     pub show_print: bool,
     /// A right drag on a figure opens the radial quick menu (off: it moves the view).
     pub radial_menu: bool,
+    /// What else opens the radial menu: holding the right button, or the Space key.
+    pub radial_opening: crate::quickmenu::Opening,
     /// Sketch view choices kept between sketches and runs: Snap to Grid (off at first), Show Grid
     /// (on at first) and Free Colour (on at first).
     pub sketch_snap: bool,
     pub sketch_show_grid: bool,
     pub sketch_free_colour: bool,
+    /// Dimensions show their formula (Format > Show Formulas), on at first.
+    pub sketch_formulas: bool,
+    /// Settings > Sketch: constraints are inferred while drawing (on at first).
+    pub sketch_infer: bool,
+    /// Settings > Sketch: what a new driving dimension that would over-constrain the sketch
+    /// becomes (a reference dimension at first).
+    pub sketch_if_over: crate::overconstrain::IfOver,
+    /// Settings > Messages: which problems pop up as a card (errors and warnings at first).
+    pub popup: crate::messages::Popup,
     /// Which sections of the Settings window are open (Keys is closed at first).
     pub sections: Sections,
 }
 
 /// The sections of the Settings window, in the order they are shown: the common things on top,
 /// the long list of keys last.
-pub const SECTIONS: [&str; 6] = [
+pub const SECTIONS: [&str; 8] = [
     "How it looks",
     "Agent and menus",
     "Preview features",
     "3D mouse",
+    "Sketch",
+    "Messages",
     "Saving",
     "Keys",
 ];
@@ -59,14 +82,7 @@ pub struct Sections {
 }
 
 /// The sections of the Print sidebar, in the order they are shown.
-pub const PRINT_SECTIONS: [&str; 6] = [
-    "Printer",
-    "Filaments",
-    "Objects",
-    "Settings",
-    "Plates",
-    "Layers",
-];
+pub const PRINT_SECTIONS: [&str; 4] = ["Printer", "Filaments", "Objects", "Settings"];
 
 /// The tabs of the sidebar's Settings section.
 pub const PRINT_TABS: [&str; 4] = ["Placement", "Support", "Colour", "Check"];
@@ -75,8 +91,7 @@ impl Default for Sections {
     fn default() -> Self {
         Sections {
             open: SECTIONS.map(|s| s != "Keys"),
-            // the two that wait for other changes (Plates, Layers) are shut at first
-            print_open: PRINT_SECTIONS.map(|s| s != "Plates" && s != "Layers"),
+            print_open: PRINT_SECTIONS.map(|_| true),
             print_tab: 0,
         }
     }
@@ -178,6 +193,10 @@ impl Default for Settings {
         Settings {
             ui_scale: 1.0,
             dark: true,
+            look: crate::theme::Look::default(),
+            layout: crate::theme::Layout::default(),
+            cards: crate::floating::Cards::default(),
+            panels: Value::Null,
             edition: Edition::Full,
             show_edges: true,
             wire: sf_viewport::WireMode::default(),
@@ -185,11 +204,17 @@ impl Default for Settings {
             agent_panel: true,
             recent: Vec::new(),
             keys: crate::shortcuts::Keys::default(),
-            show_print: false,
+            ribbon: crate::ribboncustom::RibbonCustom::default(),
+            show_print: true,
             radial_menu: true,
+            radial_opening: crate::quickmenu::Opening::Drag,
             sketch_snap: false,
             sketch_show_grid: true,
             sketch_free_colour: true,
+            sketch_formulas: true,
+            sketch_infer: true,
+            sketch_if_over: crate::overconstrain::IfOver::default(),
+            popup: crate::messages::Popup::default(),
             sections: Sections::default(),
         }
     }
@@ -205,6 +230,10 @@ impl Settings {
         json!({
             "ui_scale": self.ui_scale,
             "dark": self.dark,
+            "look": self.look.key(),
+            "layout": self.layout.key(),
+            "cards": self.cards.to_json(),
+            "panels": self.panels,
             "edition": if self.edition == Edition::Basic { "basic" } else { "full" },
             "show_edges": self.show_edges,
             "wire_mode": self.wire.key(),
@@ -212,11 +241,17 @@ impl Settings {
             "agent_panel": self.agent_panel,
             "recent": self.recent,
             "shortcuts": self.keys.to_json(),
+            "ribbon": self.ribbon.to_json(),
             "show_print": self.show_print,
             "radial_menu": self.radial_menu,
+            "radial_opening": self.radial_opening.key(),
             "sketch_snap": self.sketch_snap,
             "sketch_show_grid": self.sketch_show_grid,
             "sketch_free_colour": self.sketch_free_colour,
+            "sketch_formulas": self.sketch_formulas,
+            "sketch_infer": self.sketch_infer,
+            "sketch_if_over": self.sketch_if_over.key(),
+            "popup": self.popup.key(),
             "settings_sections": self.sections.to_json(),
             "print_sidebar": self.sections.print_to_json(),
         })
@@ -230,6 +265,26 @@ impl Settings {
         }
         if let Some(x) = v.get("dark").and_then(Value::as_bool) {
             self.dark = x;
+        }
+        if let Some(x) = v
+            .get("look")
+            .and_then(Value::as_str)
+            .and_then(crate::theme::Look::from_key)
+        {
+            self.look = x;
+        }
+        if let Some(x) = v
+            .get("layout")
+            .and_then(Value::as_str)
+            .and_then(crate::theme::Layout::from_key)
+        {
+            self.layout = x;
+        }
+        if let Some(x) = v.get("panels") {
+            self.panels = x.clone();
+        }
+        if let Some(x) = v.get("cards") {
+            self.cards.load_from(x);
         }
         match v.get("edition").and_then(Value::as_str) {
             Some("basic") => self.edition = Edition::Basic,
@@ -259,6 +314,13 @@ impl Settings {
         if let Some(x) = v.get("show_print").and_then(Value::as_bool) {
             self.show_print = x;
         }
+        if let Some(x) = v
+            .get("radial_opening")
+            .and_then(Value::as_str)
+            .and_then(crate::quickmenu::Opening::from_key)
+        {
+            self.radial_opening = x;
+        }
         if let Some(x) = v.get("radial_menu").and_then(Value::as_bool) {
             self.radial_menu = x;
         }
@@ -268,8 +330,28 @@ impl Settings {
         if let Some(x) = v.get("sketch_show_grid").and_then(Value::as_bool) {
             self.sketch_show_grid = x;
         }
+        if let Some(x) = v.get("sketch_formulas").and_then(Value::as_bool) {
+            self.sketch_formulas = x;
+        }
         if let Some(x) = v.get("sketch_free_colour").and_then(Value::as_bool) {
             self.sketch_free_colour = x;
+        }
+        if let Some(x) = v.get("sketch_infer").and_then(Value::as_bool) {
+            self.sketch_infer = x;
+        }
+        if let Some(x) = v
+            .get("sketch_if_over")
+            .and_then(Value::as_str)
+            .and_then(crate::overconstrain::IfOver::from_key)
+        {
+            self.sketch_if_over = x;
+        }
+        if let Some(x) = v
+            .get("popup")
+            .and_then(Value::as_str)
+            .and_then(crate::messages::Popup::from_key)
+        {
+            self.popup = x;
         }
         if let Some(x) = v.get("settings_sections") {
             self.sections.load_from(x);
@@ -279,6 +361,9 @@ impl Settings {
         }
         if let Some(k) = v.get("shortcuts") {
             self.keys.load_from(k);
+        }
+        if let Some(r) = v.get("ribbon") {
+            self.ribbon.load_from(r);
         }
         if let Some(list) = v.get("recent").and_then(Value::as_array) {
             self.recent = list

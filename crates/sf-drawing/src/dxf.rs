@@ -7,7 +7,6 @@ use sf_dxf::DxfDocument;
 
 use crate::fields::{Context, properties_for, resolve_field};
 use crate::generate::State;
-use crate::hatch::{hatch_lines, hatch_patterns};
 use crate::model::{Drawing, Sheet};
 use crate::paint::{note_items, table_items};
 use crate::projection::{BREAK, CUT, HIDDEN, OUTLINE, SMOOTH, VISIBLE};
@@ -21,6 +20,7 @@ fn layer_of(kind: &str) -> &'static str {
         SMOOTH => "VIEW_TANGENT",
         BREAK => "VIEW_BREAK",
         CUT => "VIEW_SECTION",
+        crate::threads::THREAD | crate::threads::THREAD_HIDDEN => "VIEW_THREAD",
         _ => "VIEW_VISIBLE",
     }
 }
@@ -108,7 +108,14 @@ pub fn sheet_dxf(
         // (what a broken-out section covers is not drawn under it)
         let covered = crate::fx::covered_lines(sheet, view, state);
         let drawn = covered.as_deref().unwrap_or(&projection.lines);
+        let look = crate::viewstyle::ViewStyle::of(view);
         for line in drawn {
+            // (threads the view leaves out on paper are left out of the DXF too)
+            let thread = [crate::threads::THREAD, crate::threads::THREAD_HIDDEN]
+                .contains(&line.kind.as_str());
+            if thread && !look.draws_threads() {
+                continue;
+            }
             let layer = layer_of(&line.kind);
             let pts: Vec<[f64; 2]> = line
                 .points
@@ -121,17 +128,25 @@ pub fn sheet_dxf(
         }
         // A DXF has no fills here, so hatching goes out as the lines it is made of, on its own
         // layer to be turned off easily.
-        let loops: Vec<Vec<(f64, f64)>> = projection
-            .of_kind(CUT)
-            .iter()
-            .map(|l| l.points.clone())
-            .collect();
-        let patterns = hatch_patterns();
-        if let (false, Some(pattern)) = (loops.is_empty(), patterns.get(&projection.hatch)) {
-            for (a, b) in hatch_lines(&loops, pattern) {
+        // (each cut region with its own pattern, angle and spacing: `crate::viewstyle`; a dot
+        // goes out as a short line along its run)
+        // (as before: no hatching where no pattern was resolved when the view was drawn)
+        let resolved = !projection.hatch.is_empty() || !view.hatch_pattern.is_empty();
+        for f in crate::viewstyle::fills(view, projection)
+            .into_iter()
+            .filter(|_| resolved)
+        {
+            for (a, b) in &f.lines {
                 out.line(
                     [view.x + a.0, view.y + a.1],
                     [view.x + b.0, view.y + b.1],
+                    "VIEW_HATCH",
+                );
+            }
+            for p in &f.dots {
+                out.line(
+                    [view.x + p.0 - 0.1, view.y + p.1],
+                    [view.x + p.0 + 0.1, view.y + p.1],
                     "VIEW_HATCH",
                 );
             }
@@ -186,7 +201,9 @@ pub fn sheet_dxf(
             continue;
         };
         if note.whole_in_dxf() {
-            put(&mut out, note_items(doc, sheet, state, note));
+            // (a formatted note's fields are filled in from the title block's values)
+            let note = crate::richnote::with_fields(note, &values);
+            put(&mut out, note_items(doc, sheet, state, &note));
             continue;
         }
         if note.points.is_empty() || note.points[0].len() < 2 {

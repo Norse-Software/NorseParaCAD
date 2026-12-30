@@ -150,7 +150,42 @@ fn cancel(h: &mut Harness<'static, App>) {
     h.run_steps(3);
 }
 
+/// Bring a control of the dialog into sight: in a short view the fields of a tall dialog (the
+/// weld) scroll, and one under the fold is not drawn at all, so the wheel goes down over the
+/// dialog until it is there; then it is scrolled into sight and left to come to rest.
+fn bring(h: &mut Harness<'static, App>, role: egui::accesskit::Role, label: &str) {
+    let window = egui::Id::new(sf_gui::featureui::DIALOG_WINDOW);
+    for _ in 0..60 {
+        if h.query_by_role_and_label(role, label).is_some() {
+            break;
+        }
+        if let Some(w) = h.ctx.memory(|m| m.area_rect(window)) {
+            h.hover_at(w.center());
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -60.0),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+            });
+        }
+        h.run_steps(2);
+    }
+    h.get_by_role_and_label(role, label).scroll_to_me();
+    let mut last = h.get_by_role_and_label(role, label).rect();
+    let mut still = 0;
+    for _ in 0..80 {
+        h.step();
+        let now = h.get_by_role_and_label(role, label).rect();
+        still = if now == last { still + 1 } else { 0 };
+        if still >= 8 {
+            break;
+        }
+        last = now;
+    }
+}
+
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    bring(h, egui::accesskit::Role::TextInput, label);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -165,6 +200,7 @@ fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
 }
 
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    bring(h, egui::accesskit::Role::ComboBox, list);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -176,6 +212,7 @@ fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
 }
 
 fn tick(h: &mut Harness<'static, App>, label: &str) {
+    bring(h, egui::accesskit::Role::CheckBox, label);
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
         .click();
     h.run_steps(3);
@@ -191,7 +228,9 @@ fn tab(name: &str) -> usize {
 fn button(h: &mut Harness<'static, App>, tab_name: &str, label: &str) {
     h.state_mut().shell.ribbon_tab = tab(tab_name);
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -745,9 +784,10 @@ fn the_frame_window_lists_flat_and_3d_sketches_and_builds_along_a_3d_line() {
         .map(|f| f.name.clone())
         .collect();
     assert_eq!(names.len(), 2, "{names:?}");
+    // (right of the tree: the window opens at either side of the view)
     for n in &names {
         assert!(
-            h.query_all_by_label(n).any(|x| x.rect().left() > 1000.0),
+            h.query_all_by_label(n).any(|x| x.rect().left() > 300.0),
             "{n} is in the list"
         );
     }
@@ -755,7 +795,7 @@ fn the_frame_window_lists_flat_and_3d_sketches_and_builds_along_a_3d_line() {
     // (the entry in the open list, not the row of the tree on the left)
     let entry = h
         .get_all_by_label(&names[0])
-        .rfind(|n| n.rect().left() > 1000.0)
+        .rfind(|n| n.rect().left() > 300.0)
         .unwrap();
     entry.click();
     h.run_steps(3);
@@ -764,7 +804,7 @@ fn the_frame_window_lists_flat_and_3d_sketches_and_builds_along_a_3d_line() {
         .click();
     h.run_steps(3);
     h.get_all_by_label(&names[1])
-        .rfind(|n| n.rect().left() > 1000.0)
+        .rfind(|n| n.rect().left() > 300.0)
         .unwrap()
         .click();
     h.run_steps(3);

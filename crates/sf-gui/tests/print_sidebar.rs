@@ -194,10 +194,7 @@ fn the_sidebar_is_shown_only_on_the_print_tab_and_the_model_panel_makes_room_for
     }
     let mut sorted = tops.clone();
     sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
-    assert_eq!(
-        tops, sorted,
-        "Printer, Filaments, Objects, Settings, Plates, Layers"
-    );
+    assert_eq!(tops, sorted, "Printer, Filaments, Objects, Settings");
     // another ribbon tab: the sidebar goes, the Model panel comes back
     h.state_mut().shell.ribbon_tab = 1;
     h.run_steps(5);
@@ -283,14 +280,13 @@ fn no_floating_print_window_is_left() {
 #[test]
 fn each_section_opens_and_closes_with_the_mouse_and_is_remembered_in_the_settings_file() {
     let mut h = standard();
-    // at first: Printer, Filaments, Objects and Settings open, Plates and Layers shut
+    // at first: Printer, Filaments, Objects and Settings open (Layers moved to the right-hand
+    // panel, printright.rs; Plates is the strip over the 3D view)
     for (name, open) in [
         ("Printer", true),
         ("Filaments", true),
         ("Objects", true),
         ("Settings", true),
-        ("Plates", false),
-        ("Layers", false),
     ] {
         assert_eq!(
             h.state().shell.settings_sections.print_is_open(name),
@@ -319,15 +315,6 @@ fn each_section_opens_and_closes_with_the_mouse_and_is_remembered_in_the_setting
         assert!(h.state().shell.settings_sections.print_is_open(name));
         assert!(has(&h, role, label), "{name} open again: {label}");
     }
-    // the two that wait for other changes open as well
-    for name in ["Plates", "Layers"] {
-        reach_header(&mut h, name).click();
-        h.run_steps(4);
-        assert!(
-            h.state().shell.settings_sections.print_is_open(name),
-            "{name}"
-        );
-    }
     // shut one, pick the Colour tab: both are in the file, and a new window reads them back
     reach_header(&mut h, "Filaments").click();
     h.run_steps(4);
@@ -339,7 +326,7 @@ fn each_section_opens_and_closes_with_the_mouse_and_is_remembered_in_the_setting
     let v: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(v["print_sidebar"]["sections"]["Filaments"], json!(false));
     assert_eq!(v["print_sidebar"]["sections"]["Objects"], json!(true));
-    assert_eq!(v["print_sidebar"]["sections"]["Plates"], json!(true));
+    assert!(v["print_sidebar"]["sections"].get("Plates").is_none());
     assert_eq!(v["print_sidebar"]["tab"], json!("Colour"));
     let loaded = sf_gui::settings::Settings::load(&path);
     assert_eq!(loaded, s);
@@ -363,6 +350,7 @@ fn each_section_opens_and_closes_with_the_mouse_and_is_remembered_in_the_setting
     .unwrap();
     let l = sf_gui::settings::Settings::load(&path);
     assert!(!l.sections.print_is_open("Objects"));
+    // (a name that is no section any more: false, and nothing is made of it)
     assert!(!l.sections.print_is_open("Layers"));
     assert!(l.sections.print_is_open("Printer"));
     assert_eq!(l.sections.print_tab(), "Placement");
@@ -724,8 +712,10 @@ fn controls(h: &Harness<'static, App>) -> Vec<(Role, String, egui::Rect)> {
             let r = n.rect();
             let label = n.accesskit_node().label().unwrap_or_default();
             // ("Show plate N" belongs to the plate strip over the 3D view, not to the sidebar)
+            // ("What is this?" is the help button of the status bar, not a control of the sidebar)
             if label.starts_with("Show plate")
                 || label.starts_with("Add plate")
+                || label == "What is this?"
                 || h.ctx.layer_id_at(r.center()).is_some_and(|l| {
                     let id = format!("{:?}", l.id);
                     // (the toolbar and its card are over the 3D view too, printtools.rs)
@@ -807,7 +797,7 @@ fn assert_all_within_reach(h: &mut Harness<'static, App>, what: &str) {
             let layer = h.ctx.layer_id_at(r.center());
             let strip = layer.is_some_and(|l| format!("{:?}", l.id).contains("print_plates"));
             assert!(
-                layer.map(|l| l.order) == Some(egui::Order::Background) || strip,
+                layer == Some(egui::LayerId::background()) || strip,
                 "{what}: {label:?} is covered by {layer:?}"
             );
         }
@@ -820,16 +810,20 @@ fn assert_all_within_reach(h: &mut Harness<'static, App>, what: &str) {
     }
     for n in all {
         let r = n.rect();
-        // (what lies in a layer over the panel, the plate strip, is not the sidebar's)
+        // (what lies in a layer over the panel, the plate strip, is not the sidebar's; the
+        // Print tab's cards are in the background order too, under the windows, so it is any
+        // layer but the panels' own; nor is what lies below the sidebar: the status line,
+        // whose text starts after its mark, inside the sidebar's width)
         let over = h
             .ctx
             .layer_id_at(r.center())
-            .is_some_and(|l| l.order != egui::Order::Background);
+            .is_some_and(|l| l != egui::LayerId::background());
         if wide
             && !over
             && r.left() >= s.left() - 1.0
             && r.left() < s.right()
             && r.top() >= view(h).top() - 1.0
+            && r.top() < s.bottom()
             && h.state()
                 .shell
                 .viewport_rects
@@ -839,7 +833,7 @@ fn assert_all_within_reach(h: &mut Harness<'static, App>, what: &str) {
             assert!(
                 r.right() <= s.right() + 1.0 && r.left() >= s.left() - 1.0,
                 "{what}: the text {:?} sticks out of the sidebar: {r:?} {s:?}",
-                n.accesskit_node().label()
+                n.accesskit_node().label().or(n.accesskit_node().value())
             );
         }
     }

@@ -475,7 +475,8 @@ fn the_regrouped_sketch_tab_has_the_dimension_tools_under_dimension_and_every_mo
             "Show Grid",
             "Snap to Grid",
             "Free Colour",
-            "Auto-constrain"
+            "Auto-constrain",
+            "Show Formulas"
         ]
     );
     // the large buttons: Project Geometry is one, as in common parametric CAD
@@ -511,10 +512,11 @@ fn the_regrouped_sketch_tab_has_the_dimension_tools_under_dimension_and_every_mo
             "{entry}: the list closed"
         );
     }
-    // Diameter is grey without a circle, as its button was
+    // Diameter can be pressed without a circle: since BUG-35 it then waits for the circle to be
+    // clicked (it was grey before)
     press(&mut h, "Dimension menu");
     assert!(
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Diameter")
+        !h.get_by_role_and_label(egui::accesskit::Role::Button, "Diameter")
             .accesskit_node()
             .is_disabled()
     );

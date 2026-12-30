@@ -4,11 +4,15 @@
 //! the surface every front end uses, and the other crates add commands to it.
 
 pub mod appearances;
+pub mod batch;
+pub mod cmdsearch;
 pub mod command;
 pub mod credits;
 pub mod expr;
+pub mod extra;
 pub mod format;
 pub mod host;
+pub mod look;
 pub mod macros;
 pub mod materials;
 mod materials_data;
@@ -17,8 +21,10 @@ pub mod names;
 pub mod paramlink;
 pub mod params;
 pub mod progress;
+pub mod properties;
 pub mod session;
 pub mod track;
+pub mod units;
 
 /// The product name, as shown to users. Written exactly like this everywhere.
 pub const APP_NAME: &str = names::APP_NAME;

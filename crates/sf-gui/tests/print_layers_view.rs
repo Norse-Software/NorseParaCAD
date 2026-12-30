@@ -212,6 +212,7 @@ fn the_cut_face_has_the_projected_footprint_and_the_ghost_is_above_the_layer_and
     );
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off
     h.get_by_role_and_label(Role::CheckBox, "Show Print (preview)")
         .click();
     h.run_steps(3);
@@ -231,6 +232,15 @@ fn the_cut_face_has_the_projected_footprint_and_the_ghost_is_above_the_layer_and
     });
     h.run_steps(8);
     assert!(h.state().shell.docs[0].bed_shown(), "the bed stays");
+    // closer to the box: the Print tab frames the whole build volume under its strip and clear
+    // of the navigation cube (6e3d58a), and the box is then too small in it to count the solid
+    // side under the layer; a camera set by hand is not framed again
+    {
+        let cam = &mut h.state_mut().shell.docs[0].camera;
+        cam.target = [100.0, 128.0, 10.0];
+        cam.distance *= 0.4;
+    }
+    h.run_steps(5);
 
     // ---- the layer at height 10 -----------------------------------------------------------
     h.state_mut().shell.print_layers_goto(50);
@@ -362,6 +372,52 @@ fn the_cut_face_has_the_projected_footprint_and_the_ghost_is_above_the_layer_and
     h.run_steps(8);
     let top_without = shot(&mut h);
     save(&[("top-ghost", &top_with), ("top-plain", &top_without)]);
+    // the top layer's picture is steady: the cut face and the solid top face are not both drawn
+    // at the same height (z-fighting shows as a mix of light and red triangles)
+    for (what, s) in [("with ghost", &top_with), ("plain", &top_without)] {
+        let pts: Vec<(f64, f64)> = corners(20.0, 20.0)
+            .into_iter()
+            .map(|c| screen(&h, s, c))
+            .collect();
+        let poly = hull(pts);
+        let n = poly.len() as f64;
+        let (cx, cy) = (
+            poly.iter().map(|p| p.0).sum::<f64>() / n,
+            poly.iter().map(|p| p.1).sum::<f64>() / n,
+        );
+        let small: Vec<(f64, f64)> = poly
+            .iter()
+            .map(|p| (cx + 0.8 * (p.0 - cx), cy + 0.8 * (p.1 - cy)))
+            .collect();
+        let mut v: Vec<[i32; 3]> = Vec::new();
+        for y in 0..s.h {
+            for x in 0..s.w {
+                if inside(&small, (f64::from(x) + 0.5, f64::from(y) + 0.5)) {
+                    v.push(s.rgb(x, y));
+                }
+            }
+        }
+        assert!(
+            v.len() > 500,
+            "{what}: only {} pixels of the top face",
+            v.len()
+        );
+        for c in 0..3 {
+            let m = v.iter().map(|p| f64::from(p[c])).sum::<f64>() / v.len() as f64;
+            let var = v.iter().map(|p| (f64::from(p[c]) - m).powi(2)).sum::<f64>() / v.len() as f64;
+            assert!(
+                var < 4.0,
+                "{what}: the top layer's face is not steady (channel {c}: variance {var:.1}, z-fighting)"
+            );
+        }
+        // and it is the light cut face, not the red body
+        let m0 = v.iter().map(|p| f64::from(p[0])).sum::<f64>() / v.len() as f64;
+        let m1 = v.iter().map(|p| f64::from(p[1])).sum::<f64>() / v.len() as f64;
+        assert!(
+            m1 > 100.0 && m0 - m1 < 120.0,
+            "{what}: the face is not the light cut face ({m0:.0},{m1:.0})"
+        );
+    }
     let same = differing(&top_with, &top_without);
     assert!(
         same.len() < 20,

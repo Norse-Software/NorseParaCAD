@@ -81,8 +81,15 @@ pub struct Doc {
     /// The camera the program framed the view with and the view's size then, while nobody has
     /// moved it since: when the view's size changes (the window settles after a new tab's first
     /// picture, the person resizes it) such a camera is framed again for the new size. A camera
-    /// that was turned, zoomed or set by a button is left alone.
-    pub auto_fit: Option<(OrbitCamera, (u32, u32))>,
+    /// that was turned, zoomed or set by a button is left alone. The box it was framed round is
+    /// kept too: when the model grows out of it while nobody has moved the camera (a part made
+    /// from the catalogue whose full scene arrives after the first frame, a body an agent adds
+    /// while the tab is open), it is framed again, however little it grew (`autofit.rs`).
+    pub auto_fit: Option<crate::autofit::Framed>,
+    /// The model became much bigger or smaller with the last scene (`apply_scene`): the view
+    /// decides whether to frame it again (`autofit::after_change`: always for a camera the
+    /// program framed, for one the person moved only when the model runs out of the view).
+    pub changed_much: bool,
     pub dirty: bool,
     pub comment: String,
     /// Counts up each time a scene from the session replaced the bodies.
@@ -134,15 +141,31 @@ pub struct Doc {
     pub selected_feature: Option<i64>,
     /// The cut through the model that is shown, if any.
     pub section: Option<sf_viewport::Section>,
+    /// The planes after the first, the caps and what is left whole (`sectionstyleui`).
+    pub cut_more: crate::sectionstyleui::CutMore,
     /// The points of the measurement being made: none, one, or two.
     pub measure: Vec<[f64; 3]>,
+    /// What the measurement being made picked (a corner, an edge, a face) and what it came to.
+    pub measured: crate::measureui::Measured,
+    /// The unit the document shows its lengths in (`document.set_units`).
+    pub units: sf_core::units::LengthUnit,
+    /// The unit it shows its angles in (the second part of the document's `units`).
+    pub angle: sf_core::units::AngleUnit,
     /// The sculpts of the part: the skins the view shows in place of the bodies they hang on.
     pub sculpts: Vec<sf_bridge::sculpt::SculptView>,
+    /// The crease passes of the skins, kept from one scene to the next (a scene after a brush
+    /// stroke works out only what moved).
+    pub skins: crate::sculptview::SkinCache,
     /// Finished sketches drawn dashed in the 3D view, and the eyes of the tree.
     pub sketch3d: crate::sketch3d::Sketch3d,
 }
 
 impl Doc {
+    /// The units the document shows its values in.
+    pub fn system(&self) -> sf_core::units::UnitSystem {
+        sf_core::units::UnitSystem::new(self.units, self.angle)
+    }
+
     /// The title with what matters about the document's life: its state when it is past Draft
     /// and a note when edits are refused.
     pub fn tagged(&self) -> String {
@@ -203,6 +226,7 @@ impl Doc {
             camera: OrbitCamera::default(),
             fitted: false,
             auto_fit: None,
+            changed_much: false,
             dirty: true,
             comment: String::new(),
             scene_gen: 0,
@@ -229,8 +253,13 @@ impl Doc {
             appearance: String::new(),
             selected_feature: None,
             section: None,
+            cut_more: Default::default(),
             measure: Vec::new(),
+            measured: Default::default(),
+            units: Default::default(),
+            angle: Default::default(),
             sculpts: Vec::new(),
+            skins: Default::default(),
             sketch3d: crate::sketch3d::Sketch3d::default(),
         }
     }
@@ -292,9 +321,12 @@ impl Doc {
         } else {
             Kind::Part
         };
+        // (the meshes of the skin bodies are written again into the next scene's skins)
+        self.skins.recycle(&mut self.bodies);
         self.bodies = scene.bodies;
         self.sculpts = scene.sculpts;
-        crate::sculptview::show_skins(&mut self.bodies, &self.sculpts);
+        let given = sf_core::materials::colour_of(&scene.material, &scene.appearance);
+        crate::sculptview::show_skins_kept(&mut self.bodies, &self.sculpts, given, &mut self.skins);
         self.reapply_plate();
         // a view that is shown pulled apart stays so when the session builds again
         if !self.explosion.is_empty() {
@@ -307,7 +339,7 @@ impl Doc {
         // the model became much bigger or smaller: see all of it again
         let after = radius(self.bounds);
         if before == 0.0 || (after > before * 1.15 || after < before * 0.6) {
-            self.fitted = false;
+            self.changed_much = true;
         }
         let root = self
             .title
@@ -325,6 +357,16 @@ impl Doc {
         self.appearance = scene.appearance;
         if scene.kind == sf_core::model::DocKind::Part && self.session {
             self.nodes = feature_nodes(&root, &self.features, self.rollback);
+            // (a part with no body yet is drawn with its origin planes: they are not hidden)
+            if self.bodies.is_empty() {
+                for n in self
+                    .nodes
+                    .iter_mut()
+                    .filter(|n| n.icon == "plane" && n.depth == 2)
+                {
+                    n.label = n.label.trim_end_matches(" (hidden)").to_owned();
+                }
+            }
             let names: Vec<&str> = self.sculpts.iter().map(|s| s.name.as_str()).collect();
             add_sculpt_nodes(&mut self.nodes, &names);
         } else {
@@ -466,8 +508,11 @@ impl Doc {
     }
 
     /// A place on a selected face or edge, to name it to the session by position.
+    /// None on a reference mesh: a place on one would be taken for the nearest face of a solid.
     pub fn element_point(&self) -> Option<[f64; 3]> {
-        self.point_of(self.selected?)
+        self.selected
+            .filter(|(b, _)| !sf_bridge::meshes::is_mesh(*b))
+            .and_then(|s| self.point_of(s))
     }
 
     /// A place on a face or an edge, to name it to the session by position.
@@ -566,9 +611,10 @@ impl Doc {
         matches!(self.selected, Some((_, Some(Element::Edge(_)))))
     }
 
-    /// Whether a face is the selection.
+    /// Whether a face of a solid is the selection.
     pub fn face_selected(&self) -> bool {
-        matches!(self.selected, Some((_, Some(Element::Face(_)))))
+        matches!(self.selected, Some((b, Some(Element::Face(_))))
+            if !sf_bridge::meshes::is_mesh(b))
     }
 
     /// The first thing under a ray among the bodies that are shown.
@@ -625,6 +671,13 @@ impl Doc {
             position: (lo[0] + hi[0]) / 2.0,
             keep_below: true,
         })
+    }
+
+    /// The bodies that are solids: what a feature can work on (not the reference meshes).
+    pub fn solids(&self) -> impl Iterator<Item = &Body> {
+        self.bodies
+            .iter()
+            .filter(|b| !sf_bridge::meshes::is_mesh(b.id))
     }
 
     pub fn body(&self, id: u32) -> Option<&Body> {
@@ -701,7 +754,7 @@ impl Doc {
     fn points_where(&self, f: fn(&Element) -> bool) -> Vec<[f64; 3]> {
         self.selected_set()
             .into_iter()
-            .filter(|(_, e)| e.as_ref().is_some_and(f))
+            .filter(|(b, e)| e.as_ref().is_some_and(f) && !sf_bridge::meshes::is_mesh(*b))
             .filter_map(|s| self.point_of(s))
             .collect()
     }
@@ -764,9 +817,13 @@ impl Doc {
         rows.push(("Triangles".into(), b.triangle_count().to_string()));
         if let Some((lo, hi)) = b.bounds() {
             for (i, axis) in ["X", "Y", "Z"].iter().enumerate() {
-                rows.push((format!("Size {axis}"), format!("{:.2} mm", hi[i] - lo[i])));
+                rows.push((
+                    format!("Size {axis}"),
+                    sf_core::units::length(hi[i] - lo[i], self.units),
+                ));
             }
         }
+        rows.extend(crate::meshui::rows(self, body));
         rows.push(("Colour".into(), format!("{:?}", b.colour)));
         rows
     }
@@ -873,7 +930,7 @@ fn feature_icon(kind: &str) -> &'static str {
         "emboss" => "emboss",
         "scale" => "scale",
         "bend_body" => "bend",
-        "derived" => "import",
+        "derived" | "mesh" => "import",
         "face_edit" => "face_move",
         "mirror" => "mirror",
         "work_axis" => "work_axis",

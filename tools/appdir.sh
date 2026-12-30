@@ -139,6 +139,8 @@ cat > "$app/usr/share/vulkan/icd.d/lvp_icd.json" <<'JSON'
 }
 JSON
 fi
+# the examples the start screen shows
+bash tools/pack-examples.sh "$app"
 # DejaVu Sans: Arch keeps it in TTF/, Debian and Ubuntu in truetype/dejavu/
 for f in /usr/share/fonts/TTF/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf; do
     [ -f "$f" ] && { cp "$f" "$app/usr/share/fonts/"; break; }
@@ -214,7 +216,7 @@ id=no.norsesoftware.norseparacad
 cat > "$app/$id.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=Norse ParaCAD
+Name=ParaCAD
 GenericName=Parametric CAD
 Comment=Parametric 3D design for parts, assemblies, drawings and print preparation
 Exec=norseparacad %F

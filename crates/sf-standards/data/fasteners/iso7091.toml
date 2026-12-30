@@ -1,0 +1,42 @@
+# Plain washer, normal series, product grade C: a larger hole than ISO 7089 (d1 minimum),
+# the same outside (d2 maximum) and thickness (h nominal). First choice sizes.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# A row marked "cross-checked" was compared, column by column as its `checked` says, with an
+# independent openly licensed table (`xcheck-open-tables` in sources.toml); nothing was copied
+# from it. No row has been compared with the document by a person (docs/CATALOGUE-DATA.md).
+id = "iso7091"
+name = "Flat washer, product grade C"
+standard = "ISO 7091"
+group = "Washers"
+lengths = "none"
+aliases = ["DIN 126", "plain washer", "black washer"]
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter of the bolt" },
+  { name = "d1", unit = "mm", what = "hole (minimum)" },
+  { name = "d2", unit = "mm", what = "outside diameter (maximum)" },
+  { name = "h", unit = "mm", what = "thickness (nominal)" },
+]
+
+rows = [
+  { size = "M1.6", d = 1.6, d1 = 1.8, d2 = 4.0, h = 0.3, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M2", d = 2.0, d1 = 2.4, d2 = 5.0, h = 0.3, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M2.5", d = 2.5, d1 = 2.9, d2 = 6.0, h = 0.5, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M3", d = 3.0, d1 = 3.4, d2 = 7.0, h = 0.5, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M4", d = 4.0, d1 = 4.5, d2 = 9.0, h = 0.8, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M5", d = 5.0, d1 = 5.5, d2 = 10.0, h = 1.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M6", d = 6.0, d1 = 6.6, d2 = 12.0, h = 1.6, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M8", d = 8.0, d1 = 9.0, d2 = 16.0, h = 1.6, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M10", d = 10.0, d1 = 11.0, d2 = 20.0, h = 2.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M12", d = 12.0, d1 = 13.5, d2 = 24.0, h = 2.5, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M16", d = 16.0, d1 = 17.5, d2 = 30.0, h = 3.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M20", d = 20.0, d1 = 22.0, d2 = 37.0, h = 3.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M24", d = 24.0, d1 = 26.0, d2 = 44.0, h = 4.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M30", d = 30.0, d1 = 33.0, d2 = 56.0, h = 4.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M36", d = 36.0, d1 = 39.0, d2 = 66.0, h = 5.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M42", d = 42.0, d1 = 45.0, d2 = 78.0, h = 8.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M48", d = 48.0, d1 = 52.0, d2 = 92.0, h = 8.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M56", d = 56.0, d1 = 62.0, d2 = 105.0, h = 10.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+  { size = "M64", d = 64.0, d1 = 70.0, d2 = 115.0, h = 10.0, source = ["iso7091", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: d1, d2, h agree with xcheck-open-tables (h there is the maximum)" },
+]

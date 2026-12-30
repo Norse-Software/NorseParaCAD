@@ -1,0 +1,50 @@
+# Maintainer: Norse Software
+#
+# Norse ParaCAD for Arch. This package holds the same tested program as the AppImage: it is unpacked, not
+# built again, because the program needs its own OpenCASCADE and Netgen (patched, see docs/BUILDING-RELEASES.md).
+# Do not run makepkg here by hand: tools/arch-package.sh fills in the version, the file and its sum.
+#
+# Everything of the program is in /usr/lib/norseparacad, so its libraries never meet those of the system. The
+# program finds them, Netgen and the examples beside itself; /usr/bin/norseparacad is a link into it.
+pkgname=norse-paracad
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
+pkgdesc='Parametric 3D design for parts, assemblies, drawings and print preparation'
+arch=('x86_64')
+url='https://github.com/Norse-Software'
+# MIT is the program; the others are the bundled libraries and fonts (the texts are in the package)
+license=('MIT' 'LGPL-2.1-only' 'Apache-2.0' 'BSD-2-Clause' 'BSD-3-Clause' 'OFL-1.1')
+depends=('gcc-libs' 'glibc' 'hicolor-icon-theme' 'libx11' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'ttf-dejavu'
+         'vulkan-driver' 'vulkan-icd-loader' 'wayland' 'zlib')
+optdepends=('vulkan-swrast: a software picture when the graphics card has no driver'
+            'xdg-utils: open links and folders')
+# the bytes that were tested are the bytes that are installed
+options=('!strip' '!debug' '!lto')
+source=('@APPIMAGE@')
+noextract=('@APPIMAGE@')
+sha256sums=('@SHA256@')
+
+prepare() {
+  chmod +x '@APPIMAGE@'
+  "./@APPIMAGE@" --appimage-extract >/dev/null
+}
+
+package() {
+  local from="$srcdir/squashfs-root/usr" to="$pkgdir/usr/lib/norseparacad" f
+  install -Dm755 "$from/bin/norseparacad" "$to/bin/norseparacad"
+  for f in "$from"/lib/*.so*; do install -Dm755 "$f" "$to/lib/${f##*/}"; done
+  install -d "$to/share/norseparacad"
+  cp -r --no-preserve=mode,ownership "$from/share/norseparacad/examples" "$to/share/norseparacad/"
+  install -d "$pkgdir/usr/bin"
+  ln -s ../lib/norseparacad/bin/norseparacad "$pkgdir/usr/bin/norseparacad"
+  # the full path: a leftover copy in ~/.local/bin must not be started from the menu
+  install -Dm644 "$from/share/applications/no.norsesoftware.norseparacad.desktop" \
+    "$pkgdir/usr/share/applications/no.norsesoftware.norseparacad.desktop"
+  sed -i -e 's|^Exec=norseparacad|Exec=/usr/bin/norseparacad|' -e '/^X-AppImage-/d' \
+    "$pkgdir/usr/share/applications/no.norsesoftware.norseparacad.desktop"
+  install -d "$pkgdir/usr/share/icons" "$pkgdir/usr/share/licenses"
+  cp -r --no-preserve=mode,ownership "$from/share/icons/hicolor" "$pkgdir/usr/share/icons/"
+  cp -r --no-preserve=mode,ownership "$from/share/licenses" "$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 "$from/share/norseparacad/70-norseparacad-spacemouse.rules" \
+    "$pkgdir/usr/lib/udev/rules.d/70-norseparacad-spacemouse.rules"
+}

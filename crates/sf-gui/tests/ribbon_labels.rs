@@ -203,3 +203,65 @@ fn a_wide_window_gives_work_features_more_air_before_pattern() {
         "in a 2600 point window the air is {air}"
     );
 }
+
+/// Run 4 polish: every caption of a tab is on one line, also under a group of small buttons only
+/// (Pattern was 6 points higher than the rest), and the arrow of a large button's drop-down lies
+/// inside its button, right of its middle (after the last line of the text, not in the corner
+/// over the end of a second line).
+#[test]
+fn the_captions_of_a_tab_are_on_one_line_and_each_arrow_follows_its_text() {
+    let mut h = window(Kind::Part, 1.0, false);
+    let tabs = ribbon::tabs_now(false, false);
+    for (i, tab) in tabs.iter().enumerate() {
+        h.state_mut().shell.ribbon_tab = i;
+        h.run_steps(5);
+        let ribbon_rect = h.state().shell.ribbon_rect;
+        let in_ribbon =
+            |r: &egui::Rect| r.min.y > ribbon_rect.min.y && r.min.y < ribbon_rect.max.y + 40.0;
+        let groups = ribbon::edition_groups(tab, h.state().shell.edition);
+        let tops: Vec<f32> = groups
+            .iter()
+            .filter_map(|g| {
+                h.query_all_by_role_and_label(egui::accesskit::Role::Label, g.name)
+                    .map(|n| n.rect())
+                    .find(in_ribbon)
+                    .map(|r| r.min.y)
+            })
+            .collect();
+        assert!(!tops.is_empty(), "{tab}");
+        for t in &tops {
+            assert!((t - tops[0]).abs() < 0.5, "{tab}: captions at {tops:?}");
+        }
+        for g in &groups {
+            for it in g
+                .items
+                .iter()
+                .filter(|i| i.large && !ribbon::drops(i).is_empty())
+            {
+                let name = it.label.replace('\n', " ");
+                let Some(b) = h
+                    .query_all_by_role_and_label(egui::accesskit::Role::Button, &name)
+                    .map(|n| n.rect())
+                    .find(in_ribbon)
+                else {
+                    continue;
+                };
+                let a = h
+                    .get_by_role_and_label(egui::accesskit::Role::Button, &format!("{name} menu"))
+                    .rect();
+                assert!(
+                    b.contains_rect(a),
+                    "{tab} / {name}: arrow {a:?} outside {b:?}"
+                );
+                assert!(
+                    a.center().x > b.center().x,
+                    "{tab} / {name}: arrow {a:?} in {b:?}"
+                );
+                assert!(
+                    a.center().y > b.top() + 26.0,
+                    "{tab} / {name}: under the icon"
+                );
+            }
+        }
+    }
+}

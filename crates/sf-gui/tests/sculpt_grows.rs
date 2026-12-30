@@ -181,3 +181,49 @@ fn an_extrude_from_the_dialog_defaults_on_top_of_a_sculpted_plate_is_covered_by_
     assert!(s.error.is_none(), "{:?}", s.error);
     assert!(longest_edge(&h) < 2.0 * 60.0 / 24.0);
 }
+
+/// BUG-12, seen from the window: a wing made as a new body that pokes into the sculpted plate is
+/// under the same skin, and the window draws the wing's own faces and edges no more (they would
+/// show inside the skin and through it).
+#[test]
+fn a_wing_poking_into_the_sculpted_plate_is_drawn_only_as_the_common_skin() {
+    let mut h = plate();
+    call(
+        &h,
+        "feature.add_primitive",
+        json!({"kind": "box", "a": 40, "b": 10, "c": 6, "origin": [50, 15, 12], "operation": "new"}),
+    );
+    settle(&mut h, "the wing", |a| a.shell.docs[0].bodies.len() == 2);
+    let r = call(
+        &h,
+        "sculpt.create",
+        json!({"name": "skin", "frame": {"kind": "body"}, "resolution": 24}),
+    );
+    assert_eq!(r["covers"].as_array().map(Vec::len), Some(2), "{r}");
+    settle(&mut h, "the skin", |a| !a.shell.docs[0].sculpts.is_empty());
+    h.run_steps(5);
+    let d = &h.state().shell.docs[0];
+    assert_eq!(d.sculpts[0].covers.len(), 2);
+    let names: Vec<&str> = d.bodies.iter().map(|b| b.name.as_str()).collect();
+    assert_eq!(d.bodies.len(), 2, "both bodies stay in the list: {names:?}");
+    // the one the skin hangs on is the skin (one mesh), the other draws nothing
+    let skin = d.sculpts[0].body.clone().unwrap();
+    for b in &d.bodies {
+        if b.name == skin {
+            assert_eq!(b.faces.len(), 1, "the skin");
+        } else {
+            assert!(
+                b.faces.is_empty() && b.edges.is_empty(),
+                "{} is drawn",
+                b.name
+            );
+        }
+    }
+    // the skin reaches out to the tip of the wing
+    let right = d.sculpts[0]
+        .positions
+        .iter()
+        .map(|p| p[0])
+        .fold(f32::MIN, f32::max);
+    assert!((right - 90.0).abs() < 1e-3, "{right}");
+}

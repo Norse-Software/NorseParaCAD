@@ -20,7 +20,7 @@ use sf_core::session::Session;
 use sf_kernel::Shape;
 use sf_part::commands::{
     Expr, FaceFilter, FeatureRef, PartShape, Pick, RenderInput, feature_type, features, find,
-    render_placed, resolve_faces,
+    render_placed_in, resolve_faces,
 };
 use sf_sketch::Sketch;
 
@@ -1040,7 +1040,7 @@ fn render(session: &mut Session, i: CamRenderInput) -> CommandResult {
         "axes": false, "edges": true,
     }))
     .map_err(|e| invalid(e.to_string()))?;
-    let (mut json, _) = render_placed(&shapes, &input)?;
+    let (mut json, _) = render_placed_in(session, &shapes, &input)?;
     json["parts_drawn"] = json["bodies_drawn"].take();
     Ok(Output::new(json))
 }

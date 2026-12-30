@@ -8,7 +8,7 @@ use eframe::wgpu;
 use sf_viewport::Viewport;
 
 use crate::docs::{Doc, Kind, Sel};
-use crate::icons::{Icons, size};
+use crate::icons::{Icons, Place, size, state_of};
 use crate::ribbon::Edition;
 use crate::viewcube;
 use sf_nav::nav::{Action as NavAction, Move, Nav};
@@ -25,6 +25,8 @@ pub enum Tab {
 /// What the card holds for one document's view.
 pub struct ViewGpu {
     vp: Viewport,
+    /// The picture egui shows, and a view of it to draw into.
+    texture: wgpu::Texture,
     view: wgpu::TextureView,
     size: (u32, u32),
     id: egui::TextureId,
@@ -37,6 +39,34 @@ impl ViewGpu {
     /// The id of the view's texture in egui's renderer.
     pub fn texture_id(&self) -> egui::TextureId {
         self.id
+    }
+}
+
+/// An eye of the Model tree on a row that is not a feature.
+#[derive(Debug, Clone, PartialEq)]
+enum TreeEye {
+    /// `Origin`: its three planes together.
+    Origin,
+    /// One origin plane: 0 XY, 1 XZ, 2 YZ.
+    Plane(usize),
+    /// `Sculpts`: every sculpt.
+    Sculpts,
+    /// One sculpt, by name.
+    Sculpt(String),
+}
+
+/// Which origin row a tree node is: `Some(None)` for `Origin`, `Some(Some(k))` for its plane `k`.
+fn origin_row(n: &crate::docs::Node) -> Option<Option<usize>> {
+    if n.feature.is_some() || n.body.is_some() || n.end_mark {
+        return None;
+    }
+    match (n.depth, n.icon) {
+        (1, "point") if n.label == "Origin" => Some(None),
+        (2, "plane") => ["XY Plane", "XZ Plane", "YZ Plane"]
+            .iter()
+            .position(|p| n.label.trim_end_matches(" (hidden)") == *p)
+            .map(Some),
+        _ => None,
     }
 }
 
@@ -53,12 +83,29 @@ enum FeatureAct {
 /// How many components were checked, and the pairs that overlap: a, b and the volume.
 pub type Overlaps = (usize, Vec<(String, String, f64)>);
 
+/// Re-key a map by tab position after tabs were closed: `keep[i]` says whether tab `i` stays.
+/// The entries of closed tabs are dropped, the others move to their new position.
+fn shift_after_close<T>(map: &mut HashMap<usize, T>, keep: &[bool]) {
+    let mut new_at = Vec::with_capacity(keep.len());
+    let mut n = 0;
+    for k in keep {
+        new_at.push(k.then_some(n));
+        n += usize::from(*k);
+    }
+    *map = std::mem::take(map)
+        .into_iter()
+        .filter_map(|(i, v)| Some((new_at.get(i).copied().flatten()?, v)))
+        .collect();
+}
+
 pub struct Shell {
     pub docs: Vec<Doc>,
     pub active: usize,
     pub views: HashMap<usize, ViewGpu>,
     pub render: Option<RenderState>,
     pub status: String,
+    /// The messages said so far, with their severity (`messages.rs`).
+    pub msgs: crate::messages::Messages,
     pub ribbon_tab: usize,
     /// The document and kind the ribbon last picked a tab for (a drawing or a cutting sheet
     /// brought to the front shows the Manage tab).
@@ -67,6 +114,20 @@ pub struct Shell {
     /// finished (`None` while no sketch is open).
     pub ribbon_before_sketch: Option<usize>,
     pub dark: bool,
+    /// The look (colour pack), the layout and the link that lets an agent read and change them
+    /// (`theme`, `settingsui::look_tick`).
+    pub look: crate::theme::Look,
+    pub layout: crate::theme::Layout,
+    /// The floating layout's cards: where each is, folded or docked (kept in `gui.json`).
+    pub cards: crate::floating::Cards,
+    /// The classic layout's panels as arranged (`paneldock`, kept in `gui.json`).
+    pub panels: serde_json::Value,
+    /// The command search of the floating layout's top bar.
+    pub search: crate::cmdsearch::Search,
+    pub look_link: crate::theme::LookLink,
+    pub look_linked: bool,
+    /// The Display window and the dressing of the views (floor, shadow, reflection, sky).
+    pub display: crate::displayui::DisplayState,
     pub show_edges: bool,
     /// How the surfaces are drawn: shaded, shaded with the triangle edges over it, or the edges
     /// alone (the Wireframe button of the Sculpt and View tabs, and its key). One setting for
@@ -125,6 +186,8 @@ pub struct Shell {
     pub confirm_close: Option<String>,
     /// The window that asks what kind of document to make.
     pub new_open: bool,
+    /// The export window of the File tab (STL, 3MF, STEP) and the choices made in it.
+    pub export: crate::exportui::ExportState,
     /// The document a close was asked of, to know which one a refusal is about.
     pub(crate) closing: Option<String>,
     /// Ids of documents the session no longer has (ids are never reused). A scene still on its
@@ -132,6 +195,13 @@ pub struct Shell {
     gone: std::collections::HashSet<String>,
     /// The file dialog that is open, and what it is for.
     pub picking: Option<crate::files::Picking>,
+    /// The example cards of the start screen.
+    pub examples: crate::examples::State,
+    /// The file the person said Replace to in the file dialog, until the session has answered:
+    /// a "file is there" answer for it is sent again with `overwrite`, not asked a second time.
+    pub replace_confirmed: Option<std::path::PathBuf>,
+    /// Where the file dialog stood last and its view (`files.json` beside the settings).
+    pub file_memory: crate::filebrowser::Memory,
     /// The folder the last file was chosen in.
     pub last_folder: Option<std::path::PathBuf>,
     /// The files opened or saved last, newest first.
@@ -153,10 +223,17 @@ pub struct Shell {
     pub(crate) custom_colour: String,
     /// The Appearance window's state while it is open.
     pub surf: Option<crate::surfaceui::SurfaceUi>,
+    /// The Materials window (library of materials with look and pattern) and its state.
+    pub materials_open: bool,
+    pub materials: Option<crate::materialui::MaterialsUi>,
     /// Measuring: a click in the view is a point.
     pub measuring: bool,
+    /// The Mass Properties window (`massui`).
+    pub mass: crate::massui::MassUi,
     /// The window that sets the cut through the model.
     pub section_open: bool,
+    /// The Visual Style window and the style of the 3D view (`sectionstyleui`).
+    pub view_look: crate::sectionstyleui::ViewLook,
     /// The sketch being edited, if there is one, and the window that asks for its plane.
     pub sketch: Option<crate::sketchui::SketchEdit>,
     /// Snap to Grid and Show Grid as the person last left them in a sketch: the next sketch
@@ -164,6 +241,13 @@ pub struct Shell {
     pub sketch_grid: (bool, bool),
     /// Free Colour as the person last left it in a sketch (on at first); kept like the grid.
     pub sketch_free_colour: bool,
+    /// Format > Show Formulas, as it was last left.
+    pub sketch_formulas: bool,
+    /// Settings > Sketch: constraints are inferred while drawing (on at first).
+    pub sketch_infer: bool,
+    /// Settings > Sketch: what a new driving dimension that would over-constrain the sketch
+    /// becomes (a reference dimension at first).
+    pub sketch_if_over: crate::overconstrain::IfOver,
     /// The 3D sketch being edited in the model view.
     pub space: Option<crate::spacesketch::SpaceEdit>,
     /// The window of the feature being made or changed, and the count of previews asked for.
@@ -173,6 +257,9 @@ pub struct Shell {
     /// The keys, the windows of settings and About, and the action waiting for a key.
     pub keys: crate::shortcuts::Keys,
     pub settings_open: bool,
+    /// The ribbon as the person arranged it, and the Customize window (customize.rs).
+    pub ribbon_custom: crate::ribboncustom::RibbonCustom,
+    pub customize: crate::customize::CustomizeUi,
     /// Which sections of the Settings window are open (remembered in the settings file).
     pub settings_sections: crate::settings::Sections,
     pub about_open: bool,
@@ -183,6 +270,10 @@ pub struct Shell {
     pub scripts: Option<crate::scriptsui::ScriptsUi>,
     /// The windows about files among files and about macros.
     pub filewins: crate::filesui::FileWins,
+    /// The Project window (projectui.rs).
+    pub projectwin: Option<crate::projectui::ProjectWin>,
+    /// The Print Drawing window (printdrawing.rs).
+    pub printdrawing: Option<crate::printdrawing::PrintDrawingWin>,
     pub rule_form: Option<crate::rulesui::RuleForm>,
     /// The field of the open window that waits for a file chosen in the file dialog.
     pub(crate) browse_key: Option<String>,
@@ -196,6 +287,9 @@ pub struct Shell {
     /// What is picked in the lists of a drawing, and the tool in use on the sheet.
     pub sheet_sel: Option<crate::drawingui::SheetPick>,
     pub sheet_tool: Option<String>,
+    /// Where the plate with the pointer's place on the sheet was drawn, while a tool is on (for
+    /// tests).
+    pub sheet_pointer_plate: Option<egui::Rect>,
     /// A straight edge of a view picked with a click while no tool is on: it is shown lit and a
     /// Dimension pressed next measures it.
     pub sheet_edge: Option<crate::drawingui::SheetEdge>,
@@ -222,22 +316,39 @@ pub struct Shell {
     pub(crate) drag_note: Option<String>,
     /// The lines of the bill of materials the session last gave, and whether its window is open.
     pub bom: Option<Vec<serde_json::Value>>,
+    /// The Bill of materials window's own state: the list shown, its sort and columns.
+    pub bom_view: crate::bomui::BomView,
     /// The pairs of components that overlap, as the session last found them: a, b and the volume.
     pub overlaps: Option<Overlaps>,
+    /// The threads in their holes, and what else the same check said.
+    pub overlap_more: crate::assemblyui::OverlapMore,
     /// What is typed in the offset of a constraint in the list, until it is let go of.
     pub(crate) asm_buf: HashMap<String, String>,
     pub(crate) preview_token: u64,
     pub plane_open: bool,
+    /// The plane window was opened by Redefine Sketch Plane for this sketch: the plane chosen
+    /// moves it (`sketch.set_plane`) rather than starting a new one.
+    pub plane_for: Option<i64>,
     /// The exploded views of the assembly in front, and the one being shown.
     pub explo: crate::explodeui::ExploUi,
+    /// The Saved Views window and what each document keeps (`viewsui.rs`).
+    pub saved_views: crate::viewsui::ViewsUi,
+    /// The Look window and what each document's Look is (`lookui.rs`).
+    pub look_win: crate::lookui::LookUi,
     /// The windows and lists of patterns, copies, replaced files and joints of an assembly.
     pub ops: crate::assemblyops::AsmOps,
     /// The Drive dialog and the constraints that fight (F13.8b).
     pub asm_more: crate::asmdrive::AsmMore,
+    /// The Motion window (motion study of joints driven by laws of time).
+    pub motion: crate::motionui::MotionState,
+    /// The Bolted Connection window (`boltui.rs`).
+    pub bolts: crate::boltui::BoltState,
     /// The Part Family window (F13.7).
     pub family: Option<crate::partfamily::FamilyForm>,
     /// The Representations window of an assembly.
     pub reps: Option<crate::asmreps::RepsWin>,
+    /// The Own Catalogue window.
+    pub owncat: Option<crate::owncatalogueui::OwnCatWin>,
     /// The window of the parts catalogue, when it is open.
     pub catalogue: Option<crate::catalogueui::CatalogueUi>,
     /// The flat pattern window of a sheet-metal part.
@@ -260,6 +371,8 @@ pub struct Shell {
     pub show_print: bool,
     /// The radial quick menu on a right drag (the setting "Radial quick menu"; on by default).
     pub radial_menu: bool,
+    /// The right-click menus and what opens the radial menu (`contextmenu.rs`).
+    pub menus: crate::contextmenu::Menus,
     /// A right drag in progress that belongs to the radial quick menu.
     pub quick: Option<crate::quickmenu::Quick>,
     /// What a finished gesture chose, run when the document is free to change.
@@ -278,6 +391,14 @@ pub struct Shell {
     pub(crate) new_param: (String, String),
     /// The windows of multi-value, linked and imported parameters and of document properties.
     pub param_win: crate::paramwin::ParamWin,
+    /// The Document Properties window (types, units, expressions).
+    pub props_ui: crate::propsui::PropsUi,
+    /// The Print File window (printfileui.rs).
+    pub printfile: crate::printfileui::PrintFileUi,
+    /// The Send to Slicer window (slicerui.rs).
+    pub slicer: crate::slicerui::SlicerUi,
+    /// The Drawing Standards window (standards, styles, templates, title blocks).
+    pub dwgstd: crate::dwgstdui::DwgStdUi,
     /// Where settings are kept; `None` keeps nothing (tests).
     pub settings_path: Option<std::path::PathBuf>,
     /// Show the start page instead of a document.
@@ -303,6 +424,8 @@ pub struct Shell {
     trackball: Option<(sf_viewport::OrbitCamera, [f64; 2])>,
     /// What a click in the 3D view may pick: anything, faces, edges or bodies.
     pub select_filter: crate::selection::Filter,
+    /// Box selection and the Select other list of the 3D view.
+    pub select_more: crate::selectmore::State,
     /// What was under the pointer when the 3D view's menu was opened.
     menu_target: Option<Sel>,
     /// The central area of the window (the views and the panels beside them) and the window
@@ -310,6 +433,8 @@ pub struct Shell {
     pub central: Rect,
     /// The rectangle of the whole ribbon panel (quick-access bar, tabs and groups) last frame.
     pub ribbon_rect: Rect,
+    /// Where the ribbon's groups start (under the tabs), in the last frame.
+    pub ribbon_groups_top: f32,
     pub screen: Rect,
     /// Which of the modal dialogs (file, New, Material, Sketch plane) were open the frame before.
     pub(crate) modal_seen: [bool; 6],
@@ -318,6 +443,32 @@ pub struct Shell {
 // egui reads a texture of its own making as gamma-encoded values: plain Rgba8Unorm, which is
 // what the viewport writes when it is made for that format
 const TEXTURE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// The tip keys of the model tree's menus (for `tests/tips.rs`): a feature's, the end mark's and
+/// a body's.
+pub const TREE_TIP_KEYS: [&str; 17] = [
+    "tree:Expand",
+    "tree:Collapse",
+    "tree:Show problem",
+    "tree:Edit sketch",
+    "tree:Redefine Sketch Plane",
+    "tree:Edit",
+    "tree:Suppress",
+    "tree:Unsuppress",
+    "tree:Rename",
+    "tree:Roll back",
+    "tree:Move up",
+    "tree:Move down",
+    "tree:Delete",
+    "tree:Roll forward",
+    "tree:Hide",
+    "tree:Show",
+    "tree:Select",
+];
+
+/// The least room (points) a frame of the model is made in beside the floating layout's cards
+/// ([`Shell::view_free`]); in a view with less free room the model is framed in the whole view.
+const FRAME_LEAST: egui::Vec2 = egui::vec2(240.0, 200.0);
 
 /// A drawing device on the processor (the software Vulkan), for tests that need the 3D view
 /// really drawn without a window. None when the machine has no such device.
@@ -357,8 +508,17 @@ fn pollster_block<F: std::future::Future>(f: F) -> F::Output {
     }
 }
 
-fn background(dark: bool) -> [u8; 3] {
-    if dark { [79, 79, 82] } else { [222, 228, 238] }
+/// The flat ground of the 3D view in a look: what the offscreen pictures of the tests are
+/// cleared to, and under the gradient.
+fn background(look: crate::theme::Look, dark: bool) -> [u8; 3] {
+    crate::theme::Tokens::of_dark(look, dark).view_background()
+}
+
+/// The gradient ground of the window's 3D view in a look: top and bottom colours.
+fn ground(look: crate::theme::Look, dark: bool) -> ([u8; 3], [u8; 3]) {
+    let t = crate::theme::Tokens::of_dark(look, dark);
+    let b = |c: egui::Color32| [c.r(), c.g(), c.b()];
+    (b(t.view_top), b(t.view_bottom))
 }
 
 /// Where the view-options menu opens: under the round buttons, as the old program has it.
@@ -368,17 +528,15 @@ fn menu_anchor(view: Rect) -> Pos2 {
 
 fn standard_view(shell: &mut Shell, view: sf_render::StandardView) {
     // the shape of the view as it is drawn
-    let aspect = shell.viewport_rects.get(&shell.active).map_or(1.5, |r| {
-        f64::from(r.width()) / f64::from(r.height().max(1.0))
-    });
-    let doc = &mut shell.docs[shell.active];
+    let i = shell.active;
+    let doc = &mut shell.docs[i];
     doc.camera.look_from(view);
     // a standard view is a drawing view: parallel edges stay parallel
     doc.camera.perspective = false;
-    if let Some(b) = doc.shown_bounds() {
-        doc.camera.fit(b, aspect, 1.1);
-    }
     doc.dirty = true;
+    if let Some(b) = shell.docs[i].shown_bounds() {
+        shell.fit_view(i, b);
+    }
 }
 
 /// The next size up or down: 100, 110, 125, 150, 175, 200 per cent.
@@ -399,10 +557,19 @@ impl Shell {
             views: HashMap::new(),
             render: None,
             status: "Ready".into(),
+            msgs: crate::messages::Messages::default(),
             ribbon_tab: 1,
             ribbon_doc_seen: None,
             ribbon_before_sketch: None,
             dark: true,
+            look: crate::theme::Look::default(),
+            layout: crate::theme::Layout::default(),
+            cards: crate::floating::Cards::default(),
+            panels: serde_json::Value::Null,
+            search: crate::cmdsearch::Search::default(),
+            look_link: crate::theme::LookLink::default(),
+            look_linked: false,
+            display: crate::displayui::DisplayState::default(),
             show_edges: true,
             wire: sf_viewport::WireMode::default(),
             wire_cap: sf_viewport::WIRE_CAP_TRIANGLES,
@@ -436,9 +603,13 @@ impl Shell {
             cut_watch: None,
             confirm_close: None,
             new_open: false,
+            export: Default::default(),
             closing: None,
             gone: std::collections::HashSet::new(),
             picking: None,
+            examples: Default::default(),
+            replace_confirmed: None,
+            file_memory: crate::filebrowser::Memory::default(),
             last_folder: None,
             recent: Vec::new(),
             replace: None,
@@ -446,15 +617,22 @@ impl Shell {
             opening: None,
             trust: None,
             measuring: false,
+            mass: Default::default(),
             section_open: false,
+            view_look: crate::sectionstyleui::ViewLook::default(),
             sketch: None,
             sketch_grid: (false, true),
             sketch_free_colour: true,
+            sketch_formulas: true,
+            sketch_infer: true,
+            sketch_if_over: crate::overconstrain::IfOver::default(),
             space: None,
             dialog: None,
             rules: None,
             keys: crate::shortcuts::Keys::default(),
             settings_open: false,
+            ribbon_custom: crate::ribboncustom::RibbonCustom::default(),
+            customize: crate::customize::CustomizeUi::default(),
             settings_sections: crate::settings::Sections::default(),
             about_open: false,
             sheet_open: false,
@@ -462,6 +640,8 @@ impl Shell {
             key_note: String::new(),
             scripts: None,
             filewins: crate::filesui::FileWins::default(),
+            projectwin: None,
+            printdrawing: None,
             rule_form: None,
             browse_key: None,
             templates: Vec::new(),
@@ -470,6 +650,7 @@ impl Shell {
             sheet_fit: HashMap::new(),
             sheet_sel: None,
             sheet_tool: None,
+            sheet_pointer_plate: None,
             sheet_edge: None,
             cam_sel: None,
             cam_drag: None,
@@ -484,15 +665,23 @@ impl Shell {
             drag: None,
             drag_note: None,
             bom: None,
+            bom_view: Default::default(),
             overlaps: None,
+            overlap_more: Default::default(),
             asm_buf: HashMap::new(),
             preview_token: 0,
             plane_open: false,
+            plane_for: None,
             explo: crate::explodeui::ExploUi::default(),
+            saved_views: crate::viewsui::ViewsUi::default(),
+            look_win: crate::lookui::LookUi::default(),
             ops: crate::assemblyops::AsmOps::default(),
             asm_more: crate::asmdrive::AsmMore::default(),
+            motion: crate::motionui::MotionState::default(),
+            bolts: Default::default(),
             family: None,
             reps: None,
+            owncat: None,
             catalogue: None,
             sheet: crate::sheetui::SheetUi::default(),
             picture_ui: crate::renderui::RenderUi::default(),
@@ -502,8 +691,9 @@ impl Shell {
             stress: crate::analysisui::AnalysisUi::default(),
             inspect: crate::inspectui::InspectUi::default(),
             print: crate::printui::PrintUi::default(),
-            show_print: false,
+            show_print: true,
             radial_menu: true,
+            menus: crate::contextmenu::Menus::default(),
             quick: None,
             quick_pending: None,
             last_command: None,
@@ -514,11 +704,17 @@ impl Shell {
             custom_material: (String::new(), String::new()),
             custom_colour: String::new(),
             surf: None,
+            materials_open: false,
+            materials: None,
             rename: None,
             param_buf: HashMap::new(),
             param_rename: None,
             new_param: (String::new(), String::new()),
             param_win: crate::paramwin::ParamWin::default(),
+            props_ui: crate::propsui::PropsUi::default(),
+            printfile: crate::printfileui::PrintFileUi::default(),
+            slicer: crate::slicerui::SlicerUi::default(),
+            dwgstd: crate::dwgstdui::DwgStdUi::default(),
             settings_path: None,
             home: false,
             want_panel: None,
@@ -531,9 +727,11 @@ impl Shell {
             nav_menu: None,
             trackball: None,
             select_filter: crate::selection::Filter::Anything,
+            select_more: Default::default(),
             menu_target: None,
             central: Rect::NOTHING,
             ribbon_rect: Rect::NOTHING,
+            ribbon_groups_top: 0.0,
             screen: Rect::NOTHING,
             modal_seen: [false; 6],
         }
@@ -565,6 +763,9 @@ impl Shell {
         if crate::filesui::is_label(label) {
             return self.filewins_why(label);
         }
+        if crate::projectui::is_label(label) {
+            return self.project_why();
+        }
         if self.home && !crate::home::works_on_home(label) {
             return Some("Open or make a document first".into());
         }
@@ -595,7 +796,7 @@ impl Shell {
     }
 
     /// Why a command cannot be given now, or `Ok`.
-    fn command_target(&self, needs: crate::actions::Needs) -> Result<(), &'static str> {
+    pub(crate) fn command_target(&self, needs: crate::actions::Needs) -> Result<(), &'static str> {
         use crate::actions::Needs;
         if self.live.is_none() {
             return Err("there is no session here (these documents are only to look at)");
@@ -658,7 +859,11 @@ impl Shell {
             }
             _ => {}
         }
-        if self.print_press(name) {
+        if self.print_press(name) || self.print_drawing_press(name) {
+            return;
+        }
+        if name == "Customize" {
+            self.customize.open = !self.customize.open;
             return;
         }
         if name == "Settings" {
@@ -677,7 +882,7 @@ impl Shell {
             self.scripts_open();
             return;
         }
-        if self.filewins_press(name) {
+        if self.filewins_press(name) || self.project_press(name) {
             return;
         }
         if name == "Rules" {
@@ -704,6 +909,18 @@ impl Shell {
             self.stress_open();
             return;
         }
+        if name == crate::frequencyui::TITLE {
+            self.frequency_open();
+            return;
+        }
+        if name == crate::massui::TITLE {
+            self.mass_open();
+            return;
+        }
+        if name == crate::stackupui::TITLE {
+            self.stackup_open();
+            return;
+        }
         if self.inspect_button(name) {
             return;
         }
@@ -714,13 +931,25 @@ impl Shell {
         if self.sculpt_button(name) {
             return;
         }
+        if self.look_button(name) {
+            return;
+        }
         if self.ops_button(name) {
             return;
         }
-        if self.more_button(name) {
+        if self.more_button(name) || self.motion_button(name) || self.bolt_button(name) {
             return;
         }
-        if self.family_button(name) || self.reps_button(name) {
+        if self.views_button(name) {
+            return;
+        }
+        if self.family_button(name) || self.reps_button(name) || self.owncat_button(name) {
+            return;
+        }
+        if self.printfile_button(name) {
+            return;
+        }
+        if self.propsui_button(name) || self.dwgstd_button(name) {
             return;
         }
         if self.machine_button(name) {
@@ -793,13 +1022,9 @@ impl Shell {
             "Fit" => {
                 // the shape of the view as it is drawn, and what is shown: a window being filled
                 // in shows its result (a body moved, say), and that is what is to be in the view
-                let aspect = self.viewport_rects.get(&self.active).map_or(1.5, |r| {
-                    f64::from(r.width()) / f64::from(r.height().max(1.0))
-                });
-                let d = &mut self.docs[self.active];
-                if let Some(b) = d.shown_bounds() {
-                    d.camera.fit(b, aspect, 1.1);
-                    d.dirty = true;
+                let i = self.active;
+                if let Some(b) = self.docs[i].shown_bounds() {
+                    self.fit_view(i, b);
                 }
             }
             "Front" => standard_view(self, Front),
@@ -828,21 +1053,9 @@ impl Shell {
                 Err(why) => self.status = format!("{name}: {why}"),
             },
             "Start 2D Sketch" => match self.command_target(crate::actions::Needs::Part) {
-                Ok(()) => {
-                    // a flat face that is already chosen is where the person means to draw
-                    let face = self
-                        .docs
-                        .get(self.active)
-                        .filter(|d| d.face_selected())
-                        .and_then(|d| d.element_point());
-                    match (face, &self.live) {
-                        (Some(at), Some(l)) => {
-                            l.command("sketch.new", serde_json::json!({"face": {"near": at}}));
-                            self.status = "Sketch on the selected face...".into();
-                        }
-                        _ => self.plane_open = true,
-                    }
-                }
+                // a flat face or a work plane that is already chosen is where the person means
+                // to draw
+                Ok(()) => self.sketch_start(),
                 Err(why) => {
                     self.status = format!("{}: {why}", name);
                     return;
@@ -864,14 +1077,16 @@ impl Shell {
                 self.measuring = !self.measuring;
                 for d in &mut self.docs {
                     d.measure.clear();
+                    d.measured = Default::default();
                 }
                 self.status = if self.measuring {
-                    "Measure: click two points of the model (Esc to stop)".into()
+                    "Measure: click a corner, an edge or a face (Esc to stop)".into()
                 } else {
                     "Measure: off".into()
                 };
                 return;
             }
+            "Visual Style" => self.view_look.open = !self.view_look.open,
             "Section" | "Section Analysis" => {
                 if self.section_open {
                     self.close_section();
@@ -901,18 +1116,21 @@ impl Shell {
                 return;
             }
             "Material" => self.material_open = true,
+            "Materials" => self.materials_open = true,
             "Appearance" => self.appearance_open = true,
             "New" => self.new_open = true,
-            "Open" | "Save" | "Save As" | "Import" | "Export STEP" | "Export DXF"
-            | "Export PNG" | "Export PDF" | "Export SVG" => {
+            "Open" | "Save" | "Save As" | "Import" | "Export STEP" | "Export STL"
+            | "Export DXF" | "Export PNG" | "Export PDF" | "Export SVG" => {
                 match name {
                     "Open" => self.ask_file(crate::files::Purpose::Open),
                     "Save" => self.save_active(),
                     "Save As" => self.ask_file(crate::files::Purpose::SaveAs),
                     "Import" => self.ask_file(crate::files::Purpose::Import),
-                    "Export STEP" => self.ask_file(crate::files::Purpose::ExportStep),
+                    // first the export window (format, quality, unit), then the file
+                    "Export STEP" => self.open_export(crate::exportui::ExportKind::Step),
+                    "Export STL" => self.open_export(crate::exportui::ExportKind::Mesh),
                     "Export DXF" => self.ask_file(crate::files::Purpose::ExportDxf),
-                    "Export PNG" => self.ask_file(crate::files::Purpose::ExportPng),
+                    "Export PNG" => self.open_export(crate::exportui::ExportKind::Picture),
                     "Export PDF" => self.ask_file(crate::files::Purpose::ExportPdf),
                     _ => self.ask_file(crate::files::Purpose::ExportSvg),
                 }
@@ -964,6 +1182,10 @@ impl Shell {
         crate::settings::Settings {
             ui_scale: self.ui_scale,
             dark: self.dark,
+            look: self.look,
+            layout: self.layout,
+            cards: self.cards,
+            panels: self.panels.clone(),
             edition: self.edition,
             show_edges: self.show_edges,
             wire: self.wire,
@@ -971,11 +1193,17 @@ impl Shell {
             agent_panel: self.agent_open,
             recent: self.recent.clone(),
             keys: self.keys.clone(),
+            ribbon: self.ribbon_custom.clone(),
             show_print: self.show_print,
             radial_menu: self.radial_menu,
+            radial_opening: self.menus.opening,
             sketch_snap: self.sketch_grid.0,
             sketch_show_grid: self.sketch_grid.1,
             sketch_free_colour: self.sketch_free_colour,
+            sketch_formulas: self.sketch_formulas,
+            sketch_infer: self.sketch_infer,
+            sketch_if_over: self.sketch_if_over,
+            popup: self.msgs.popup,
             sections: self.settings_sections,
         }
     }
@@ -984,6 +1212,10 @@ impl Shell {
     pub fn apply_settings(&mut self, s: &crate::settings::Settings) {
         self.ui_scale = s.ui_scale;
         self.dark = s.dark;
+        self.look = s.look;
+        self.layout = s.layout;
+        self.cards = s.cards;
+        self.panels = s.panels.clone();
         self.edition = s.edition;
         self.show_edges = s.show_edges;
         self.wire = s.wire;
@@ -991,10 +1223,16 @@ impl Shell {
         self.agent_open = s.agent_panel;
         self.recent.clone_from(&s.recent);
         self.keys = s.keys.clone();
+        self.ribbon_custom = s.ribbon.clone();
         self.show_print = s.show_print;
         self.radial_menu = s.radial_menu;
+        self.menus.opening = s.radial_opening;
         self.sketch_grid = (s.sketch_snap, s.sketch_show_grid);
         self.sketch_free_colour = s.sketch_free_colour;
+        self.sketch_formulas = s.sketch_formulas;
+        self.sketch_infer = s.sketch_infer;
+        self.sketch_if_over = s.sketch_if_over;
+        self.msgs.popup = s.popup;
         self.settings_sections = s.sections;
         for d in &mut self.docs {
             d.dirty = true;
@@ -1053,6 +1291,8 @@ impl Shell {
             d.modified = info.dirty;
             d.state.clone_from(&info.state);
             d.read_only = info.read_only;
+            let system = sf_core::units::UnitSystem::of(&info.units);
+            (d.units, d.angle) = (system.length, system.angle);
             if d.untitled == 0 && info.path.is_none() && recovered.is_none() {
                 self.untitled[slot] += 1;
                 d.untitled = self.untitled[slot];
@@ -1080,8 +1320,27 @@ impl Shell {
                 self.gone.insert(id.to_owned());
             }
         }
-        self.docs
-            .retain(|d| !(d.session && d.id.as_deref().is_some_and(|id| !open.contains(&id))));
+        // the maps below are keyed by the tab's position: when a tab goes, the tabs after it move
+        // one place and take their own entries along (else the tab that takes the place of a
+        // closed one is handed that one's view, camera and fitted state)
+        let keep: Vec<bool> = self
+            .docs
+            .iter()
+            .map(|d| !(d.session && d.id.as_deref().is_some_and(|id| !open.contains(&id))))
+            .collect();
+        if keep.contains(&false) {
+            shift_after_close(&mut self.views, &keep);
+            shift_after_close(&mut self.viewport_rects, &keep);
+            shift_after_close(&mut self.cpu_hover, &keep);
+            shift_after_close(&mut self.sheet_cam, &keep);
+            shift_after_close(&mut self.sheet_fit, &keep);
+            shift_after_close(&mut self.moves, &keep);
+        }
+        let mut at = 0;
+        self.docs.retain(|_| {
+            at += 1;
+            keep[at - 1]
+        });
         if self.docs.is_empty() {
             // nothing open: a blank one that is not shown, so that the window always has a document
             let mut d = Doc::new("", Kind::Part, vec![], vec![]);
@@ -1109,6 +1368,16 @@ impl Shell {
             {
                 self.active = i;
                 self.home = false;
+                // the start screen's hint is not true once a document is shown (one an agent
+                // opened, say): the status line says what is open instead
+                if self.status == crate::home::HOME_HINT {
+                    let d = &self.docs[i];
+                    self.status = if d.path.is_some() {
+                        format!("Opened {}", d.title)
+                    } else {
+                        format!("{} is open", d.title)
+                    };
+                }
             }
             self.last_active = now;
         }
@@ -1126,6 +1395,7 @@ impl Shell {
             .position(|d| d.id.as_deref() == Some(scene.doc.as_str()))
             .or_else(|| self.docs.iter().position(|d| d.session && d.id.is_none()));
         if let Some(i) = at {
+            self.sketch_scene_arrived(&scene);
             self.docs[i].apply_scene(scene);
         }
     }
@@ -1139,6 +1409,21 @@ impl Shell {
         }
         self.quit_answered(name, result);
         self.diagnostics_answered(name, result);
+        // a crash, or features a change stopped from building (P2 error UX)
+        self.problems_answered(name, result);
+        if self.menus_answered(name, result) {
+            return;
+        }
+        // a new dimension that would over-constrain the sketch: the person is asked
+        if self.over_answered(name, result) {
+            return;
+        }
+        if self.measure_answered(name, result) {
+            return;
+        }
+        if self.mass_answered(name, result) {
+            return;
+        }
         if self.recover_answered(name, result) {
             return;
         }
@@ -1149,7 +1434,16 @@ impl Shell {
         if name.starts_with("drawing.") && self.symbols_answered(name, result) {
             return;
         }
+        if name == "feature.move" {
+            self.reorder_answered(result);
+        }
         if self.sculpt_answered(name, result) {
+            return;
+        }
+        // the ends of an undo step (a joint slider's drag) are not news for the status line
+        if result["ok"] == serde_json::json!(true)
+            && matches!(name, "session.begin_group" | "session.end_group")
+        {
             return;
         }
         if self.surface_answered(name, result) {
@@ -1161,14 +1455,28 @@ impl Shell {
         }
         if ok && name == "assembly.interference" {
             self.overlaps = Some(crate::assemblyui::overlaps_from(&result["result"]));
+            self.overlap_more = crate::assemblyui::overlap_more(&result["result"]);
+        }
+        if self.look_answered(name, result) {
+            return;
+        }
+        if self.views_answered(name, result) {
+            return;
+        }
+        if self.bom_answered(name, result) || self.compvis_answered(name, result) {
+            return;
         }
         if self.family_answered(name, result)
             || self.standard_answered(name, result)
             || self.reps_answered(name, result)
+            || self.owncat_answered(name, result)
         {
             return;
         }
         if name.starts_with("assembly.") && self.more_answered(name, result) {
+            return;
+        }
+        if self.motion_answered(name, result) || self.bolt_answered(name, result) {
             return;
         }
         if name.starts_with("assembly.") && self.ops_answered(name, result) {
@@ -1207,8 +1515,24 @@ impl Shell {
         {
             return;
         }
+        if name == "document.get_print_file" {
+            self.printfile_answered(result);
+            return;
+        }
+        if name.starts_with("drawing.print") && self.print_drawing_answered(name, result) {
+            return;
+        }
+        if name.starts_with("project.") && self.project_answered(name, result) {
+            return;
+        }
         if name.starts_with("script.") && self.scripts_answered(name, result) {
             return;
+        }
+        if name.starts_with("drawing.") {
+            self.dwgstd_answered(name, result);
+        }
+        if name.starts_with("part.property") {
+            self.propsui_answered(name, result);
         }
         if (name.starts_with("param.") || name.starts_with("part.property"))
             && self.paramwin_answered(name, result)
@@ -1282,11 +1606,22 @@ impl Shell {
             && let Some((n, args)) = self.file_cmd.clone()
             && n == name
         {
+            // Replace was pressed in the file dialog for this very file: not asked twice
+            let confirmed = self.replace_confirmed.take();
+            if confirmed.is_some_and(|c| args["path"].as_str() == Some(&*c.to_string_lossy())) {
+                let mut a = args;
+                a["overwrite"] = serde_json::json!(true);
+                self.file_cmd = None;
+                self.send(&n, a);
+                return;
+            }
             self.replace = Some((n, args));
             self.status = "That file is there already".into();
             return;
         }
+        self.example_answered(name, result);
         if ok && name == "document.open" {
+            self.project_picked_up(result);
             if let Some(p) = self.opening.take() {
                 self.remember_file(&p);
             }
@@ -1315,7 +1650,28 @@ impl Shell {
         if !ok && name == "document.open" {
             self.opening = None;
         }
-        self.status = crate::actions::said(name, result);
+        let said = crate::actions::said(name, result);
+        let severity = if !ok {
+            // (a file that waits for the person to allow its rules is not a failure)
+            if crate::actions::script_wait_words(
+                result["error"]["message"].as_str().unwrap_or_default(),
+            )
+            .is_some()
+            {
+                crate::messages::Severity::Warning
+            } else {
+                crate::messages::Severity::Error
+            }
+        } else if result["warnings"][0].is_string() {
+            crate::messages::Severity::Warning
+        } else {
+            // (a command that worked is never an error, whatever its words)
+            match crate::messages::classify(&said) {
+                crate::messages::Severity::Error => crate::messages::Severity::Warning,
+                s => s,
+            }
+        };
+        self.notify(severity, said);
         if ok
             && name == "assembly.move"
             && let Some(note) = self.drag_note.take()
@@ -1374,6 +1730,12 @@ impl Shell {
     /// headers are painted text that the accessibility tree does not see.
     pub fn document_tabs_ui(&mut self, ui: &mut egui::Ui) {
         ui.separator();
+        self.document_tabs_strip(ui);
+    }
+
+    /// The document tabs without the line over them (the floating layout's card at the bottom of
+    /// the view has its own edge).
+    pub fn document_tabs_strip(&mut self, ui: &mut egui::Ui) {
         // the room each label has: the strip's width shared between the tabs, never under a few
         // letters (what does not fit then is reached by scrolling the strip)
         let shown_tabs = 1 + self
@@ -1420,29 +1782,32 @@ impl Shell {
                         } else {
                             r
                         };
-                        let v = ui.visuals();
+                        // the open document: raised, with the accent mark on its leading edge
+                        let t = crate::theme::tokens_of(ui);
                         if selected {
                             ui.painter().rect(
                                 rect,
-                                3.0,
-                                v.selection.bg_fill,
-                                egui::Stroke::NONE,
+                                crate::theme::radius::SM,
+                                t.raised,
+                                egui::Stroke::new(crate::theme::stroke::HAIRLINE, t.pearl),
                                 egui::StrokeKind::Inside,
                             );
+                            crate::theme::paint::accent_mark(ui.painter(), rect, &t);
                         } else if r.hovered() {
-                            ui.painter().rect(
-                                rect,
-                                3.0,
-                                v.widgets.hovered.bg_fill,
-                                egui::Stroke::NONE,
-                                egui::StrokeKind::Inside,
-                            );
+                            ui.painter()
+                                .rect_filled(rect, crate::theme::radius::SM, t.hover);
                         }
                         let ir = Rect::from_min_size(
                             egui::pos2(rect.left() + 6.0, rect.center().y - size::SMALL / 2.0),
                             egui::Vec2::splat(size::SMALL),
                         );
-                        icons.paint(ui, icon, ir, false);
+                        icons.paint(
+                            ui,
+                            icon,
+                            ir,
+                            Place::Tab,
+                            state_of(true, false, r.hovered() && !selected),
+                        );
                         ui.painter().text(
                             egui::pos2(ir.right() + 5.0, rect.center().y),
                             egui::Align2::LEFT_CENTER,
@@ -1557,9 +1922,12 @@ impl Shell {
         }
         let i = self.active;
         let rows = self.docs[i].visible_rows();
-        let row_h = ui.text_style_height(&egui::TextStyle::Body) + 6.0;
-        ui.label(RichText::new(format!("Model: {}", self.docs[i].title)).strong());
+        let row_h = crate::theme::panel::row_height(ui);
+        crate::theme::panel::title(ui, format!("Model: {}", self.docs[i].title));
         self.selection_label(ui);
+        // the entries of a body's or a component's right-click menu (contextmenu.rs)
+        let row_items = self.tree_row_items(i);
+        let mut row_act: Option<(u32, crate::quickmenu::Act)> = None;
         let icons = &mut self.icons;
         let mut hovered_row: Option<Sel> = None;
         let mut clicked: Option<Sel> = None;
@@ -1570,10 +1938,16 @@ impl Shell {
         let mut pick_sculpt: Option<String> = None;
         let mut toggle_sketch: Option<i64> = None;
         let mut toggle_work: Option<i64> = None;
+        let mut tree_eye: Option<TreeEye> = None;
         let mut start_rename: Option<(i64, String)> = None;
         let mut edit_sketch: Option<i64> = None;
+        let mut redefine_sketch: Option<i64> = None;
         let mut edit_feature: Option<i64> = None;
+        let mut show_problem: Option<i64> = None;
         let mut end_rename = false;
+        // the feature rows drawn (place in the list, rect) and a drag that began on one
+        let mut feature_rows: Vec<(usize, egui::Rect)> = Vec::new();
+        let mut drag_began: Option<(i64, usize)> = None;
         egui::ScrollArea::both().auto_shrink(false).show_rows(
             ui,
             row_h,
@@ -1583,24 +1957,33 @@ impl Shell {
                     let doc = &self.docs[i];
                     let n = &doc.nodes[rows[r]];
                     ui.horizontal(|ui| {
-                        ui.add_space(4.0 + 14.0 * n.depth as f32);
+                        ui.add_space(crate::theme::space::SM);
+                        crate::theme::panel::indent(ui, n.depth as usize);
                         if n.has_children {
                             let open = doc.expanded.contains(&n.id);
-                            let b = ui
-                                .add(egui::Button::new(if open { "▾" } else { "▸" }).frame(false));
+                            let b = crate::theme::panel::expander(ui, open);
                             let name =
                                 format!("{} {}", if open { "Collapse" } else { "Expand" }, n.label);
                             b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
-                            if b.clicked() {
+                            let word = if open { "Collapse" } else { "Expand" };
+                            if crate::tips::on(b, &format!("tree:{word}"), word, None).clicked() {
                                 toggled = Some(n.id);
                             }
                         } else {
-                            ui.add_space(18.0);
+                            crate::theme::panel::no_expander(ui);
                         }
                         {
                             let (ir, _) = ui
                                 .allocate_exact_size(egui::Vec2::splat(size::TREE), Sense::hover());
-                            icons.paint(ui, n.icon, ir, n.label.contains("(hidden)"));
+                            let shown = match origin_row(n) {
+                                Some(Some(k)) => crate::treeeyes::plane_visible(
+                                    &doc.sketch3d.origin_toggles,
+                                    k,
+                                    doc.bodies.is_empty(),
+                                ),
+                                _ => !n.label.contains("(hidden)"),
+                            };
+                            icons.paint(ui, n.icon, ir, Place::Tree, state_of(shown, false, false));
                         }
                         if let Some(fi) = n.feature
                             && let Some(f) = doc.features.get(fi)
@@ -1634,8 +2017,10 @@ impl Shell {
                                 text.push_str("  (suppressed)");
                                 said.push_str(" (suppressed)");
                             }
+                            // (the same plain words as the Problems list and the card)
                             let err = f.error.as_ref().map(|e| {
-                                crate::actions::script_wait_words(e).unwrap_or_else(|| e.clone())
+                                crate::actions::script_wait_words(e)
+                                    .unwrap_or_else(|| sf_part::problems::error_words(e))
                             });
                             if let Some(err) = &err {
                                 text.push_str("  ⚠");
@@ -1648,7 +2033,7 @@ impl Shell {
                             if f.suppressed || rolled {
                                 rich = rich.weak().strikethrough();
                             } else if f.error.is_some() {
-                                rich = rich.color(Color32::from_rgb(235, 140, 60));
+                                rich = rich.color(crate::theme::tokens_of(ui).warning);
                             }
                             if crate::sketch3d::is_sketch(&f.kind)
                                 && crate::sketch3d::eye(ui, &f.name, doc.sketch3d.visible(f))
@@ -1662,7 +2047,13 @@ impl Shell {
                             {
                                 toggle_work = Some(f.id);
                             }
-                            let resp = ui.selectable_label(selected, rich);
+                            if let Some(b) = crate::meshui::body_of(doc, f)
+                                && crate::meshui::eye(ui, doc, &f.name, b)
+                            {
+                                hide = Some(b);
+                            }
+                            let resp = crate::theme::paint::selectable_row(ui, selected, rich)
+                                .interact(Sense::drag());
                             resp.widget_info(|| {
                                 WidgetInfo::selected(
                                     WidgetType::SelectableLabel,
@@ -1671,6 +2062,11 @@ impl Shell {
                                     &said,
                                 )
                             });
+                            // a feature dragged up or down the tree (crate::treedrag)
+                            feature_rows.push((fi, resp.rect));
+                            if resp.drag_started_by(egui::PointerButton::Primary) {
+                                drag_began = Some((f.id, fi));
+                            }
                             let resp = match &err {
                                 Some(e) => resp.on_hover_text(e.as_str()),
                                 None => resp,
@@ -1688,52 +2084,113 @@ impl Shell {
                                 edit_feature = Some(f.id);
                             }
                             resp.context_menu(|ui| {
-                                if f.kind == "sketch" && ui.button("Edit sketch").clicked() {
+                                // the feature's problem in the Messages window's Problems view
+                                if err.is_some()
+                                    && crate::tips::button(
+                                        ui,
+                                        "Show problem",
+                                        None,
+                                        "tree:Show problem",
+                                        None,
+                                    )
+                                    .clicked()
+                                {
+                                    show_problem = Some(f.id);
+                                    ui.close();
+                                }
+                                if f.kind == "sketch"
+                                    && crate::tips::button(
+                                        ui,
+                                        "Edit sketch",
+                                        None,
+                                        "tree:Edit sketch",
+                                        None,
+                                    )
+                                    .clicked()
+                                {
                                     edit_sketch = Some(f.id);
                                     ui.close();
                                 }
+                                if f.kind == "sketch"
+                                    && crate::tips::button(
+                                        ui,
+                                        "Redefine Sketch Plane",
+                                        None,
+                                        "tree:Redefine Sketch Plane",
+                                        None,
+                                    )
+                                    .clicked()
+                                {
+                                    redefine_sketch = Some(f.id);
+                                    ui.close();
+                                }
                                 if crate::featuredlg::spec_of_type(&f.kind).is_some()
-                                    && ui.button("Edit").clicked()
+                                    && crate::tips::button(ui, "Edit", None, "tree:Edit", None)
+                                        .clicked()
                                 {
                                     edit_feature = Some(f.id);
                                     ui.close();
                                 }
-                                if ui
-                                    .button(if f.suppressed {
-                                        "Unsuppress"
-                                    } else {
-                                        "Suppress"
-                                    })
-                                    .clicked()
+                                let word = if f.suppressed {
+                                    "Unsuppress"
+                                } else {
+                                    "Suppress"
+                                };
+                                if crate::tips::button(
+                                    ui,
+                                    word,
+                                    None,
+                                    &format!("tree:{word}"),
+                                    None,
+                                )
+                                .clicked()
                                 {
                                     act = Some(FeatureAct::Suppress(f.id, !f.suppressed));
                                     ui.close();
                                 }
-                                if ui.button("Rename").clicked() {
+                                if crate::tips::button(ui, "Rename", None, "tree:Rename", None)
+                                    .clicked()
+                                {
                                     start_rename = Some((f.id, f.name.clone()));
                                     ui.close();
                                 }
-                                if ui.button("Roll back to here").clicked() {
+                                if crate::tips::button(
+                                    ui,
+                                    "Roll back to here",
+                                    None,
+                                    "tree:Roll back",
+                                    None,
+                                )
+                                .clicked()
+                                {
                                     act = Some(FeatureAct::Rollback(
                                         (fi + 1 < count).then_some(fi + 1),
                                     ));
                                     ui.close();
                                 }
-                                if ui
-                                    .add_enabled(fi > 0, egui::Button::new("Move up"))
+                                let first = (fi == 0).then_some("It is the first feature.");
+                                if crate::tips::button(ui, "Move up", None, "tree:Move up", first)
                                     .clicked()
                                 {
                                     act = Some(FeatureAct::Move(f.id, fi - 1));
                                     ui.close();
                                 }
-                                if ui
-                                    .add_enabled(fi + 1 < count, egui::Button::new("Move down"))
-                                    .clicked()
+                                let last = (fi + 1 >= count).then_some("It is the last feature.");
+                                if crate::tips::button(
+                                    ui,
+                                    "Move down",
+                                    None,
+                                    "tree:Move down",
+                                    last,
+                                )
+                                .clicked()
                                 {
                                     act = Some(FeatureAct::Move(f.id, fi + 1));
                                     ui.close();
                                 }
-                                if ui.button("Delete").clicked() {
+                                if crate::tips::button(ui, "Delete", None, "tree:Delete", None)
+                                    .clicked()
+                                {
                                     act = Some(FeatureAct::Remove(f.id));
                                     ui.close();
                                 }
@@ -1741,7 +2198,8 @@ impl Shell {
                             return;
                         }
                         if n.end_mark {
-                            let resp = ui.selectable_label(false, n.label.as_str());
+                            let resp =
+                                crate::theme::paint::selectable_row(ui, false, n.label.as_str());
                             resp.widget_info(|| {
                                 WidgetInfo::labeled(WidgetType::Button, true, &n.label)
                             });
@@ -1749,7 +2207,16 @@ impl Shell {
                                 act = Some(FeatureAct::Rollback(None));
                             }
                             resp.context_menu(|ui| {
-                                if doc.rollback.is_some() && ui.button("Roll forward").clicked() {
+                                if doc.rollback.is_some()
+                                    && crate::tips::button(
+                                        ui,
+                                        "Roll forward",
+                                        None,
+                                        "tree:Roll forward",
+                                        None,
+                                    )
+                                    .clicked()
+                                {
                                     act = Some(FeatureAct::Rollback(None));
                                     ui.close();
                                 }
@@ -1759,7 +2226,19 @@ impl Shell {
                         if crate::docs::is_sculpt_node(n) {
                             // a sculpt of the part: clicking it makes it the one worked on
                             let selected = self.sculpt.current.as_deref() == Some(n.label.as_str());
-                            let resp = ui.selectable_label(selected, n.label.as_str());
+                            if crate::treeeyes::eye(
+                                ui,
+                                "tree:Sculpt eye",
+                                "sculpt",
+                                &n.label,
+                                crate::treeeyes::sculpt_shown(doc, &n.label),
+                            )
+                            .clicked()
+                            {
+                                tree_eye = Some(TreeEye::Sculpt(n.label.clone()));
+                            }
+                            let resp =
+                                crate::theme::paint::selectable_row(ui, selected, n.label.as_str());
                             resp.widget_info(|| {
                                 WidgetInfo::selected(
                                     WidgetType::SelectableLabel,
@@ -1773,10 +2252,74 @@ impl Shell {
                             }
                             return;
                         }
+                        // the origin, its planes and the group of sculpts have an eye as sketches do
+                        let eye = match origin_row(n) {
+                            Some(None) => Some((
+                                "origin",
+                                (0..3).any(|k| {
+                                    crate::treeeyes::plane_visible(
+                                        &doc.sketch3d.origin_toggles,
+                                        k,
+                                        doc.bodies.is_empty(),
+                                    )
+                                }),
+                                TreeEye::Origin,
+                            )),
+                            Some(Some(k)) => Some((
+                                "origin plane",
+                                crate::treeeyes::plane_visible(
+                                    &doc.sketch3d.origin_toggles,
+                                    k,
+                                    doc.bodies.is_empty(),
+                                ),
+                                TreeEye::Plane(k),
+                            )),
+                            None if n.id == crate::docs::SCULPT_NODE => Some((
+                                "group of",
+                                doc.sculpts
+                                    .iter()
+                                    .any(|s| crate::treeeyes::sculpt_shown(doc, &s.name)),
+                                TreeEye::Sculpts,
+                            )),
+                            None => None,
+                        };
+                        if let Some((what, on, which)) = eye {
+                            let name = n.label.trim_end_matches(" (hidden)");
+                            if crate::treeeyes::eye(
+                                ui,
+                                if what == "group of" {
+                                    "tree:Sculpt eye"
+                                } else {
+                                    "tree:Origin eye"
+                                },
+                                what,
+                                name,
+                                on,
+                            )
+                            .clicked()
+                            {
+                                tree_eye = Some(which);
+                            }
+                            // (the planes say when they are hidden; the eye of Origin and Sculpts says it
+                            // for them)
+                            let say = !on && what == "origin plane";
+                            let text = format!("{name}{}", if say { "  (hidden)" } else { "" });
+                            let said = format!("{name}{}", if say { " (hidden)" } else { "" });
+                            let resp = crate::theme::paint::selectable_row(ui, false, text);
+                            resp.widget_info(|| {
+                                WidgetInfo::selected(
+                                    WidgetType::SelectableLabel,
+                                    true,
+                                    false,
+                                    &said,
+                                )
+                            });
+                            return;
+                        }
                         let hidden = n.body.is_some_and(|b| doc.hidden.contains(&b));
                         let selected = n.body.is_some() && doc.selected.map(|s| s.0) == n.body;
                         let text = format!("{}{}", n.label, if hidden { "  (hidden)" } else { "" });
-                        let resp = ui.selectable_label(selected, text);
+                        let resp = crate::theme::paint::selectable_row(ui, selected, text);
                         let name = format!("{}{}", n.label, if hidden { " (hidden)" } else { "" });
                         resp.widget_info(|| {
                             WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, &name)
@@ -1789,13 +2332,28 @@ impl Shell {
                                 clicked = Some((b, None));
                             }
                             resp.context_menu(|ui| {
-                                if ui.button(if hidden { "Show" } else { "Hide" }).clicked() {
+                                let word = if hidden { "Show" } else { "Hide" };
+                                if crate::tips::button(
+                                    ui,
+                                    word,
+                                    None,
+                                    &format!("tree:{word}"),
+                                    None,
+                                )
+                                .clicked()
+                                {
                                     hide = Some(b);
                                     ui.close();
                                 }
-                                if ui.button("Select").clicked() {
+                                if crate::tips::button(ui, "Select", None, "tree:Select", None)
+                                    .clicked()
+                                {
                                     clicked = Some((b, None));
                                     ui.close();
+                                }
+                                if let Some(a) = crate::contextmenu::row_menu(ui, &row_items, true)
+                                {
+                                    row_act = Some((b, a));
                                 }
                             });
                         }
@@ -1805,6 +2363,11 @@ impl Shell {
         );
         if end_rename {
             self.rename = None;
+        }
+        if act.is_none()
+            && let Some((id, to)) = self.tree_drag(ui, i, &feature_rows, drag_began)
+        {
+            act = Some(FeatureAct::Move(id, to));
         }
         if let Some(id) = edit_sketch {
             let space = self.docs.get(self.active).is_some_and(|d| {
@@ -1821,15 +2384,37 @@ impl Shell {
         if let Some(id) = edit_feature {
             self.feature_edit_request(id);
         }
+        if let Some(id) = redefine_sketch {
+            self.sketch_redefine_start(id);
+        }
+        if let Some(id) = show_problem {
+            self.show_feature_problem(i, id);
+        }
         if let Some(r) = start_rename {
             self.rename = Some(r);
         }
         if let Some(id) = pick_feature {
             self.docs[i].selected_feature = Some(id);
+            self.work_plane_picked(i, id);
         }
         if let Some(name) = pick_sculpt {
             self.status = format!("Sculpt {name}");
             self.sculpt.current = Some(name);
+        }
+        if let Some(eye) = tree_eye {
+            let doc = &mut self.docs[i];
+            let no_body = doc.bodies.is_empty();
+            match eye {
+                TreeEye::Origin => {
+                    crate::treeeyes::toggle_origin(&mut doc.sketch3d.origin_toggles, no_body)
+                }
+                TreeEye::Plane(k) => {
+                    crate::treeeyes::toggle_plane(&mut doc.sketch3d.origin_toggles, k, no_body)
+                }
+                TreeEye::Sculpts => crate::treeeyes::toggle_sculpts(doc, None),
+                TreeEye::Sculpt(n) => crate::treeeyes::toggle_sculpts(doc, Some(&n)),
+            }
+            doc.dirty = true;
         }
         if let Some(id) = toggle_work {
             let doc = &mut self.docs[i];
@@ -1845,6 +2430,9 @@ impl Shell {
         }
         if let Some(a) = act {
             self.do_feature(i, a);
+        }
+        if let Some((b, a)) = row_act {
+            self.tree_row_run(i, b, a);
         }
         let doc = &mut self.docs[i];
         if let Some(id) = toggled
@@ -1887,9 +2475,10 @@ impl Shell {
                 serde_json::json!({"doc": doc, "feature": id}),
                 "Deleted",
             ),
+            // (refused, the order kept, when it would break a later feature: crate::treedrag)
             FeatureAct::Move(id, to) => (
                 "feature.move",
-                serde_json::json!({"doc": doc, "feature": id, "index": to}),
+                serde_json::json!({"doc": doc, "feature": id, "index": to, "strict": true}),
                 "Moved",
             ),
             FeatureAct::Rename(id, new) => (
@@ -1959,6 +2548,7 @@ impl Shell {
         // a command without a document acts on the one in front
         live.gate.set_active_doc(doc_id.as_deref());
         ui.label(RichText::new("Agent").strong());
+        ui.add_space(crate::theme::space::XS);
         if live.server.is_none() {
             ui.label(
                 RichText::new(
@@ -2001,12 +2591,26 @@ impl Shell {
                 }
             });
         }
+        ui.add_space(crate::theme::space::SM);
         ui.horizontal_wrapped(|ui| {
             let mut level = view.level;
             ui.label("May change:");
-            ui.radio_value(&mut level, WriteLevel::Never, "Nothing");
-            ui.radio_value(&mut level, WriteLevel::AskAlways, "Ask every time");
-            ui.radio_value(&mut level, WriteLevel::AskDestructive, "Ask for removals");
+            for (l, text, key) in [
+                (WriteLevel::Never, "Nothing", "agent:level:Nothing"),
+                (
+                    WriteLevel::AskAlways,
+                    "Ask every time",
+                    "agent:level:Ask every time",
+                ),
+                (
+                    WriteLevel::AskDestructive,
+                    "Ask for removals",
+                    "agent:level:Ask for removals",
+                ),
+            ] {
+                let r = ui.radio_value(&mut level, l, text);
+                crate::tips::on(r, key, text, None);
+            }
             if level != view.level {
                 live.gate.set_level(level);
             }
@@ -2030,23 +2634,32 @@ impl Shell {
                         "This document follows the general level",
                     )
                 });
-                for (l, text, name) in [
-                    (WriteLevel::Never, "Nothing", "This document: nothing"),
+                crate::tips::on(r, "agent:level:The same", "The same", None);
+                for (l, text, name, key) in [
+                    (
+                        WriteLevel::Never,
+                        "Nothing",
+                        "This document: nothing",
+                        "agent:level:This document: nothing",
+                    ),
                     (
                         WriteLevel::AskAlways,
                         "Ask every time",
                         "This document: ask every time",
+                        "agent:level:This document: ask every time",
                     ),
                     (
                         WriteLevel::AskDestructive,
                         "Ask for removals",
                         "This document: ask for removals",
+                        "agent:level:This document: ask for removals",
                     ),
                 ] {
                     let r = ui.radio_value(&mut choice, Some(l), text);
                     r.widget_info(|| {
                         WidgetInfo::selected(WidgetType::RadioButton, true, own == Some(l), name)
                     });
+                    crate::tips::on(r, key, text, None);
                 }
                 if choice != own {
                     live.gate.set_doc_level(doc, choice);
@@ -2054,11 +2667,13 @@ impl Shell {
             });
         }
         let stop = ui.add(
-            egui::Button::new(RichText::new("Stop agent").color(Color32::WHITE))
-                .fill(Color32::from_rgb(170, 40, 40)),
+            egui::Button::new(
+                RichText::new("Stop agent").color(crate::theme::tokens_of(ui).text_on_accent),
+            )
+            .fill(crate::theme::tokens_of(ui).danger),
         );
         stop.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Stop agent"));
-        if stop.clicked() {
+        if crate::tips::on(stop, "agent:Stop agent", "Stop agent", None).clicked() {
             live.gate.stop();
             self.status = "Agent stopped".into();
         }
@@ -2071,23 +2686,17 @@ impl Shell {
                 ui.label(RichText::new(format!("{} wants to run {}", p.who, p.command)).strong());
                 ui.label(RichText::new(p.input.as_str()).monospace().small());
                 ui.horizontal_wrapped(|ui| {
-                    let allow = ui.button("Allow");
-                    allow.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::Button,
-                            true,
-                            format!("Allow {}", p.command),
-                        )
-                    });
-                    if allow.clicked() {
+                    let name = format!("Allow {}", p.command);
+                    if crate::tips::button(ui, "Allow", Some(&name), "agent:Allow", None).clicked()
+                    {
                         live.gate.approve(p.id);
                     }
                     let always =
-                        ui.add_enabled(!p.destructive, egui::Button::new("Always allow this"));
+                        ui.add_enabled(p.can_always, egui::Button::new("Always allow this"));
                     always.widget_info(|| {
                         WidgetInfo::labeled(
                             WidgetType::Button,
-                            !p.destructive,
+                            p.can_always,
                             format!("Always allow {}", p.command),
                         )
                     });
@@ -2095,21 +2704,21 @@ impl Shell {
                         always,
                         "agent:Always allow",
                         "Always allow this",
-                        p.destructive
-                            .then_some("A change that takes something away always asks."),
+                        if p.destructive {
+                            Some("A change that takes something away always asks.")
+                        } else if !p.can_always {
+                            Some("A batch holds other commands each time, so it always asks.")
+                        } else {
+                            None
+                        },
                     );
                     if always.clicked() {
                         live.gate.approve_always(p.id);
                     }
-                    let deny = ui.button("Refuse");
-                    deny.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::Button,
-                            true,
-                            format!("Refuse {}", p.command),
-                        )
-                    });
-                    if deny.clicked() {
+                    let name = format!("Refuse {}", p.command);
+                    if crate::tips::button(ui, "Refuse", Some(&name), "agent:Refuse", None)
+                        .clicked()
+                    {
                         live.gate.deny(p.id);
                     }
                 });
@@ -2121,15 +2730,10 @@ impl Shell {
             for (who, command) in &view.always {
                 ui.horizontal(|ui| {
                     ui.label(format!("{who}: {command}"));
-                    let x = ui.small_button("x");
-                    x.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::Button,
-                            true,
-                            format!("Stop allowing {command} for {who}"),
-                        )
-                    });
-                    if x.clicked() {
+                    let name = format!("Stop allowing {command} for {who}");
+                    if crate::dialogshell::remove_button_for(ui, &name, "agent:Stop allowing", None)
+                        .clicked()
+                    {
                         live.gate.forget_always(who, command);
                     }
                 });
@@ -2150,6 +2754,10 @@ impl Shell {
                 Outcome::Stopped => "stopped",
             };
             ui.label(format!("{}  {}  {}", e.who, e.command, how));
+            // what a batch held
+            if !e.detail.is_empty() {
+                ui.label(RichText::new(e.detail.as_str()).weak().small());
+            }
         }
         ui.separator();
         ui.label(RichText::new("Rules said").strong());
@@ -2163,14 +2771,14 @@ impl Shell {
             u.widget_info(|| {
                 WidgetInfo::labeled(WidgetType::Button, !live.undo.is_empty(), "Undo last step")
             });
-            if u.clicked() {
+            if crate::tips::on(u, "Undo", "Undo", None).clicked() {
                 live.undo_step();
             }
             let r = ui.add_enabled(!live.redo.is_empty(), egui::Button::new("Redo"));
             r.widget_info(|| {
                 WidgetInfo::labeled(WidgetType::Button, !live.redo.is_empty(), "Redo step")
             });
-            if r.clicked() {
+            if crate::tips::on(r, "Redo", "Redo", None).clicked() {
                 live.redo_step();
             }
         });
@@ -2187,14 +2795,16 @@ impl Shell {
 
     pub fn properties_ui(&mut self, ui: &mut egui::Ui) {
         let a = self.active;
-        ui.label(RichText::new("Properties").strong());
+        crate::theme::panel::title(ui, "Properties");
         let props = self.docs[a].properties();
+        let gap = crate::theme::space::LG;
         egui::Grid::new("properties")
             .striped(true)
             .num_columns(2)
+            .spacing([gap, ui.spacing().item_spacing.y])
             .show(ui, |ui| {
                 for (k, v) in props {
-                    ui.label(RichText::new(k).weak());
+                    crate::theme::panel::note(ui, k);
                     ui.label(v);
                     ui.end_row();
                 }
@@ -2202,8 +2812,7 @@ impl Shell {
         if self.live.is_some() && self.docs[a].session && !self.home {
             self.parameters_ui(ui, a);
         }
-        ui.add_space(8.0);
-        ui.label(RichText::new("Comment").weak());
+        crate::theme::panel::section(ui, "Comment");
         let r = ui.add(
             egui::TextEdit::singleline(&mut self.docs[a].comment)
                 .id(egui::Id::new("comment"))
@@ -2230,17 +2839,20 @@ impl Shell {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: TEXTURE,
+                // (copied from by tests that read what egui really shows: `view_shown_rgba`)
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
             });
-            tex.create_view(&wgpu::TextureViewDescriptor::default())
+            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+            (tex, view)
         };
         match self.views.get_mut(&i) {
             None => {
                 let mut vp = Viewport::new(render.device.clone(), render.queue.clone(), TEXTURE);
                 vp.sync(&self.docs[i].bodies);
-                let view = make(size);
+                let (texture, view) = make(size);
                 let id = render.renderer.write().register_native_texture(
                     &render.device,
                     &view,
@@ -2251,6 +2863,7 @@ impl Shell {
                     i,
                     ViewGpu {
                         vp,
+                        texture,
                         view,
                         size,
                         id,
@@ -2262,7 +2875,7 @@ impl Shell {
                 self.docs[i].dirty = true;
             }
             Some(v) if v.size != size => {
-                v.view = make(size);
+                (v.texture, v.view) = make(size);
                 v.size = size;
                 render
                     .renderer
@@ -2284,8 +2897,16 @@ impl Shell {
         let Some(render) = self.render.clone() else {
             return;
         };
-        let (dark, edges) = (self.dark, self.show_edges);
+        let (dark, edges, look) = (self.dark, self.show_edges, self.look);
         let (wire, wire_cap) = (self.wire, self.wire_cap);
+        let style_now = self.view_look_now();
+        // the view in points (the cube's corner and the Print tab's strip are in points)
+        let points = self.viewport_rects.get(&i).copied();
+        // (the part of the view a frame is made in: under the Print tab's strip, and beside the
+        // floating layout's cards)
+        let free = self.view_free(i);
+        // (a brush of the Sculpt tab in the hand: the camera is not framed again by itself)
+        let hold = self.sculpt_holds_camera(i);
         let doc = &mut self.docs[i];
         let Some(v) = self.views.get_mut(&i) else {
             return;
@@ -2318,33 +2939,79 @@ impl Shell {
         v.vp.set_highlights(&doc.highlights());
         v.vp.set_section(doc.section);
         v.vp.set_show_edges(edges);
+        crate::sectionstyleui::apply(&mut v.vp, doc, style_now, edges);
+        v.vp.set_colours(crate::theme::Tokens::of_dark(look, dark).view_colours());
+        v.vp.set_ground(Some(ground(look, dark)));
+        {
+            let visible: Vec<&sf_viewport::Body> = shown
+                .iter()
+                .filter(|b| !doc.hidden.contains(&b.id))
+                .collect();
+            let eye_z = doc.camera.camera(1e-3, 1.0).eye[2];
+            self.display.apply(i, &mut v.vp, &visible, eye_z);
+        }
         v.vp.set_wire_mode(wire);
         v.vp.set_wire_cap(wire_cap);
         // a camera the program framed, untouched since, follows the view's size: a new tab's
         // first picture can come before the window has its final size, and a frame made for that
         // size is a close-up (or runs off) in the final one
-        if doc.fitted
-            && doc
-                .auto_fit
-                .is_some_and(|(cam, size)| cam == doc.camera && size != v.size)
+        // (and what is shown too: a part whose model grew out of the box it was framed round,
+        // while nobody moved the camera, is framed again; a part made from the catalogue can be
+        // drawn first as less than it ends as, and an agent can add to the part in the open tab,
+        // and a change under the 15 per cent that `Doc::apply_scene` looks at ran off the view)
+        // a part with nothing in it is fitted to a box round its origin
+        let sketches = doc.sketch3d.extent(&doc.features, doc.scene_gen);
+        // (with no body the origin's planes are drawn too, 50 each way: a sketch is framed with
+        // them and a little room, so that neither runs out of the view)
+        let origin = ([-60.0; 3], [60.0; 3]);
+        let b = doc
+            .bounds
+            .or(sketches.map(|s| crate::autofit::union(s, origin)))
+            .unwrap_or(origin);
+        // (in points, the shape of the picture when the view's rectangle is not known yet)
+        let pts = points
+            .filter(|r| r.width() >= 1.0 && r.height() >= 1.0)
+            .map_or((f64::from(v.size.0), f64::from(v.size.1)), |r| {
+                (f64::from(r.width()), f64::from(r.height()))
+            });
+        let corner = crate::autofit::cube_corner(pts);
+        if hold && doc.fitted {
+            // while sculpting, the strokes that make the skin bigger do not frame the view again,
+            // now or when the brush is put down: a camera nobody moved stays one the program
+            // framed, for what is shown now
+            doc.changed_much = false;
+            if doc.auto_fit.is_some_and(|(c, _, _)| c == doc.camera) {
+                doc.auto_fit = Some((doc.camera, v.size, b));
+            }
+        }
+        if doc.fitted && crate::autofit::again(doc.auto_fit, &doc.camera, v.size, b) {
+            doc.fitted = false;
+        }
+        // the model changed much: framed again if nobody moved the camera, or if it runs out of
+        // the view; and a box the program framed, untouched since, that is seen badly now (a
+        // sketch finished in an empty part, a body made smaller)
+        if std::mem::take(&mut doc.changed_much) {
+            let untouched = doc.auto_fit.is_none_or(|(c, _, _)| c == doc.camera);
+            if crate::autofit::after_change(untouched, &doc.camera, b, pts, corner) {
+                doc.fitted = false;
+            }
+        } else if doc.fitted
+            && crate::autofit::badly_after(doc.auto_fit, &doc.camera, b, pts, corner)
         {
             doc.fitted = false;
         }
         if !doc.fitted {
-            // a part with nothing in it is fitted to a box round its origin
-            let sketches = doc.sketch3d.extent(&doc.features, doc.scene_gen);
-            let b = doc.bounds.or(sketches).unwrap_or(([-60.0; 3], [60.0; 3]));
-            doc.camera
-                .fit(b, f64::from(v.size.0) / f64::from(v.size.1), 1.1);
+            let free = free.unwrap_or([0.0, 0.0, pts.0, pts.1]);
+            crate::autofit::frame_in(&mut doc.camera, b, pts, free, crate::autofit::AUTO_MARGIN);
             doc.fitted = true;
-            doc.auto_fit = Some((doc.camera, v.size));
+            doc.auto_fit = Some((doc.camera, v.size, b));
         }
         let t = std::time::Instant::now();
         let cam = doc.camera.camera_for(doc.clip_bounds());
         let mut enc = render
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        v.vp.draw(&mut enc, &v.view, v.size, &cam, background(dark));
+        v.vp.draw(&mut enc, &v.view, v.size, &cam, background(look, dark));
         render.queue.submit([enc.finish()]);
         let wire_info = v.vp.wire_info();
         doc.dirty = false;
@@ -2389,25 +3056,104 @@ impl Shell {
         }
     }
 
+    /// The bytes sent to the card for the bodies of all 3D views so far (for tests of what a
+    /// stroke costs).
+    pub fn views_bytes_uploaded(&self) -> u64 {
+        self.views.values().map(|v| v.vp.stats.bytes_uploaded).sum()
+    }
+
     /// The 3D view of document `i` as the card holds it, drawn offscreen with the document's
     /// camera at the size of the view: width, height and RGBA bytes (top row first). None without
     /// a graphics device or before the view was first shown. For tests of what is really drawn.
     pub fn view_rgba(&mut self, i: usize) -> Option<(u32, u32, Vec<u8>)> {
-        let dark = self.dark;
+        let (dark, look) = (self.dark, self.look);
         let doc = &self.docs[i];
         let v = self.views.get_mut(&i)?;
         let cam = doc.camera.camera_for(doc.clip_bounds());
-        let px = v.vp.render_rgba(v.size, &cam, background(dark));
+        let px = v.vp.render_rgba(v.size, &cam, background(look, dark));
         Some((v.size.0, v.size.1, px))
+    }
+
+    /// What egui really shows of the 3D view of document `i`: the texture it paints, read back as
+    /// it stands (not drawn again): width, height and RGBA bytes (top row first). None without a
+    /// graphics device or before the view was first shown. For tests of a picture that was not
+    /// brought up to date.
+    pub fn view_shown_rgba(&self, i: usize) -> Option<(u32, u32, Vec<u8>)> {
+        let render = self.render.as_ref()?;
+        let v = self.views.get(&i)?;
+        let (w, h) = v.size;
+        let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = render.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("shown view read back"),
+            size: u64::from(row) * u64::from(h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = render
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        enc.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &v.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(h),
+                },
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
+        render.queue.submit([enc.finish()]);
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        let _ = render.device.poll(wgpu::PollType::wait_indefinitely());
+        let data = slice.get_mapped_range().ok()?;
+        let tight = (w * 4) as usize;
+        let mut out = Vec::with_capacity(tight * h as usize);
+        for y in 0..h as usize {
+            out.extend_from_slice(&data[y * row as usize..y * row as usize + tight]);
+        }
+        Some((w, h, out))
     }
 
     /// The background of the 3D view.
     pub fn view_background(&self) -> [u8; 3] {
-        background(self.dark)
+        background(self.look, self.dark)
     }
 
     /// A move under way ends where it was going, as the old program does when the pointer takes
     /// the camera over.
+    /// F2: the feature selected in the Model tree (a sketch is one) takes a new name, typed in
+    /// its row; Enter keeps it and Esc leaves it.
+    pub fn rename_selected(&mut self) {
+        let Some(doc) = self.docs.get(self.active) else {
+            return;
+        };
+        if self.home || doc.kind != crate::docs::Kind::Part {
+            return;
+        }
+        let found = doc
+            .selected_feature
+            .and_then(|id| doc.features.iter().find(|f| f.id == id));
+        match found {
+            Some(f) => self.rename = Some((f.id, f.name.clone())),
+            None => {
+                self.status =
+                    "Select a feature in the Model tree, then press F2 to rename it".into()
+            }
+        }
+    }
+
     pub fn finish_move_of(&mut self, i: usize) {
         self.finish_move(i);
     }
@@ -2428,14 +3174,34 @@ impl Shell {
         let about = bounds.map_or(cam.target, |(lo, hi)| {
             [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0)
         });
+        // (clear of the cube, in the view as it is in points)
+        let view = self
+            .viewport_rects
+            .get(&i)
+            .filter(|r| r.width() >= 1.0 && r.height() >= 1.0)
+            .map(|r| (f64::from(r.width()), f64::from(r.height())));
         let fit = |c: &mut sf_viewport::OrbitCamera| {
             // the cube's faces and Home are standard views: orthographic, like the toolbar's
             c.perspective = false;
-            if let Some(b) = bounds {
-                c.fit(b, aspect, 1.1);
+            match (bounds, view) {
+                (Some(b), Some(size)) => crate::autofit::frame(c, b, size, 0.0, 1.1),
+                (Some(b), None) => c.fit(b, aspect, 1.1),
+                _ => {}
             }
         };
-        if let Some(mv) = sf_nav::nav::plan(action, &cam, about, fit) {
+        // Home goes to the home view the document keeps, when it has set one
+        let saved_home = (action == NavAction::Button(Button::Home))
+            .then(|| self.views_home(i))
+            .flatten();
+        let planned = match saved_home {
+            Some(to) => Some(sf_nav::nav::Move::Ease {
+                from: cam,
+                to,
+                ms: sf_nav::overlay::MOVE_MS,
+            }),
+            None => sf_nav::nav::plan(action, &cam, about, fit),
+        };
+        if let Some(mv) = planned {
             let now = ctx.input(|inp| inp.time);
             self.moves.insert(i, (mv, now));
             ctx.request_repaint();
@@ -2462,11 +3228,19 @@ impl Shell {
             self.sketch_canvas(ui, reserve);
             return;
         }
-        // the settings of a brush of the Sculpt tab, above the view and not over the model
-        if self.sculpt_active(i) {
-            self.sculpt_brush_bar(ui);
+        // the settings of a brush of the Sculpt tab, above the view and not over the model (there
+        // with or without a brush in the hand, so that the view keeps its size)
+        // (the width before the bar: a bar a hair wider than its panel must not make the view
+        // wider or narrower with the brush)
+        let width = ui.available_width();
+        if self.sculpt_bar_shown(i) {
+            self.sculpt_brush_bar(ui, reserve);
+        } else if i == self.active {
+            self.sculpt.bar_h = 0.0;
+            self.sculpt.bar_rect = None;
         }
         let mut avail = ui.available_size();
+        avail.x = width;
         avail.y = (avail.y - reserve).max(40.0);
         let (rect, resp) = ui.allocate_exact_size(avail, Sense::click_and_drag());
         self.viewport_rects.insert(i, rect);
@@ -2585,7 +3359,16 @@ impl Shell {
                 || self.print_tool_pointer(i, &resp));
         // a 3D sketch being edited takes the left button for its tools and grips
         let spacing = !nav_busy && self.space_pointer(ui, i, &resp, rect);
-        let pulling = self.drag.is_some() || moving_support || spacing;
+        // a selection box drawn with the left button (the Box select switch, or Ctrl)
+        let boxing = !nav_busy
+            && !moving_support
+            && !spacing
+            && self.drag.is_none()
+            && !(self.drag_mode && self.assembly_in_front())
+            && !self.measuring
+            && !self.sculpt_active(i)
+            && self.box_pointer(ui, i, &resp, rect);
+        let pulling = self.drag.is_some() || moving_support || spacing || boxing;
         // a brush of the Sculpt tab takes the left button
         let sculpting = self.sculpt_active(i);
         self.sculpt_pointer(ui, i, rect, pointer, pressed, down, over_view, nav_busy);
@@ -2663,6 +3446,7 @@ impl Shell {
         // in an assembly a click names the component, except while a window is open that asks for a
         // face or an edge of one (a mate, a flush, an angle ...)
         let wants_sides = self.ops_wants_sides()
+            || self.bolt_wants_sides()
             || self.dialog.as_ref().is_some_and(|d| {
                 d.spec
                     .fields
@@ -2693,16 +3477,9 @@ impl Shell {
                         self.last_pick_ms = t.elapsed().as_secs_f64() * 1000.0;
                         self.pick_ms_sum += self.last_pick_ms;
                         self.picks += 1;
-                        p.map(|p| {
-                            (
-                                p.body,
-                                if kind == Kind::Assembly && !wants_sides {
-                                    None
-                                } else {
-                                    Some(p.element)
-                                },
-                            )
-                        })
+                        // (the floor, shadow and reflection are not part of the model)
+                        p.filter(|p| p.body < crate::displayui::EXTRA_BASE)
+                            .map(|p| (p.body, Some(p.element)))
                     }
                     _ => None,
                 });
@@ -2724,16 +3501,7 @@ impl Shell {
                         f64::from(y),
                         f64::from(reach),
                     )
-                    .map(|p| {
-                        (
-                            p.body,
-                            if kind == Kind::Assembly && !wants_sides {
-                                None
-                            } else {
-                                Some(p.element)
-                            },
-                        )
-                    }),
+                    .map(|p| (p.body, Some(p.element))),
                     _ => None,
                 });
             }
@@ -2742,7 +3510,9 @@ impl Shell {
             // only what the filter lets through: a face under an edge, the body of a face ...
             let filter = self.select_filter;
             let d = &self.docs[i];
-            let p = crate::selection::filtered(filter, p, || {
+            // (in an assembly Anything names the component, unless a window asks for a side)
+            let components = kind == Kind::Assembly && !wants_sides;
+            let p = crate::selection::for_document(filter, components, p, || {
                 let (x, y) = hover_px?;
                 let (o, dir) = d.camera.ray(
                     f64::from(x),
@@ -2756,6 +3526,14 @@ impl Shell {
                     .filter_map(|b| b.ray_face(o, dir).map(|(k, t)| (b.id, k, t)))
                     .min_by(|a, b| a.2.total_cmp(&b.2))
                     .map(|(b, k, _)| (b, Some(sf_viewport::Element::Face(k))))
+            });
+            // in the Sculpt tab the skin is not lit under the pointer: it is one face, so all of
+            // it took the hover colour and looked like another body than the one a brush shows
+            // (the brush's circle says where it is); a click on it selects nothing either
+            let p = p.filter(|(b, _)| {
+                !self.sculpt_bar_shown(i)
+                    || !crate::sculptview::skin_ids(&self.docs[i].bodies, &self.docs[i].sculpts)
+                        .contains(b)
             });
             self.docs[i].hover(p);
         }
@@ -2777,38 +3555,23 @@ impl Shell {
             && self.measuring
             && let Some(p) = resp.interact_pointer_pos()
         {
-            // a point on the model under the pointer: a measurement has two
+            // a corner, an edge or a face under the pointer: a measurement has two
             let (px, py) = to_px(p);
-            let (o, d) = self.docs[i].camera.ray(
+            self.measure_click(
+                i,
                 f64::from(px),
                 f64::from(py),
                 f64::from(size.0),
                 f64::from(size.1),
             );
-            let doc = &mut self.docs[i];
-            if doc.measure.len() >= 2 {
-                doc.measure.clear();
-            }
-            match doc.ray_point(o, d) {
-                Some(pt) => {
-                    let pt = doc.snap_to_corner(
-                        pt,
-                        f64::from(px),
-                        f64::from(py),
-                        f64::from(size.0),
-                        f64::from(size.1),
-                    );
-                    doc.measure.push(pt);
-                    self.status = match doc.measurement() {
-                        Some((len, s)) => format!(
-                            "Distance {len:.3} mm  (x {:.3}, y {:.3}, z {:.3})",
-                            s[0], s[1], s[2]
-                        ),
-                        None => "Measure: click the second point".into(),
-                    };
-                }
-                None => self.status = "Measure: that is not on the model".into(),
-            }
+        } else if resp.clicked()
+            && !nav_busy
+            && !sculpting
+            && !self.measuring
+            && let Some(p) = resp.interact_pointer_pos()
+            && self.sculpt_click_without_brush(i, rect, p)
+        {
+            // a click on the skin in the Sculpt tab with no brush: the status line says what to do
         } else if resp.clicked()
             && !nav_busy
             && !sculpting
@@ -2832,43 +3595,52 @@ impl Shell {
             let set = self.docs[i].selected_set();
             self.status = match (set.len(), h) {
                 (0, _) => "Selection cleared".into(),
-                (1, Some((b, _))) if !adding => format!(
-                    "Selected {}",
-                    self.docs[i].body(b).map_or("?", |b| b.name.as_str())
+                (1, Some(s)) if !adding => format!(
+                    "Selected {}{}",
+                    self.docs[i].body(s.0).map_or("?", |b| b.name.as_str()),
+                    crate::meshui::selected_words(&s)
                 ),
                 _ => format!("Selected {}", crate::selection::describe(&set)),
             };
             self.log.push(format!("select {:?}", h));
         }
         if resp.secondary_clicked() {
-            self.menu_target = self.docs[i].hovered.or(self.docs[i].selected);
+            self.select_other_note(i, resp.interact_pointer_pos());
+            self.menu_target = self.context_target(i);
         }
         resp.context_menu(|ui| {
+            let target = self.menu_target;
+            self.context_entries(ui, i, target);
             for name in ["Fit", "Front", "Top", "Right", "Iso"] {
-                if ui.button(name).clicked() {
+                if crate::tips::button(ui, name, None, name, None).clicked() {
                     self.run_command(name);
                     ui.close();
                 }
             }
             ui.separator();
-            if ui.button("Hide selected").clicked() {
+            if crate::tips::button(ui, "Hide selected", None, "view:Hide selected", None).clicked()
+            {
                 if let Some((b, _)) = self.docs[i].selected {
                     self.docs[i].hidden.insert(b);
                     self.docs[i].dirty = true;
                 }
                 ui.close();
             }
-            if ui.button("Show all").clicked() {
+            if crate::tips::button(ui, "Show all", None, "view:Show all", None).clicked() {
                 self.docs[i].hidden.clear();
                 self.docs[i].dirty = true;
                 ui.close();
             }
-            if ui.button("Clear selection").clicked() {
+            if crate::tips::button(ui, "Clear selection", None, "view:Clear selection", None)
+                .clicked()
+            {
                 self.docs[i].select(None);
                 ui.close();
             }
             self.selection_menu(ui, i);
+            self.select_other_menu(ui, i, rect);
         });
+        self.select_other_hover(i);
         if gpu {
             if self.docs[i].dirty {
                 self.draw_view(i);
@@ -2883,8 +3655,13 @@ impl Shell {
         }
         // what is drawn over the picture: the origin of a part with nothing in it yet, the axes, the cube
         let cam = self.docs[i].camera;
-        if self.docs[i].bodies.is_empty() {
-            viewcube::origin(ui, rect, &cam, 50.0);
+        let no_body = self.docs[i].bodies.is_empty();
+        let planes: [bool; 3] = std::array::from_fn(|k| {
+            crate::treeeyes::plane_visible(&self.docs[i].sketch3d.origin_toggles, k, no_body)
+        });
+        self.docs[i].sketch3d.origin_shown = planes.contains(&true);
+        if self.docs[i].sketch3d.origin_shown {
+            viewcube::origin_planes(ui, rect, &cam, 50.0, planes);
         }
         viewcube::triad(ui, rect, &cam, self.cube_style);
         self.sculpt_overlay(ui, rect, i);
@@ -2901,6 +3678,7 @@ impl Shell {
         self.print_tools_overlay(ui, rect, i);
         self.print_info_card(ui.ctx(), rect, i);
         self.explode_overlay(ui, rect, i);
+        self.select_more_overlay(ui, rect, i);
         let hover = match pointer {
             Some(p) if room && over_view && !self.nav.dragging() => {
                 let [x, y] = local(p);
@@ -3070,16 +3848,28 @@ impl Shell {
                         close = true;
                     }
                     ui.separator();
-                    if ui.button("Isometric").clicked() {
+                    if crate::tips::button(ui, "Isometric", None, "Iso", None).clicked() {
                         self.start_nav_move(ctx, i, NavAction::Button(Button::Home), aspect);
                         close = true;
                     }
-                    if ui.button("Fit All").clicked() {
+                    if crate::tips::button(ui, "Fit All", None, "Fit", None).clicked() {
                         self.run_command("Fit");
                         close = true;
                     }
-                    if ui.button("Fit Selection").clicked() {
-                        self.fit_selection(i, aspect);
+                    if crate::tips::button(ui, "Display...", None, "Display", None).clicked() {
+                        self.display.open = true;
+                        close = true;
+                    }
+                    if crate::tips::button(ui, "Saved Views...", None, "Saved Views", None)
+                        .clicked()
+                    {
+                        self.run_command("Saved Views");
+                        close = true;
+                    }
+                    if crate::tips::button(ui, "Fit Selection", None, "view:Fit Selection", None)
+                        .clicked()
+                    {
+                        self.fit_selection(i);
                         close = true;
                     }
                 });
@@ -3095,18 +3885,85 @@ impl Shell {
     }
 
     /// Frame what is selected, or everything when nothing is.
-    fn fit_selection(&mut self, i: usize, aspect: f64) {
+    fn fit_selection(&mut self, i: usize) {
         self.finish_move(i);
-        let doc = &mut self.docs[i];
+        let doc = &self.docs[i];
         let bounds = doc
             .selected
             .and_then(|(b, _)| doc.bodies.iter().find(|x| x.id == b))
             .and_then(|b| sf_viewport::bounds_of(std::slice::from_ref(b)))
             .or(doc.shown_bounds());
         if let Some(b) = bounds {
-            doc.camera.fit(b, aspect, 1.1);
-            doc.dirty = true;
+            self.fit_view(i, b);
         }
+    }
+
+    /// Frame `bounds` in the view of document `i`: in the whole view, or, in the Print tab, in
+    /// what the plate strip and the tool bar leave free of it, and in the floating layout beside
+    /// the cards ([`Shell::view_free`]); clear of the navigation cube.
+    pub fn fit_view(&mut self, i: usize, bounds: ([f64; 3], [f64; 3])) {
+        let view = self.viewport_rects.get(&i).copied();
+        let free = self.view_free(i);
+        let doc = &mut self.docs[i];
+        match view {
+            Some(v) if v.width() >= 1.0 && v.height() >= 1.0 => {
+                let (w, h) = (f64::from(v.width()), f64::from(v.height()));
+                let free = free.unwrap_or([0.0, 0.0, w, h]);
+                crate::autofit::frame_in(&mut doc.camera, bounds, (w, h), free, 1.1);
+            }
+            _ => doc.camera.fit(bounds, 1.5, 1.1),
+        }
+        doc.dirty = true;
+    }
+
+    /// The part of the 3D view of document `i` a frame of the model is made in (min x, min y,
+    /// max x, max y, points from the view's top left): the view under the Print tab's strip
+    /// ([`Shell::print_free_top`]), and in the floating layout also the part the cards and the
+    /// document tabs leave free ([`crate::dialogplace::beside_cards`]; real-window run 5: framed
+    /// in the whole view, the box lay behind the cards and touched the tabs). `None` before the
+    /// view has been drawn.
+    pub fn view_free(&self, i: usize) -> Option<[f64; 4]> {
+        let view = self
+            .viewport_rects
+            .get(&i)
+            .copied()
+            .filter(|r| r.is_finite() && r.width() >= 1.0 && r.height() >= 1.0)?;
+        let top = if i == self.active {
+            self.print_free_top().unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let mut free = Rect::from_min_max(egui::pos2(view.left(), view.top() + top), view.max);
+        if self.layout == crate::theme::Layout::Floating && i == self.active {
+            let cards = crate::floating::over_view_rects(&self.cards);
+            let room = crate::dialogplace::beside_cards(view, &cards, FRAME_LEAST);
+            let both = free.intersect(room);
+            if both.width() >= FRAME_LEAST.x && both.height() >= FRAME_LEAST.y {
+                free = both;
+            }
+        }
+        Some([
+            f64::from(free.left() - view.left()),
+            f64::from(free.top() - view.top()),
+            f64::from(free.right() - view.left()),
+            f64::from(free.bottom() - view.top()),
+        ])
+    }
+
+    /// In the Print tab: how far down the 3D view (points) the plate strip and the tool bar reach,
+    /// with a gap, so that a framing can leave them free. At most the upper half of the view.
+    pub fn print_free_top(&self) -> Option<f32> {
+        if !self.on_print_tab() || !self.print_tools_wanted() {
+            return None;
+        }
+        let view = self.viewport_rects.get(&self.active).copied()?;
+        let bottom = [self.print.plates.strip, self.print.tools.bar]
+            .into_iter()
+            .flatten()
+            .filter(|r| r.is_finite() && view.intersects(*r))
+            .map(|r| r.bottom())
+            .fold(f32::MIN, f32::max);
+        (bottom > f32::MIN).then(|| (bottom + 6.0 - view.top()).clamp(0.0, view.height() * 0.5))
     }
 }
 

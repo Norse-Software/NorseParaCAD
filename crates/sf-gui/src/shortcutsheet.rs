@@ -13,7 +13,7 @@ use crate::shortcuts::Keys;
 pub const OPEN_KEY: &str = "F1";
 
 /// The keys that are not in a map: (area, keys, what it does).
-pub const FIXED: [(&str, &str, &str); 11] = [
+pub const FIXED: [(&str, &str, &str); 12] = [
     ("Everywhere", "F1", "Show this list of keyboard shortcuts"),
     (
         "Everywhere",
@@ -37,6 +37,11 @@ pub const FIXED: [(&str, &str, &str); 11] = [
     ),
     ("3D view", "Right drag", "Open the radial menu"),
     ("3D view", "Middle drag", "Move the view"),
+    (
+        "Model tree",
+        "F2",
+        "Rename the feature or sketch selected in the tree",
+    ),
     (
         "Sketch",
         "Delete / Backspace",
@@ -97,6 +102,10 @@ pub fn sheet(keys: &Keys) -> Vec<Area> {
         if let Some(c) = keys.get(action) {
             push(area_of(action), c.text(), what.to_owned());
         }
+    }
+    // the commands of the ribbon the person gave a key
+    for (command, c) in keys.own_commands() {
+        push("General", c.text(), command.to_owned());
     }
     for t in &crate::printtools::TOOLS {
         let what = format!("Print tab, toolbar: {}", t.name);

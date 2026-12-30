@@ -1,0 +1,33 @@
+# Tapered roller bearings, single row, series 302 and 303: the boundary dimensions of ISO 355 (T is the total width).
+# The part draws the rings and straight rollers by rules of its own (sf-catalog): the real rollers and raceways are conical.
+# Values typed by the program's makers from memory of the standard named (facts re-keyed into our
+# own columns; no text, figure or table layout of the standard is copied). Not compared with the
+# document by a person and not with a second open source: every row is "unverified"
+# (docs/CATALOGUE-DATA.md).
+id = "iso355"
+name = "Tapered roller bearing, single row"
+standard = "ISO 355"
+group = "Bearings"
+lengths = "none"
+
+columns = [
+  { name = "d", unit = "mm", what = "bore" },
+  { name = "D", unit = "mm", what = "outside diameter" },
+  { name = "T", unit = "mm", what = "total width" },
+]
+
+rows = [
+  { size = "30204", d = 20.0, D = 47.0, T = 15.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30205", d = 25.0, D = 52.0, T = 16.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30206", d = 30.0, D = 62.0, T = 17.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30207", d = 35.0, D = 72.0, T = 18.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30208", d = 40.0, D = 80.0, T = 19.75, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30209", d = 45.0, D = 85.0, T = 20.75, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30210", d = 50.0, D = 90.0, T = 21.75, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30305", d = 25.0, D = 62.0, T = 18.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30306", d = 30.0, D = 72.0, T = 20.75, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30307", d = 35.0, D = 80.0, T = 22.75, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30308", d = 40.0, D = 90.0, T = 25.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30309", d = 45.0, D = 100.0, T = 27.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+  { size = "30310", d = 50.0, D = 110.0, T = 29.25, source = ["iso355"], licence = "facts", verified = "unverified" },
+]

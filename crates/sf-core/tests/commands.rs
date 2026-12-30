@@ -314,6 +314,13 @@ fn a_command_that_crashes_is_an_error_not_the_end_of_the_session() {
         json!({"key": "a", "value": 99}),
     );
     assert_eq!(crashed["error"]["code"], "internal_error");
+    // the details are a report the person can copy: which command, with what, and what it said
+    assert_eq!(
+        crashed["error"]["details"]["command"],
+        "test.set_then_panic"
+    );
+    assert_eq!(crashed["error"]["details"]["args"]["value"], json!(99));
+    assert!(crashed["error"]["details"]["panic"].is_string());
     assert_eq!(value_of(&r, &mut s, "a"), json!(1));
     assert_eq!(
         run(&r, &mut s, "test.noop", json!({}))["ok"],

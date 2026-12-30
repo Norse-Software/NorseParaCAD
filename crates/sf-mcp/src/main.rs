@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! sf-mcp [--project <folder>] [--read-only] [--allow-scripts]
-//! sf-mcp --attach [<folder>]
+//! sf-mcp [--all-tools] --attach [<folder>]
 //! ```
 //!
 //! Standard output carries the protocol and nothing else; messages for people go
@@ -33,6 +33,9 @@ usage: sf-mcp [--project <folder>] [--read-only] [--allow-scripts]
                       of a session of its own: connects to its socket (the folder defaults to
                       $SF_RUN_DIR, or $XDG_RUNTIME_DIR/norseparacad). What you change shows in the
                       window, in its undo stack, and the person decides how much you may change.
+  --all-tools         list every command as a tool of its own (over a million characters); without
+                      it the client gets a short list that finds, explains and runs them all.
+                      With --attach, give it first
   --edition <name>    `full` (the default) or `basic`: basic leaves out what only industry uses
                       (cutting sheet stock on a machine); nothing is removed from the program
   -V, --version       say the program and its version
@@ -43,6 +46,7 @@ async fn main() {
     let mut project: Option<PathBuf> = None;
     let mut policy = Policy::default();
     let mut allow_scripts = false;
+    let mut all_tools = false;
     let mut limits = ScriptLimits::default();
     let mut edition = sf_core::command::Edition::Full;
     let mut args = std::env::args().skip(1);
@@ -62,7 +66,7 @@ async fn main() {
                     }
                     None => sf_mcp::local::default_dir(),
                 };
-                if let Err(e) = sf_mcp::local::attach(&dir).await {
+                if let Err(e) = sf_mcp::local::attach_with(&dir, all_tools).await {
                     eprintln!("sf-mcp: {e}");
                     std::process::exit(1);
                 }
@@ -76,6 +80,7 @@ async fn main() {
                 };
             }
             "--read-only" => policy.read_only = true,
+            "--all-tools" => all_tools = true,
             "--allow-scripts" => allow_scripts = true,
             flag @ ("--rule-operations" | "--rule-seconds" | "--code-operations"
             | "--code-seconds") => {
@@ -122,7 +127,7 @@ async fn main() {
         edition,
     ));
     eprintln!("sf-mcp {} ready", sf_core::DISPLAY_VERSION);
-    let server = ForgeServer::new(host, policy);
+    let server = ForgeServer::new(host, policy).with_all_tools(all_tools);
     match server.serve((tokio::io::stdin(), client_out())).await {
         Ok(running) => {
             let _ = running.waiting().await;

@@ -10,13 +10,12 @@ use sf_assembly::Row;
 
 use crate::fields::{Context, properties_for, resolve_field};
 use crate::generate::State;
-use crate::hatch::{hatch_lines, hatch_patterns};
 use crate::layout::scale_text;
 use crate::model::{
     ANGULAR, Annotation, BALLOON, CENTRE_MARK, CENTRELINE, DETAIL, DIAMETER, Drawing, LEADER,
     LINEAR, NOTE, ORDINATE, PartsList, RADIUS, SECTION, Sheet, Style, Table, View,
 };
-use crate::projection::{BREAK, CUT, HIDDEN, OUTLINE, Projection, SMOOTH, VISIBLE};
+use crate::projection::{BREAK, HIDDEN, OUTLINE, Projection, SMOOTH, VISIBLE};
 use crate::scene::{Item, Pen, Pt, Scene};
 use crate::symbols::{self, Prim};
 use crate::text::text_width;
@@ -29,7 +28,15 @@ pub const SICK: &str = "#c8501e";
 pub const STALE: &str = "#b08000";
 
 /// Hidden first, so a visible line drawn over one wins.
-const DRAW_ORDER: [&str; 5] = [HIDDEN, SMOOTH, OUTLINE, VISIBLE, BREAK];
+const DRAW_ORDER: [&str; 7] = [
+    HIDDEN,
+    crate::threads::THREAD_HIDDEN,
+    SMOOTH,
+    crate::threads::THREAD,
+    OUTLINE,
+    VISIBLE,
+    BREAK,
+];
 
 /// What to paint besides the sheet itself.
 #[derive(Debug, Clone, Default)]
@@ -161,6 +168,8 @@ struct Painter<'a> {
     items: Vec<Item>,
     pen: Pen,
     brush: Option<String>,
+    /// Where the symbols were drawn (see [`crate::scene::Mark`]).
+    marks: Vec<crate::scene::Mark>,
 }
 
 fn lower(c: &str) -> String {
@@ -185,7 +194,8 @@ impl Painter<'_> {
         Pen {
             width: style.line_width,
             colour: lower(colour.unwrap_or(&style.colour)),
-            dash,
+            // a style with a line type draws its broken lines with its own pattern
+            dash: crate::standards::style_dash(style, dash),
         }
     }
 
@@ -277,18 +287,26 @@ impl Painter<'_> {
         if length < 1e-9 {
             return;
         }
-        let (ux, uy) = (dx / length, dy / length);
-        let back = (tip.0 - ux * size, tip.1 - uy * size);
-        let side = (-uy * size * 0.32, ux * size * 0.32);
-        let head = [
-            tip,
-            (back.0 + side.0, back.1 + side.1),
-            (back.0 - side.0, back.1 - side.1),
-        ];
-        let old = self.brush.replace(self.pen.colour.clone());
-        self.polygon_dev(&head);
+        // the drawing's arrowhead (`crate::standards`): filled, open, strokes or a dot
+        let Some(shape) = crate::standards::arrow_shape(self.doc, tip, dx, dy, size) else {
+            return;
+        };
+        match shape {
+            crate::standards::ArrowShape::Closed { points, filled } => {
+                self.brush = filled.then(|| self.pen.colour.clone());
+                self.polygon_dev(&points);
+            }
+            crate::standards::ArrowShape::Strokes(strokes) => {
+                for (a, b) in strokes {
+                    self.line_dev(a, b);
+                }
+            }
+            crate::standards::ArrowShape::Dot { centre, radius } => {
+                self.brush = Some(self.pen.colour.clone());
+                self.ellipse_dev(centre, radius);
+            }
+        }
         self.brush = None;
-        let _ = old;
     }
 
     // -- the sheet
@@ -424,6 +442,7 @@ impl Painter<'_> {
         self.shade(view, projection);
         self.hatch(view, projection, stale);
 
+        let look = crate::viewstyle::ViewStyle::of(view);
         for kind in DRAW_ORDER {
             let lines = projection.of_kind(kind);
             if lines.is_empty() {
@@ -431,7 +450,15 @@ impl Painter<'_> {
             }
             let (name, dashed) = match kind {
                 HIDDEN => ("hidden", true),
-                SMOOTH | BREAK => ("smooth", false),
+                // the view may leave its cosmetic threads or tangent edges out, or draw them
+                // another way (`crate::viewstyle`)
+                crate::threads::THREAD_HIDDEN | crate::threads::THREAD if !look.draws_threads() => {
+                    continue;
+                }
+                SMOOTH => look.tangent_pen(),
+                // a cosmetic thread: the thin pen, dashed where it is hidden
+                crate::threads::THREAD_HIDDEN => ("smooth", true),
+                BREAK | crate::threads::THREAD => ("smooth", false),
                 OUTLINE => ("outline", false),
                 _ => ("visible", false),
             };
@@ -458,6 +485,9 @@ impl Painter<'_> {
             self.detail_circle(sheet, view);
         }
         self.view_label(sheet, view, projection);
+        if crate::flatview::is_flat(view) {
+            self.left_out(sheet, view, projection);
+        }
         if selected && on_screen {
             self.highlight(view, Some(projection));
         }
@@ -527,30 +557,20 @@ impl Painter<'_> {
     /// Fill the faces a section cut through. Where the lines go is worked out in `hatch_lines`,
     /// so the screen, the PDF and the DXF fill a face with the same lines.
     fn hatch(&mut self, view: &View, projection: &Projection, stale: bool) {
-        let loops = projection.of_kind(CUT);
-        if loops.is_empty() {
-            return;
-        }
-        let key = if projection.hatch.is_empty() {
-            "steel"
-        } else {
-            projection.hatch.as_str()
-        };
-        let patterns = hatch_patterns();
-        let Some(pattern) = patterns.get(key) else {
-            return;
-        };
-        if pattern.angles.is_empty() && !pattern.solid {
+        // each separate cut region with its own pattern, angle and spacing (`crate::viewstyle`)
+        let fills = crate::viewstyle::fills(view, projection);
+        if fills.is_empty() {
             return;
         }
         let style = self.style("hatch");
         let colour = lower(if stale { STALE } else { &style.colour });
-        if pattern.solid {
+        let solid: Vec<&Vec<(f64, f64)>> = fills.iter().flat_map(|f| f.solid.iter()).collect();
+        if !solid.is_empty() {
             // (a closed path ends where it began: a loop that does not already is closed)
-            let shapes: Vec<Vec<Pt>> = loops
+            let shapes: Vec<Vec<Pt>> = solid
                 .iter()
                 .map(|l| {
-                    let mut pts: Vec<Pt> = l.points.clone();
+                    let mut pts: Vec<Pt> = (*l).clone();
                     if pts.first() != pts.last() {
                         pts.push(pts[0]);
                     }
@@ -562,24 +582,30 @@ impl Painter<'_> {
                         .collect()
                 })
                 .collect();
-            if !shapes.is_empty() {
-                self.items.push(Item::FillPath {
-                    loops: shapes,
-                    colour,
-                    odd_even: true,
-                });
-            }
-            return;
+            self.items.push(Item::FillPath {
+                loops: shapes,
+                colour: colour.clone(),
+                odd_even: true,
+            });
         }
         let pen = self.pen_of(&style, vec![], Some(&colour));
         self.set_pen(pen);
-        let polys: Vec<Vec<Pt>> = loops.iter().map(|l| l.points.clone()).collect();
-        for (a, b) in hatch_lines(&polys, pattern) {
+        for (a, b) in fills.iter().flat_map(|f| f.lines.iter()) {
             let (da, db) = (
                 self.dev(view.x + a.0, view.y + a.1),
                 self.dev(view.x + b.0, view.y + b.1),
             );
             self.line_dev(da, db);
+        }
+        // a dot is a small round blot the width of the hatch pen
+        let dots: Vec<&(f64, f64)> = fills.iter().flat_map(|f| f.dots.iter()).collect();
+        if !dots.is_empty() {
+            self.brush = Some(colour.clone());
+            for q in dots {
+                let d = self.dev(view.x + q.0, view.y + q.1);
+                self.ellipse_dev(d, (style.line_width * 1.2).max(0.15));
+            }
+            self.brush = None;
         }
     }
 
@@ -678,20 +704,50 @@ impl Painter<'_> {
         }
     }
 
+    /// What a flat pattern leaves out, written under the view on the paper itself: a shop that
+    /// cuts from the sheet has nothing else to read it from.
+    fn left_out(&mut self, sheet: &Sheet, view: &View, projection: &Projection) {
+        const WIDTH: usize = 60;
+        let mut y = (view.y + projection.bounds.1)
+            .min(self.lowest(sheet, view, projection) + view.y)
+            - 17.0;
+        for w in &projection.warnings {
+            let mut line = "NOTE:".to_owned();
+            for word in w.split_whitespace() {
+                if line.chars().count() + word.chars().count() >= WIDTH {
+                    self.text(&line, view.x, y, 2.5, false, "centre", Some(SICK));
+                    y -= 4.0;
+                    line.clear();
+                }
+                if !line.is_empty() {
+                    line.push(' ');
+                }
+                line.push_str(word);
+            }
+            self.text(&line, view.x, y, 2.5, false, "centre", Some(SICK));
+            y -= 5.0;
+        }
+    }
+
     /// The A-A line drawn across the parent, with its arrows.
     fn cut_line(&mut self, sheet: &Sheet, view: &View) {
         let Some(parent) = sheet.view(view.parent) else {
             return;
         };
-        let style = self.style("section");
-        let pen = self.pen_of(&style, vec![10.0, 3.0, 2.0, 3.0], None);
+        let mut style = self.style("section");
+        // one that no longer goes with the model says so
+        let warn = crate::follow::view_why(view).map(|_| SICK);
+        if let Some(c) = warn {
+            c.clone_into(&mut style.colour);
+        }
+        let pen = self.pen_of(&style, vec![10.0, 3.0, 2.0, 3.0], warn);
         self.set_pen(pen);
         self.brush = None;
         let [x1, y1, x2, y2] = [view.cut[0], view.cut[1], view.cut[2], view.cut[3]];
         let a = self.dev(parent.x + x1, parent.y + y1);
         let b = self.dev(parent.x + x2, parent.y + y2);
         self.line_dev(a, b);
-        let pen = self.pen_of(&style, vec![], None);
+        let pen = self.pen_of(&style, vec![], warn);
         self.set_pen(pen);
         // The arrows point the way the section looks, square to the cut line: towards the half of
         // the model that is kept. Walking along the cut line, that is on the right-hand side.
@@ -733,8 +789,13 @@ impl Painter<'_> {
         let Some(parent) = sheet.view(view.parent) else {
             return;
         };
-        let style = self.style("section");
-        let pen = self.pen_of(&style, vec![4.0, 2.0], None);
+        let mut style = self.style("section");
+        // one that no longer goes with the model says so
+        let warn = crate::follow::view_why(view).map(|_| SICK);
+        if let Some(c) = warn {
+            c.clone_into(&mut style.colour);
+        }
+        let pen = self.pen_of(&style, vec![4.0, 2.0], warn);
         self.set_pen(pen);
         self.brush = None;
         let centre = self.dev(parent.x + view.centre[0], parent.y + view.centre[1]);
@@ -759,7 +820,7 @@ impl Painter<'_> {
             return;
         };
         let style = self.style("dimension");
-        let colour = if note.sick {
+        let colour = if note.sick || crate::follow::note_why(note).is_some() {
             SICK.to_owned()
         } else if selected {
             SELECTED.to_owned()
@@ -864,7 +925,7 @@ impl Painter<'_> {
         middled: bool,
         colour: &str,
     ) {
-        let parts = note.caption_parts(scale);
+        let parts = crate::standards::localise(self.doc, note.caption_parts(scale));
         if parts.stacked.is_empty() {
             let align = if middled { "centre" } else { "left" };
             self.text(&parts.main, x, y, height, false, align, Some(colour));
@@ -1198,6 +1259,14 @@ impl Painter<'_> {
         let (ox, oy) = Self::offset2(note);
         let seat = (tip.0 + ox, tip.1 + oy);
         let away = ox.hypot(oy) > 1e-6;
+        // (the symbol's own items start here, after any leader: where it is drawn is kept)
+        let mut from = self.items.len();
+        let mut stand = (ox, oy);
+        let mut fixed = false;
+        // (a datum symbol or target is drawn whole from the place it marks, its line and its
+        // triangle or cross with it, but only its box or circle moves when it is carried: the
+        // mark is that body, not the whole symbol; run 6, the outline was twice its height)
+        let mut body: Option<[f64; 4]> = None;
         match note.kind.as_str() {
             symbols::REF_FEATURE | symbols::TARGET => {
                 let reach = if away { ox.hypot(oy) } else { 4.0 * h };
@@ -1206,8 +1275,16 @@ impl Painter<'_> {
                 } else {
                     (0.0, 1.0)
                 };
+                stand = (dir.0 * reach, dir.1 * reach);
                 let prims = symbols::prims_of(note, h, dir, reach);
                 self.put_prims(&prims, tip, colour);
+                let half = if note.kind == symbols::REF_FEATURE {
+                    symbols::DatumFeature::side(h) / 2.0
+                } else {
+                    symbols::DatumTarget::radius(h)
+                };
+                let c = (tip.0 + stand.0, tip.1 + stand.1);
+                body = Some([c.0 - half, c.1 - half, c.0 + half, c.1 + half]);
             }
             symbols::GDT => {
                 let frame = symbols::GdtFrame::from_json(&symbols::settings(note));
@@ -1215,11 +1292,13 @@ impl Painter<'_> {
                     let shift = if middled { -frame.width(h) / 2.0 } else { 0.0 };
                     let prims = symbols::prims_of(note, h, (1.0, 0.0), 0.0);
                     self.put_prims(&prims, (origin.0 + shift, origin.1), colour);
+                    fixed = true;
                 } else {
                     let left = if ox < 0.0 { -frame.width(h) } else { 0.0 };
                     if away {
                         let end = (seat.0, seat.1);
                         self.leader_line(tip, end, arrow);
+                        from = self.items.len();
                     }
                     let prims = symbols::prims_of(note, h, (1.0, 0.0), 0.0);
                     self.put_prims(&prims, (seat.0 + left, seat.1), colour);
@@ -1228,6 +1307,7 @@ impl Painter<'_> {
             symbols::WELD => {
                 if away {
                     self.leader_line(tip, seat, arrow);
+                    from = self.items.len();
                 }
                 let dir = if ox < 0.0 { (-1.0, 0.0) } else { (1.0, 0.0) };
                 let prims = symbols::prims_of(note, h, dir, 0.0);
@@ -1236,15 +1316,55 @@ impl Painter<'_> {
             _ => {
                 if away {
                     self.leader_line(tip, seat, arrow);
+                    from = self.items.len();
                 }
                 let prims = symbols::prims_of(note, h, (1.0, 0.0), 0.0);
                 self.put_prims(&prims, seat, colour);
             }
         }
+        let bounds = body.or_else(|| {
+            self.items[from..]
+                .iter()
+                .filter_map(Item::bounds)
+                .reduce(|a, b| {
+                    [
+                        a[0].min(b[0]),
+                        a[1].min(b[1]),
+                        a[2].max(b[2]),
+                        a[3].max(b[3]),
+                    ]
+                })
+        });
+        if let Some(bounds) = bounds {
+            let free = note.kind == symbols::SURFACE
+                && symbols::SurfaceTexture::from_json(&symbols::settings(note)).others;
+            self.marks.push(crate::scene::Mark {
+                id: note.id,
+                kind: note.kind.clone(),
+                bounds,
+                offset: [stand.0, stand.1],
+                at: [note.points[0][0], note.points[0][1]],
+                free,
+                fixed,
+            });
+        }
     }
 
     fn note(&mut self, view: &View, note: &Annotation, colour: &str) {
         let style = self.style("text");
+        // formatted words and multi-piece leaders are laid out by `richnote`
+        if crate::richnote::handles(note) {
+            let items = crate::richnote::items(
+                note,
+                (view.x, view.y),
+                style.text_height,
+                style.arrow_size,
+                &self.pen,
+                &lower(colour),
+            );
+            self.items.extend(items);
+            return;
+        }
         if note.points.is_empty() || note.points[0].len() < 2 {
             return;
         }
@@ -1422,7 +1542,13 @@ impl Painter<'_> {
         }
         let style = self.style("border");
         let text_style = self.style("text");
-        let colour = lower(if selected { SELECTED } else { &style.colour });
+        let colour = lower(if selected {
+            SELECTED
+        } else if crate::follow::table_why(table).is_some() {
+            SICK
+        } else {
+            &style.colour
+        });
         let (x0, y0) = table.origin_point();
         let (width, height) = (table.width(), table.height());
         let pen = self.pen_of(&style, vec![], Some(&colour));
@@ -1560,6 +1686,18 @@ pub fn paint(
     model: &IndexMap<String, String>,
     opts: &PaintOptions,
 ) -> Scene {
+    paint_marked(doc, sheet, state, ctx, model, opts).0
+}
+
+/// [`paint`], and where each symbol was drawn (for a window to move them with the mouse).
+pub fn paint_marked(
+    doc: &Drawing,
+    sheet: &Sheet,
+    state: &State,
+    ctx: &Context,
+    model: &IndexMap<String, String>,
+    opts: &PaintOptions,
+) -> (Scene, Vec<crate::scene::Mark>) {
     let (width, height) = sheet.extent();
     let mut p = Painter {
         doc,
@@ -1572,6 +1710,7 @@ pub fn paint(
             dash: vec![],
         },
         brush: None,
+        marks: Vec::new(),
     };
     if opts.with_paper {
         p.paper(width, height);
@@ -1588,7 +1727,9 @@ pub fn paint(
         );
     }
     for note in &sheet.annotations {
-        p.annotation(sheet, note, opts.selection.contains(&note.id));
+        // (the fields of a formatted note are filled in from the title block's values)
+        let note = crate::richnote::with_fields(note, &values);
+        p.annotation(sheet, &note, opts.selection.contains(&note.id));
     }
     for table in &sheet.parts_lists {
         p.parts_list(table, opts.selection.contains(&table.id));
@@ -1596,11 +1737,14 @@ pub fn paint(
     for table in &sheet.tables {
         p.table(table, opts.selection.contains(&table.id));
     }
-    Scene {
-        width,
-        height,
-        items: p.items,
-    }
+    (
+        Scene {
+            width,
+            height,
+            items: p.items,
+        },
+        p.marks,
+    )
 }
 
 /// The things drawn for one note, each with the layer a drawing file keeps it on: what a file that
@@ -1615,8 +1759,13 @@ pub(crate) fn note_items(
         CENTRE_MARK | CENTRELINE => "CENTRE",
         _ => "ANNOTATION",
     };
-    painted(doc, sheet, state, layer, |p| {
-        p.annotation(sheet, note, false)
+    let values = properties_for(doc, sheet, &Context::default(), &IndexMap::new());
+    let note = crate::richnote::with_fields(note, &values);
+    // (this is what the DXF is made from: italic words stay words there)
+    crate::richnote::upright_italics(|| {
+        painted(doc, sheet, state, layer, |p| {
+            p.annotation(sheet, &note, false)
+        })
     })
 }
 
@@ -1649,6 +1798,7 @@ fn painted(
             dash: vec![],
         },
         brush: None,
+        marks: Vec::new(),
     };
     draw(&mut p);
     p.items.into_iter().map(|i| (layer, i)).collect()

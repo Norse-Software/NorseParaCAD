@@ -9,11 +9,12 @@
 //! A file with no product structure, or an IGES or BREP file, becomes a product
 //! per solid. A part that holds several solids is an assembly of those solids.
 //!
-//! This is the reading half. Turning the tree into Norse ParaCAD documents is the
-//! assembly module's job.
+//! Reading is [`read_products`]; turning the tree into Norse ParaCAD documents
+//! is the assembly module's job. The writing half is [`StepWriter`]: parts with
+//! names and colours, and assemblies that place them, as a STEP product
+//! structure (NEXT_ASSEMBLY_USAGE_OCCURRENCE with a placement per instance).
 
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
 
 use crate::error::KernelError;
 use crate::ffi;
@@ -169,9 +170,6 @@ pub fn read_products(path: &Path) -> Result<ProductTree, KernelError> {
     Ok(tree)
 }
 
-/// STEP translators keep global state and take turns (see `io.rs`).
-static TRANSLATORS: Mutex<()> = Mutex::new(());
-
 fn read_step_tree(path: &Path) -> Result<ProductTree, KernelError> {
     let text = path
         .to_str()
@@ -179,10 +177,9 @@ fn read_step_tree(path: &Path) -> Result<ProductTree, KernelError> {
     let base = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let model = {
-        let _turn = TRANSLATORS.lock().unwrap_or_else(PoisonError::into_inner);
-        ffi::read_step_model(text)?
-    };
+    // STEP translators keep global state and take turns (see `io.rs`), with
+    // the plain reader and writer too
+    let model = io::one_at_a_time(|| ffi::read_step_model(text))?;
     let model = model
         .as_ref()
         .ok_or_else(|| KernelError("the STEP reader gave nothing".to_owned()))?;
@@ -348,4 +345,85 @@ pub fn file_name(name: &str) -> String {
         text.to_owned()
     };
     text.chars().take(100).collect()
+}
+
+// ------------------------------------------------------------------- writing
+
+/// The length unit a STEP file is written in. The shapes are millimetres; the
+/// writer converts, and a reader converts back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StepUnit {
+    #[default]
+    Millimetre,
+    Inch,
+}
+
+/// A STEP file built up product by product, then written once: parts (a shape
+/// each, with a name and a colour), assemblies, and the placements of parts and
+/// assemblies inside assemblies. A product placed several times is written once.
+pub struct StepWriter {
+    out: cxx::UniquePtr<ffi::StepOut>,
+}
+
+impl StepWriter {
+    pub fn new() -> Result<StepWriter, KernelError> {
+        Ok(StepWriter {
+            out: ffi::step_out_new()?,
+        })
+    }
+
+    fn out(&mut self) -> Result<std::pin::Pin<&mut ffi::StepOut>, KernelError> {
+        self.out
+            .as_mut()
+            .ok_or_else(|| KernelError("the STEP document was not started".to_owned()))
+    }
+
+    /// A part: one shape (a solid, or a compound of several). `colour` is
+    /// `#rrggbb` or empty. Returns the product's number.
+    pub fn part(&mut self, shape: &Shape, name: &str, colour: &str) -> Result<usize, KernelError> {
+        Ok(ffi::step_out_part(self.out()?, shape.raw(), name, colour)?)
+    }
+
+    /// An empty assembly; fill it with [`StepWriter::component`].
+    pub fn assembly(&mut self, name: &str) -> Result<usize, KernelError> {
+        Ok(ffi::step_out_assembly(self.out()?, name)?)
+    }
+
+    /// Place `product` in `assembly`. The placement must be rigid (no mirror,
+    /// no scale): a mirrored instance is a mirrored copy, its own part.
+    pub fn component(
+        &mut self,
+        assembly: usize,
+        product: usize,
+        placement: &Transform,
+        name: &str,
+    ) -> Result<(), KernelError> {
+        if !placement.is_rigid() {
+            return Err(KernelError(
+                "a STEP placement is a rotation and a shift only".to_owned(),
+            ));
+        }
+        Ok(ffi::step_out_component(
+            self.out()?,
+            assembly,
+            product,
+            &placement.matrix,
+            &placement.translation,
+            name,
+        )?)
+    }
+
+    /// Write the file (AP214, names and colours, in `unit`).
+    pub fn write(&self, path: &Path, unit: StepUnit) -> Result<(), KernelError> {
+        let text = path
+            .to_str()
+            .ok_or_else(|| KernelError("the path is not valid text".to_owned()))?;
+        let out = self
+            .out
+            .as_ref()
+            .ok_or_else(|| KernelError("the STEP document was not started".to_owned()))?;
+        Ok(io::one_at_a_time(|| {
+            ffi::step_out_write(out, text, unit == StepUnit::Inch)
+        })?)
+    }
 }

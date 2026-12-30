@@ -132,6 +132,7 @@ fn the_plate_is_drawn_only_while_the_print_tab_is_in_front() {
     );
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(&mut h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;

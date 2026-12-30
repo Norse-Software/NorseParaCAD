@@ -7,7 +7,7 @@ use std::fmt::Write;
 use crate::scene::{Item, Pen, Pt, Scene};
 use crate::text::{font_size, shown, start_x};
 
-const PT_PER_MM: f64 = 72.0 / 25.4;
+pub(crate) const PT_PER_MM: f64 = 72.0 / 25.4;
 
 fn n(v: f64) -> String {
     let s = format!("{v:.3}");
@@ -127,7 +127,7 @@ fn brush_then(brush: &Option<String>, s: &mut String) -> &'static str {
 }
 
 /// The drawing operations of one sheet.
-fn content(scene: &Scene) -> Vec<u8> {
+pub(crate) fn content(scene: &Scene) -> Vec<u8> {
     let mut s = String::new();
     s.push_str("1 J 1 j\n");
     let mut texts: Vec<(usize, Vec<u8>)> = Vec::new();
@@ -258,6 +258,15 @@ fn escape_info(text: &str) -> Vec<u8> {
 
 /// The sheets as a PDF file, one page each.
 pub fn to_pdf(scenes: &[Scene], title: &str) -> Vec<u8> {
+    let pages: Vec<(f64, f64, Vec<u8>)> = scenes
+        .iter()
+        .map(|s| (s.width * PT_PER_MM, s.height * PT_PER_MM, content(s)))
+        .collect();
+    write_pdf(&pages, title)
+}
+
+/// Pages already laid out: width and height in points, and the drawing operations of each.
+pub(crate) fn write_pdf(sheets: &[(f64, f64, Vec<u8>)], title: &str) -> Vec<u8> {
     let mut out: Vec<u8> = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets: Vec<usize> = Vec::new();
     let add = |out: &mut Vec<u8>, offsets: &mut Vec<usize>, body: &[u8]| {
@@ -268,7 +277,7 @@ pub fn to_pdf(scenes: &[Scene], title: &str) -> Vec<u8> {
         out.extend_from_slice(b"\nendobj\n");
     };
     // 1 catalog, 2 pages, 3 and 4 fonts, 5 the information, then a page and its content per sheet
-    let pages: Vec<usize> = (0..scenes.len()).map(|i| 6 + 2 * i).collect();
+    let pages: Vec<usize> = (0..sheets.len()).map(|i| 6 + 2 * i).collect();
     let kids: Vec<String> = pages.iter().map(|p| format!("{p} 0 R")).collect();
     add(&mut out, &mut offsets, b"<< /Type /Catalog /Pages 2 0 R >>");
     add(
@@ -277,7 +286,7 @@ pub fn to_pdf(scenes: &[Scene], title: &str) -> Vec<u8> {
         format!(
             "<< /Type /Pages /Kids [{}] /Count {} >>",
             kids.join(" "),
-            scenes.len()
+            sheets.len()
         )
         .as_bytes(),
     );
@@ -295,8 +304,8 @@ pub fn to_pdf(scenes: &[Scene], title: &str) -> Vec<u8> {
     info.extend(escape_info(title));
     info.extend_from_slice(b") >>");
     add(&mut out, &mut offsets, &info);
-    for (i, scene) in scenes.iter().enumerate() {
-        let (w, h) = (scene.width * PT_PER_MM, scene.height * PT_PER_MM);
+    for (i, (w, h, c)) in sheets.iter().enumerate() {
+        let (w, h) = (*w, *h);
         let page = format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
             n(w),
@@ -304,9 +313,8 @@ pub fn to_pdf(scenes: &[Scene], title: &str) -> Vec<u8> {
             7 + 2 * i
         );
         add(&mut out, &mut offsets, page.as_bytes());
-        let c = content(scene);
         let mut body = format!("<< /Length {} >>\nstream\n", c.len()).into_bytes();
-        body.extend_from_slice(&c);
+        body.extend_from_slice(c);
         body.extend_from_slice(b"endstream");
         add(&mut out, &mut offsets, &body);
     }

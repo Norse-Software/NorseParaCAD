@@ -7,11 +7,17 @@ mod common;
 use common::{Client, scratch};
 use serde_json::json;
 
-const TOOLS: [&str; 4] = [
+const TOOLS: &[&str] = &[
     "video_encoders",
     "video_plan",
     "video_encode",
     "video_probe",
+    "video_edit_plan",
+    "video_edit_render",
+    "video_edit_split",
+    "video_thumbnail",
+    "video_publish_preset",
+    "video_description",
 ];
 
 #[test]
@@ -19,7 +25,7 @@ fn the_video_commands_are_tools_with_schemas_and_encode_writes_a_file() {
     let mut c = Client::start(&[]);
     let names = c.tool_names();
     for t in TOOLS {
-        assert!(names.contains(&t.to_owned()), "{t} is not listed");
+        assert!(names.contains(&(*t).to_owned()), "{t} is not listed");
     }
     assert_eq!(
         names.iter().filter(|n| n.starts_with("video_")).count(),
@@ -40,6 +46,10 @@ fn the_video_commands_are_tools_with_schemas_and_encode_writes_a_file() {
     assert_eq!(find("video.encode")["writes_files"], json!(true));
     assert_eq!(find("video.encode")["kind"], "session");
     assert_eq!(find("video.plan")["writes_files"], json!(false));
+    assert_eq!(find("video.edit_render")["writes_files"], json!(true));
+    assert_eq!(find("video.edit_render")["kind"], "session");
+    assert_eq!(find("video.edit_plan")["writes_files"], json!(false));
+    assert_eq!(find("video.edit_split")["writes_files"], json!(false));
     let props = &find("video.encode")["input_schema"]["properties"];
     for p in [
         "frames_dir",

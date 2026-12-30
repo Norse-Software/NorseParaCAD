@@ -32,6 +32,11 @@ const fn when(mut s: FieldSpec, key: &'static str, value: &'static str) -> Field
     s
 }
 
+const fn and(mut s: FieldSpec, key: &'static str, value: &'static str) -> FieldSpec {
+    s.and = Some((key, value));
+    s
+}
+
 const RIB_PLACEMENT: &[(&str, &str)] = &[
     ("symmetric", "Centred on the sketch plane (mid-plane)"),
     ("normal", "On the side the sketch plane faces (flush)"),
@@ -66,6 +71,11 @@ const SCALE_ABOUT: &[(&str, &str)] = &[
     ("point", "A point"),
 ];
 
+const LIMIT_SIDE: &[(&str, &str)] = &[
+    ("above", "Above the level (larger coordinates)"),
+    ("below", "Below the level (smaller coordinates)"),
+];
+
 const STRETCH_AXIS: &[(&str, &str)] = &[("Z", "Z"), ("X", "X"), ("Y", "Y")];
 
 pub const WAVE_SPECS: &[Spec] = &[
@@ -98,6 +108,7 @@ pub const WAVE_SPECS: &[Spec] = &[
             req("face", "Face to work on", FieldKind::Face),
             f("depth", "Depth (mm)", FieldKind::Expr("1")),
             f("mode", "Relief", FieldKind::Choice(EMBOSS_MODE)),
+            f("wrap", "Wrap round a cylinder", FieldKind::Check(false)),
         ],
         target: Target::Part,
     },
@@ -117,6 +128,28 @@ pub const WAVE_SPECS: &[Spec] = &[
                 f("axis", "Stretch along", FieldKind::Choice(STRETCH_AXIS)),
                 "mode",
                 "stretch",
+            ),
+            when(
+                f(
+                    "limit",
+                    "Only beyond this level (mm, blank: all)",
+                    FieldKind::OptNumber,
+                ),
+                "mode",
+                "stretch",
+            ),
+            and(
+                when(
+                    f(
+                        "limit_side",
+                        "Stretch the part",
+                        FieldKind::Choice(LIMIT_SIDE),
+                    ),
+                    "mode",
+                    "stretch",
+                ),
+                "limit",
+                "*",
             ),
             when(
                 f("sx", "Factor along X", FieldKind::Expr("1")),

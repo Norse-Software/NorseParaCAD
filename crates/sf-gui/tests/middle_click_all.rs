@@ -292,7 +292,7 @@ fn keys_of(tab: &str, label: &str) -> Vec<String> {
     if let Some(base) = l.strip_suffix(" menu") {
         for tabname in [
             "File", "3D Model", "Assembly", "Inspect", "Manage", "View", "Sketch", "Sculpt",
-            "Surface", "Design", "Print",
+            "Surface", "Design", "Print", "Look",
         ] {
             for g in ribbon::groups(tabname) {
                 for it in g.items {
@@ -346,7 +346,7 @@ fn is_tab(h: &Harness<'static, App>, c: &Ctl) -> bool {
     let top = h.state().shell.ribbon_rect.top();
     [
         "File", "3D Model", "Assembly", "Inspect", "Manage", "View", "Sculpt", "Surface", "Design",
-        "Sketch", "Print",
+        "Sketch", "Print", "Look",
     ]
     .contains(&c.label.as_str())
         && c.rect.center().y > top + 30.0
@@ -555,6 +555,7 @@ fn walk_quick_and_status(rep: &mut Report) {
         "Appearance",
         "Bigger interface",
         "Smaller interface",
+        "What is this?",
     ] {
         if !all.iter().any(|c| c.label == want) {
             rep.offenders.push(format!(
@@ -771,4 +772,224 @@ fn the_middle_button_shows_a_long_tip_on_every_button_of_the_ribbon() {
         rep.offenders.join("\n")
     );
     assert!(total > 300, "the walker saw only {total} controls");
+}
+
+/// The floating layout (phase 7) has controls of its own: the tabs as a segmented control and the
+/// tools in the top bar, the command search and its results, a card's fold button and the pill of
+/// a folded card, and the Layout choice in Settings. Each gets a real middle press.
+#[test]
+fn the_middle_button_shows_a_long_tip_on_the_controls_of_the_floating_layout() {
+    use sf_gui::floating;
+    use sf_gui::shell::Tab;
+    let mut rep = Report::default();
+    let d = Doc::new("Doc1.sforge", Kind::Part, vec![], vec![]);
+    let mut shell = Shell::new(vec![d]);
+    shell.layout = sf_gui::theme::Layout::Floating;
+    shell.show_print = true;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(3600.0, 1400.0))
+        .with_step_dt(0.05)
+        .build_ui_state(|ui, app: &mut App| app.draw(ui), App::new(shell));
+    h.ctx
+        .global_style_mut(|s| s.interaction.tooltip_delay = 0.0);
+    h.run_steps(6);
+    let top = h.state().shell.ribbon_rect.top();
+    let bar = |c: &Ctl| c.rect.center().y < top + sf_gui::topbar::ROW + 4.0;
+    let scope = "floating top bar";
+    for tab in tabs(Kind::Part, false) {
+        match controls(&h).into_iter().find(|c| c.label == tab && bar(c)) {
+            Some(c) => visit(&mut h, &mut rep, scope, &c, &[format!("tab:{tab}")], None),
+            None => rep
+                .offenders
+                .push(format!("[{scope}] the tab {tab:?} was not found")),
+        }
+    }
+    let wanted: Vec<(String, String)> = [
+        ("New", "New"),
+        ("Open", "Open"),
+        ("Save", "Save"),
+        ("Undo", "Undo"),
+        ("Redo", "Redo"),
+        ("Fit", "Fit"),
+        ("Iso", "Iso"),
+        ("Orthographic", "Orthographic"),
+        ("Grid", "Grid"),
+        ("Measure", "Measure"),
+        ("Material", "Material"),
+        ("Appearance", "Appearance"),
+        ("Selection filter", "view:Selection filter"),
+        (sf_gui::cmdsearch::FIELD, "topbar:Search commands"),
+    ]
+    .iter()
+    .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+    .chain([(
+        floating::collapse_label(Tab::Model),
+        "floating:Collapse card".to_owned(),
+    )])
+    .collect();
+    for (label, key) in &wanted {
+        // (the first in reading order: the top bar is above the ribbon's groups)
+        let found = controls(&h).into_iter().find(|c| c.label == *label);
+        match found {
+            Some(c) => visit(&mut h, &mut rep, scope, &c, std::slice::from_ref(key), None),
+            None => rep
+                .offenders
+                .push(format!("[{scope}] {label:?} was not found")),
+        }
+    }
+    // the pill of the folded Model card
+    let fold = controls(&h)
+        .into_iter()
+        .find(|c| c.label == floating::collapse_label(Tab::Model))
+        .unwrap();
+    h.hover_at(fold.at);
+    h.step();
+    h.drag_at(fold.at);
+    h.step();
+    h.drop_at(fold.at);
+    h.run_steps(4);
+    match controls(&h)
+        .into_iter()
+        .find(|c| c.label == floating::open_label(Tab::Model))
+    {
+        Some(c) => visit(
+            &mut h,
+            &mut rep,
+            "floating pills",
+            &c,
+            &["floating:Open card".to_owned()],
+            None,
+        ),
+        None => rep
+            .offenders
+            .push("the Model card's pill was not found".into()),
+    }
+    // a result of the command search
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run_steps(3);
+    h.event(egui::Event::Text("fit".into()));
+    h.run_steps(4);
+    match controls(&h)
+        .into_iter()
+        .find(|c| c.label == sf_gui::cmdsearch::row_label("Fit"))
+    {
+        Some(c) => visit(
+            &mut h,
+            &mut rep,
+            "command search",
+            &c,
+            &["topbar:Search result".to_owned()],
+            None,
+        ),
+        None => rep.offenders.push("the search found no Fit row".into()),
+    }
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    // the Layout choice in Settings
+    h.state_mut().shell.settings_open = true;
+    h.run_steps(5);
+    for label in ["Classic layout setting", "Floating layout setting"] {
+        match controls(&h).into_iter().find(|c| c.label == label) {
+            Some(c) => visit(
+                &mut h,
+                &mut rep,
+                "settings",
+                &c,
+                &["settings:Layout".to_owned()],
+                None,
+            ),
+            None => rep.offenders.push(format!("{label:?} was not found")),
+        }
+    }
+    // the Tools choice in Settings
+    for label in ["Everyday tools only", "All the tools"] {
+        match controls(&h).into_iter().find(|c| c.label == label) {
+            Some(c) => visit(
+                &mut h,
+                &mut rep,
+                "settings",
+                &c,
+                &["settings:Tools".to_owned()],
+                None,
+            ),
+            None => rep.offenders.push(format!("{label:?} was not found")),
+        }
+    }
+    let total: usize = rep.count.values().map(|(n, _)| n).sum();
+    rep.offenders.sort();
+    rep.offenders.dedup();
+    assert!(
+        rep.offenders.is_empty(),
+        "{} offenders:\n{}",
+        rep.offenders.len(),
+        rep.offenders.join("\n")
+    );
+    assert!(total >= 25, "the walker saw only {total} controls");
+}
+
+mod p2_dialogs;
+
+/// The dialogs that moved onto the dialog shell (P2 design gaps): New, Replace the file?, Close
+/// without saving?, This file has rules, Save changes? (quitting), Recover documents, Part Family,
+/// the Multi-value and Document properties windows, Drive, an assembly operation (Pattern), the
+/// Bill of materials and Interference, on a real session with an assembly. Every button inside
+/// each (its crosses and footer included) gets a real middle press, and a long tip of the table
+/// must come up. A new button with no tip fails here with the dialog and its name.
+#[test]
+fn the_middle_button_shows_a_long_tip_on_every_button_of_the_shell_dialogs() {
+    let mut rep = Report::default();
+    let mut h = p2_dialogs::assembly_window(sf_gui::theme::Look::Frost, true);
+    let mut seen = 0;
+    for d in p2_dialogs::dialogs() {
+        let rect = p2_dialogs::open(&mut h, &d);
+        // the buttons inside the dialog's own window (not what it lies over), by the window's
+        // node among each button's ancestors
+        let mut buttons: Vec<Ctl> = Vec::new();
+        for n in h.query_all_by_role(Role::Button) {
+            let node = n.accesskit_node();
+            let Some(label) = node.label() else {
+                continue;
+            };
+            let mut up = node.parent();
+            let mut inside = false;
+            while let Some(p) = up {
+                if p.label().as_deref() == Some(d.name) {
+                    inside = true;
+                    break;
+                }
+                up = p.parent();
+            }
+            let r = n.rect();
+            if inside && r.width() >= 1.0 && rect.contains(r.center()) {
+                buttons.push(Ctl {
+                    label,
+                    at: r.center(),
+                    rect: r,
+                    grey: node.is_disabled(),
+                });
+            }
+        }
+        assert!(
+            !buttons.is_empty(),
+            "the {} window has no buttons the walker can see",
+            d.name
+        );
+        for c in &buttons {
+            visit(&mut h, &mut rep, d.name, c, &[], None);
+            seen += 1;
+        }
+        p2_dialogs::close(&mut h, &d);
+    }
+    for (scope, (n, grey)) in &rep.count {
+        println!("visited {n:4} ({grey:3} grey)  {scope}");
+    }
+    rep.offenders.sort();
+    rep.offenders.dedup();
+    assert!(
+        rep.offenders.is_empty(),
+        "{} offenders:\n{}",
+        rep.offenders.len(),
+        rep.offenders.join("\n")
+    );
+    assert!(seen > 30, "the walker saw only {seen} buttons");
 }

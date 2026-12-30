@@ -268,11 +268,13 @@ pub fn decorate(
             .extra
             .get("mid")
             .map(Attachment::from_json)
-            .filter(Attachment::valid)
+            .filter(|m| m.valid() || crate::datum::on_assembly(m))
             .ok_or("it has no plane to be symmetric about")?;
         let (frame, f) = mid(&mut att).ok_or("the component of its plane is not here")?;
         if frame.kind != PLANE {
-            return Err("the piece it is symmetric about must be a flat face".to_owned());
+            return Err(
+                "the piece it is symmetric about must be flat (a face or a plane)".to_owned(),
+            );
         }
         fa.extra.insert(
             "mid".into(),

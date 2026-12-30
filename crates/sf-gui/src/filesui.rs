@@ -711,7 +711,7 @@ impl Shell {
                     (&mut w.overwrite, "Use a folder that has files in it"),
                 ] {
                     let on = *flag;
-                    let c = ui.checkbox(flag, label);
+                    let c = crate::theme::paint::checkbox(ui, flag, label);
                     c.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, label));
                 }
                 ui.horizontal(|ui| {
@@ -780,7 +780,7 @@ impl Shell {
                         cmds.push(("document.set_state", json!({"doc": w.doc, "state": chosen})));
                     }
                     let mut ro = w.read_only;
-                    let c = ui.checkbox(&mut ro, "Read-only");
+                    let c = crate::theme::paint::checkbox(ui, &mut ro, "Read-only");
                     c.widget_info(|| {
                         WidgetInfo::selected(WidgetType::Checkbox, true, w.read_only, "Read-only")
                     });

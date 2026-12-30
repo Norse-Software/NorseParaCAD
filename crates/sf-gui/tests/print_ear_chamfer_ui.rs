@@ -19,7 +19,7 @@ use sf_gui::shell::Shell;
 use sf_mcp::gate::WriteLevel;
 
 mod print_side;
-use print_side::reach;
+use print_side::{reach, reach_label};
 
 static N: AtomicUsize = AtomicUsize::new(0);
 
@@ -63,6 +63,7 @@ fn window() -> Harness<'static, App> {
     );
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(&mut h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;
@@ -163,7 +164,8 @@ fn the_ear_chamfer_box_is_enabled_with_the_mouse_ears_and_suggest_makes_chamfere
     // the selected ear's details have the box: taking it away makes that ear plain
     let id = e[0]["id"].as_u64().unwrap();
     let line = sf_gui::printsupport::support_line(&e[0]);
-    h.get_by_label(&line).click();
+    // (the list of supports is in the sidebar, which scrolls)
+    reach_label(&mut h, &line).click();
     h.run_steps(3);
     let before = h.state().shell.print.support.answers;
     reach(&mut h, Role::CheckBox, &format!("Chamfer of support {id}")).click();

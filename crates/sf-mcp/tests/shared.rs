@@ -81,8 +81,9 @@ struct Agent {
 impl Agent {
     fn connect_with(w: &World, key: &str) -> Result<Agent, String> {
         let stream = UnixStream::connect(&w.server.socket).map_err(|e| e.to_string())?;
+        // (patience for a busy machine; a closed connection is seen at once)
         stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
+            .set_read_timeout(Some(Duration::from_secs(30)))
             .unwrap();
         let mut write = stream.try_clone().unwrap();
         let mut read = BufReader::new(stream);
@@ -565,5 +566,68 @@ fn what_the_agent_is_told_about_working_beside_a_person_is_in_its_instructions()
     assert!(
         sf_mcp::INSTRUCTIONS.contains("--attach")
             && sf_mcp::INSTRUCTIONS.contains("refused_by_person")
+    );
+}
+
+#[test]
+fn a_command_inside_commands_run_goes_through_the_gate_under_its_own_name() {
+    let w = world("run-gate", WriteLevel::Never);
+    the_person_makes_a_plate(&w);
+    let mut a = Agent::connect(&w);
+    let run = |command: &str, args: Value| json!({"command": command, "args": args});
+    // looking is free; with the level at never nothing is changed
+    a.ok("commands_run", run("param.list", json!({})));
+    a.ok("commands_find", json!({"query": "parameter"}));
+    a.ok("commands_help", json!({"commands": ["param.set"]}));
+    let set = run("param.set", json!({"name": "width", "expression": 70}));
+    let r = a.tool("commands_run", set.clone()).unwrap();
+    assert_eq!(r["error"]["code"], "agent_writes_off");
+    assert_eq!(param(&w, "width"), 60.0);
+    // asking for what removes: a change goes through, a removal waits, under its own name
+    w.gate.set_level(WriteLevel::AskDestructive);
+    a.ok("commands_run", set);
+    assert_eq!(param(&w, "width"), 70.0);
+    let gate = w.gate.clone();
+    let person = std::thread::spawn(move || {
+        let p = wait_for("the request", || gate.view().pending.first().cloned());
+        gate.deny(p.id);
+        (p.command, p.destructive, p.input)
+    });
+    let r = a
+        .tool(
+            "commands_run",
+            run("feature_remove", json!({"feature": "Box"})),
+        )
+        .unwrap();
+    assert_eq!(r["error"]["code"], "refused_by_person");
+    let (command, destructive, input) = person.join().unwrap();
+    assert_eq!((command.as_str(), destructive), ("feature.remove", true));
+    assert!(input.contains("Box") && !input.contains("args"), "{input}");
+    let log = w.gate.view().log;
+    assert!(
+        log.iter().all(|e| !e.command.starts_with("commands.run")),
+        "{log:?}"
+    );
+}
+
+#[test]
+fn an_attached_agent_gets_the_short_list_and_every_command_when_it_asks() {
+    let w = world("run-list", WriteLevel::Never);
+    let count = |a: &mut Agent| {
+        a.request("tools/list", json!({})).unwrap()["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(
+        count(&mut Agent::connect(&w)),
+        sf_mcp::short::DIRECT.len() + 4
+    );
+    let key = std::fs::read_to_string(&w.server.key_file).unwrap();
+    let mut all = Agent::connect_with(&w, &format!("{} all-tools", key.trim())).unwrap();
+    assert!(count(&mut all) > 500);
+    assert_eq!(
+        Agent::connect_with(&w, "wrong all-tools").err().as_deref(),
+        Some("DENIED")
     );
 }

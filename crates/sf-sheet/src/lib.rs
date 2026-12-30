@@ -37,6 +37,8 @@
 //! flat blank would overlap another piece of the blank, are not modelled: they are refused.
 
 mod bend;
+mod corner_overlap;
+mod cut;
 mod extras;
 mod geom;
 mod layout;
@@ -44,14 +46,18 @@ mod model;
 pub mod rules;
 
 pub use bend::BendCut;
+pub use corner_overlap::CornerTab;
+pub use cut::{
+    CUT_ARC_SEGMENTS, CutPiece, CutRegion, PlacedLoop, SheetCut, is_convex, span_at, triangles,
+};
 pub use extras::{
     CORNER_ARC_SEGMENTS, Corner, CornerKind, CornerRelief, CornerReliefCut, CornerReliefKind,
     Cutout, Form, FormKind, FormMark, FormPlaced, HoleCut, circle_polygon, contour_flange_id,
     contour_segments,
 };
-pub use geom::{P2, ccw, overlap_area, signed_area};
+pub use geom::{P2, ccw, overlap_area, signed_area, tidy};
 pub use layout::{BendLine, FlatPattern, Frame, Layout, Placed, RELIEF_ARC_SEGMENTS, ReliefCut};
 pub use model::{
-    Base, Direction, EdgeSel, Flange, Hem, HemKind, Relief, ReliefKind, SheetDef, SheetError, Tree,
-    bend_allowance, edge_geometry,
+    Base, BendDeduction, Direction, EdgeSel, Flange, Hem, HemKind, Relief, ReliefKind, SheetDef,
+    SheetError, Tree, bend_allowance, edge_geometry,
 };

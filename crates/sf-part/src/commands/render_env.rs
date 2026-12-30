@@ -30,8 +30,14 @@ const MAX_FILE: u64 = 512 * 1024 * 1024;
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EnvironmentSpec {
-    /// A Radiance `.hdr` file (RGBE), inside the project folder or an absolute path.
+    /// A Radiance `.hdr` file (RGBE), inside the project folder or an absolute path. Left out
+    /// when `generated` is given.
+    #[serde(default)]
     pub path: String,
+    /// A sky made in code instead of a file: `studio`, `day` or `dusk` (a soft grey backdrop,
+    /// a clear day, or dusk with a warm horizon). The sun of `lighting.sun`, if there is one, is
+    /// in it as a bright glow.
+    pub generated: Option<String>,
     /// How bright the sky is, 0 to 100 (1 is the file's own). 1 when left out.
     pub intensity: Option<f64>,
     /// Turns the sky about the vertical axis, in degrees, counter-clockwise seen from above.
@@ -66,6 +72,26 @@ pub fn load(
         return Err(bad(format!(
             "lighting.environment.rotation_deg must be from -3600 to 3600, not {rotation}."
         )));
+    }
+    if let Some(key) = &spec.generated {
+        let sky = sf_render::display::Sky::from_key(key)
+            .filter(|s| *s != sf_render::display::Sky::Theme)
+            .ok_or_else(|| {
+                bad(format!(
+                    "lighting.environment.generated must be studio, day or dusk, not `{key}`."
+                ))
+            })?;
+        let sun = lighting.and_then(|l| l.sun.as_ref()).map(|s| {
+            (
+                s.azimuth_deg.unwrap_or(200.0),
+                s.elevation_deg.unwrap_or(50.0),
+                s.intensity.unwrap_or(1.0),
+            )
+        });
+        let floor = sf_render::display::DisplaySettings::default().floor_colour;
+        let picture =
+            sf_render::display::generated_sky(sky, floor, sun, 1.0, 64).map_err(|e| bad(e.0))?;
+        return Ok(Some(Arc::new(picture.with_light(intensity, rotation))));
     }
     let path = session.resolve_path(&spec.path, false)?;
     let is_hdr = path

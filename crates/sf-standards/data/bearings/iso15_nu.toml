@@ -1,0 +1,34 @@
+# Cylindrical roller bearings, single row, outer ring with two ribs (NU series 2 and 3): the boundary dimensions of ISO 15
+# (the same d, D and B as the deep groove bearings of the same diameter series). The part draws the rings and rollers by
+# rules of its own (sf-catalog); the cage, ribs and roller length are not from the standard.
+# Values typed by the program's makers from memory of the standard named (facts re-keyed into our
+# own columns; no text, figure or table layout of the standard is copied). Not compared with the
+# document by a person and not with a second open source: every row is "unverified"
+# (docs/CATALOGUE-DATA.md).
+id = "iso15_nu"
+name = "Cylindrical roller bearing, single row (NU)"
+standard = "ISO 15"
+group = "Bearings"
+lengths = "none"
+
+columns = [
+  { name = "d", unit = "mm", what = "bore" },
+  { name = "D", unit = "mm", what = "outside diameter" },
+  { name = "B", unit = "mm", what = "width" },
+]
+
+rows = [
+  { size = "NU204", d = 20.0, D = 47.0, B = 14.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU205", d = 25.0, D = 52.0, B = 15.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU206", d = 30.0, D = 62.0, B = 16.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU207", d = 35.0, D = 72.0, B = 17.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU208", d = 40.0, D = 80.0, B = 18.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU209", d = 45.0, D = 85.0, B = 19.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU210", d = 50.0, D = 90.0, B = 20.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU305", d = 25.0, D = 62.0, B = 17.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU306", d = 30.0, D = 72.0, B = 19.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU307", d = 35.0, D = 80.0, B = 21.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU308", d = 40.0, D = 90.0, B = 23.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU309", d = 45.0, D = 100.0, B = 25.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+  { size = "NU310", d = 50.0, D = 110.0, B = 27.0, source = ["iso15"], licence = "facts", verified = "unverified" },
+]

@@ -31,7 +31,10 @@ fn every_scenario_builds_what_the_python_kernel_built() {
     let mut wrong = Vec::new();
     for (name, sc) in scenarios {
         let sketch = build(sc.get("plane"), &sc["ops"]);
-        if let Some(d) = first_difference(&facts(&sketch), &sc["facts"], "facts") {
+        let got = facts(&sketch);
+        let mut want = sc["facts"].clone();
+        say_where_the_sketch_is_open(&mut want, &got);
+        if let Some(d) = first_difference(&got, &want, "facts") {
             wrong.push(format!("{name}: {d}"));
         }
     }
@@ -41,6 +44,28 @@ fn every_scenario_builds_what_the_python_kernel_built() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// The old kernel said only "sketch 'S' has no closed profile". Here the same sentence goes on to
+/// say where the sketch is open (`profile.open` in `docs/STUDY-MODELLING-ERRORS.md`): ": 2 ends do
+/// not meet, 22.4 mm apart at (0, 0)", so the person knows which gap to close (the deliberate
+/// difference, from the P2 error work). The reference's text is swapped for ours only when ours is
+/// the reference's sentence followed by ": " and the gap, so any other change of wording, or a
+/// sketch the old kernel closed, still has to match exactly.
+fn say_where_the_sketch_is_open(want: &mut Value, got: &Value) {
+    let (Some(old), Some(new)) = (
+        want["profile"]["error"].as_str(),
+        got["profile"]["error"].as_str(),
+    ) else {
+        return;
+    };
+    if old.ends_with(" has no closed profile")
+        && new
+            .strip_prefix(old)
+            .is_some_and(|gap| gap.starts_with(": ") && gap.contains(" at ("))
+    {
+        want["profile"]["error"] = json!(new);
+    }
 }
 
 #[test]

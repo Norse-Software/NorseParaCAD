@@ -85,7 +85,9 @@ fn call(h: &Harness<'static, App>, name: &str, args: Value) -> Value {
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -169,6 +171,9 @@ fn every_title(h: &Harness<'static, App>) -> Vec<String> {
 
 /// Open the header of a kind and wait for its sizes to be read out.
 fn expand(h: &mut Harness<'static, App>, header: &str) {
+    // (the list may scroll: the window stands under the ribbon)
+    h.get_by_label(header).scroll_to_me();
+    h.run_steps(3);
     h.get_by_label(header).click();
     h.run_steps(3);
     settle(h, "the read-out", |a| {
@@ -249,7 +254,19 @@ fn the_catalogue_opens_from_the_ribbon_and_words_narrow_it_to_the_hex_parts_in_m
     open_catalogue(&mut h);
     let every = every_title(&h);
     assert_eq!(headers(&h), every, "every kind is listed");
-    assert_eq!(every[..7], ALL, "the fasteners come first");
+    // the fasteners come first, these seven among them in this order (P2 put more between)
+    assert_eq!(every[0], ALL[0], "the fasteners come first");
+    let at: Vec<usize> = ALL
+        .iter()
+        .map(|t| every.iter().position(|e| e == t).unwrap())
+        .collect();
+    assert!(at.windows(2).all(|w| w[0] < w[1]), "{at:?}");
+    let washers = call(&h, "catalog.list", json!({"group": "Washers"}))["result"]["kinds"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(washers, 7);
+    h.get_by_label(&format!("{} kinds", every.len()));
     let c = h.state().shell.catalogue.as_ref().unwrap();
     let groups = call(&h, "catalog.list", json!({}))["result"]["groups"].clone();
     assert_eq!(json!(c.groups), groups);
@@ -275,11 +292,18 @@ fn the_catalogue_opens_from_the_ribbon_and_words_narrow_it_to_the_hex_parts_in_m
     }
     assert_eq!(h.state().shell.catalogue.as_ref().unwrap().query, "M8 hex");
     listed(&mut h);
-    assert_eq!(ids(&h), ["iso4017", "iso4014", "iso4032", "iso4035"]);
     assert_eq!(
-        headers(&h),
-        [ALL[0], ALL[1], ALL[4], ALL[5]].map(str::to_owned)
+        ids(&h),
+        [
+            "iso4017", "iso4014", "iso4032", "iso4033", "iso4035", "en1661"
+        ]
     );
+    let shown = headers(&h);
+    assert_eq!(shown.len(), 6, "{shown:?}");
+    for t in [ALL[0], ALL[1], ALL[4], ALL[5]] {
+        assert!(shown.iter().any(|s| s == t), "{t}: {shown:?}");
+    }
+    h.get_by_label("6 kinds");
     let c = h.state().shell.catalogue.as_ref().unwrap();
     for k in &c.kinds {
         let sizes: Vec<&str> = k.sizes.iter().map(|(s, _)| s.as_str()).collect();
@@ -367,8 +391,14 @@ fn the_group_buttons_show_only_the_nuts_and_all_of_them_again() {
     open_catalogue(&mut h);
     press(&mut h, "Nuts");
     listed(&mut h);
-    assert_eq!(ids(&h), ["iso4032", "iso4035"]);
-    assert_eq!(headers(&h), [ALL[4], ALL[5]].map(str::to_owned));
+    assert_eq!(
+        ids(&h),
+        ["iso4032", "iso4033", "iso4035", "iso7040", "en1661"]
+    );
+    let shown = headers(&h);
+    assert_eq!(shown.len(), 5, "{shown:?}");
+    assert_eq!(shown[0], ALL[4]);
+    assert_eq!(shown[2], ALL[5]);
     // the words and the group together
     type_in(&mut h, "Search the catalogue", "thin");
     listed(&mut h);
@@ -376,7 +406,9 @@ fn the_group_buttons_show_only_the_nuts_and_all_of_them_again() {
     type_in(&mut h, "Search the catalogue", "");
     press(&mut h, "Washers");
     listed(&mut h);
-    assert_eq!(headers(&h), [ALL[6].to_owned()]);
+    let shown = headers(&h);
+    assert_eq!(shown.len(), 7, "{shown:?}");
+    assert_eq!(shown[0], ALL[6]);
     press(&mut h, "All");
     listed(&mut h);
     assert_eq!(headers(&h), every_title(&h));
@@ -623,8 +655,10 @@ fn controls_are_reachable(h: &Harness<'static, App>, scale: f32) {
         .ctx
         .memory(|m| m.area_rect(egui::Id::new(sf_gui::catalogueui::WINDOW)))
         .expect("the window");
+    // (two panes since the dialog shell of the new look: at most `WIDTH`, which was 460 for
+    // the one list of before)
     assert!(
-        win.width() <= 460.0,
+        win.width() <= sf_gui::catalogueui::WIDTH + 2.0,
         "{scale}: the window is {} wide",
         win.width()
     );
@@ -700,8 +734,10 @@ fn the_source_of_the_size_chosen_is_shown_and_the_wheel_opens_its_long_tip() {
     type_in(&mut h, "Search the catalogue", "4032");
     listed(&mut h);
     expand(&mut h, ALL[4]);
-    // written here from the data policy: a nut typed from its standard and not yet checked
-    let want = "Source: ISO 4032 (values re-keyed). Status: unverified.";
+    // written here from the data policy: a nut typed from its standard and compared with a
+    // second, open source (P2)
+    let want = "Source: ISO 4032 (values re-keyed), cross-checked with Independent open fastener \
+                tables. Status: cross-checked.";
     let d = call(
         &h,
         "catalog.dimensions",
@@ -709,7 +745,7 @@ fn the_source_of_the_size_chosen_is_shown_and_the_wheel_opens_its_long_tip() {
     );
     assert_eq!(
         d["result"]["source"]["summary"],
-        "ISO 4032 (values re-keyed)"
+        "ISO 4032 (values re-keyed), cross-checked with Independent open fastener tables"
     );
     assert!(said_in_window(&h, want), "the source line is in the window");
     // hovering it gives the short tip and the reminder of the wheel, not the long one
@@ -729,21 +765,70 @@ fn the_source_of_the_size_chosen_is_shown_and_the_wheel_opens_its_long_tip() {
     h.hover_at(egui::pos2(5.0, 890.0));
     h.run_steps(4);
     assert!(h.query_by_label(long).is_none(), "closed on leaving");
-    // another kind says its own standard
-    type_in(&mut h, "Search the catalogue", "4762");
+    // another kind says its own standard, and one no second source had numbers for says it is
+    // unverified
+    type_in(&mut h, "Search the catalogue", "10642");
     listed(&mut h);
-    expand(&mut h, ALL[2]);
-    settle(&mut h, "the source of the cap screw", |a| {
+    expand(&mut h, ALL[3]);
+    settle(&mut h, "the source of the countersunk screw", |a| {
         a.shell
             .catalogue
             .as_ref()
-            .is_some_and(|c| c.sources.values().any(|s| s.contains("ISO 4762")))
+            .is_some_and(|c| c.sources.values().any(|s| s.contains("ISO 10642")))
     });
     h.run_steps(3);
     assert!(said_in_window(
         &h,
-        "Source: ISO 4762 (values re-keyed). Status: unverified."
+        "Source: ISO 10642 (values re-keyed). Status: unverified."
     ));
+}
+
+#[test]
+fn the_search_field_and_the_size_length_and_thread_lists_have_a_short_and_a_long_tip() {
+    use sf_gui::tips::{HINT, tip};
+    let (mut h, _) = window_in(true);
+    h.ctx
+        .global_style_mut(|s| s.interaction.tooltip_delay = 0.0);
+    open_catalogue(&mut h);
+    expand(&mut h, ALL[0]);
+    let mut seen = Vec::new();
+    for (key, role, label) in [
+        (
+            "catalogue:Search",
+            egui::accesskit::Role::TextInput,
+            "Search the catalogue",
+        ),
+        ("catalogue:Size", egui::accesskit::Role::ComboBox, "Size"),
+        (
+            "catalogue:Length",
+            egui::accesskit::Role::ComboBox,
+            "Length",
+        ),
+        (
+            "catalogue:Thread",
+            egui::accesskit::Role::ComboBox,
+            "Thread",
+        ),
+    ] {
+        let (short, long) = tip(key).unwrap_or_else(|| panic!("{key} has a tip"));
+        let at = h.get_by_role_and_label(role, label).rect().center();
+        h.hover_at(at);
+        h.run_steps(4);
+        h.get_by_label(short);
+        h.get_by_label(HINT);
+        assert!(
+            h.query_by_label(long).is_none(),
+            "{key}: not yet the long one"
+        );
+        middle(&mut h, at);
+        h.run_steps(3);
+        h.get_by_label(long);
+        h.hover_at(egui::pos2(5.0, 890.0));
+        h.run_steps(4);
+        assert!(h.query_by_label(long).is_none(), "{key}: closed on leaving");
+        seen.push(key);
+    }
+    assert_eq!(seen.len(), 4);
 }
 
 // ------------------------------------------------------------------ kinds made from parameters
@@ -818,6 +903,16 @@ fn a_spur_gear_is_made_from_the_module_and_teeth_typed_with_its_pitch_diameter_r
                 .values()
                 .any(|t| t.contains("A module of 2.7 mm is not in the ISO 54 series."))
     });
+    h.run_steps(3);
+    // while the Module box still has the keyboard the refusal is held back (the number could be
+    // half typed); it shows once the box lets go
+    assert!(
+        h.query_all_by_label_contains("A module of 2.7 mm is not in the ISO 54 series.")
+            .next()
+            .is_none(),
+        "the refusal waits while the box is being typed in"
+    );
+    h.get_by_label("Pitch diameter: 72 mm").click();
     h.run_steps(3);
     assert!(
         h.query_all_by_label_contains("A module of 2.7 mm is not in the ISO 54 series.")

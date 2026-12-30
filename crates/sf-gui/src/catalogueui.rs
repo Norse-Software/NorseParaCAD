@@ -13,10 +13,12 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
+
+pub mod preview;
 
 /// The ways a thread is shown: what `catalog.make` is told, and what the window says.
 pub const THREADS: [(&str, &str); 3] = [
@@ -220,6 +222,16 @@ pub struct CatalogueUi {
     pub last_dims: HashMap<String, String>,
     /// The read-out asked for and not yet answered.
     pub dims_asking: Option<String>,
+    /// The keys of `dims` whose text is a refusal (a parameter the session did not accept).
+    /// While a text box has the keyboard the refusal is held back: the number is probably only
+    /// half typed.
+    pub dims_refused: std::collections::HashSet<String>,
+    /// What `catalog.dimensions` answered, by the key of `dims`: the numbers the picture of the
+    /// part is drawn from ([`preview`]).
+    pub shapes: HashMap<String, Value>,
+    /// The answer last drawn for each kind, drawn while new numbers are read (so the picture does
+    /// not blink at each size chosen).
+    pub last_shape: HashMap<String, Value>,
     /// A part being made with Make a part.
     pub making: bool,
     pub adding: Option<Adding>,
@@ -248,6 +260,9 @@ impl CatalogueUi {
             last_source: HashMap::new(),
             last_dims: HashMap::new(),
             dims_asking: None,
+            dims_refused: std::collections::HashSet::new(),
+            shapes: HashMap::new(),
+            last_shape: HashMap::new(),
             making: false,
             adding: None,
             note: String::new(),
@@ -415,16 +430,22 @@ pub fn results_text(r: &Value) -> String {
 
 /// The main sizes in words, from what `catalog.dimensions` answered.
 pub fn dims_text(r: &Value) -> String {
-    const WORDS: [(&str, &str); 10] = [
+    const WORDS: [(&str, &str); 16] = [
         ("pitch", "pitch"),
         ("s", "across flats"),
         ("e", "across corners"),
         ("k", "head height"),
         ("dk", "head diameter"),
         ("t", "socket depth"),
+        ("n", "slot width"),
+        ("dp", "point diameter"),
         ("m", "nut height"),
+        ("dc", "flange diameter"),
+        ("c", "flange thickness"),
+        ("bm", "metal end"),
         ("d1", "hole"),
         ("d2", "outside diameter"),
+        ("b", "section width"),
         ("h", "thickness"),
     ];
     let d = &r["dimensions"];
@@ -447,7 +468,25 @@ pub fn dims_text(r: &Value) -> String {
     if let Some(t) = r["thread_length"].as_f64() {
         parts.push(format!("thread length {}", num(t)));
     }
-    format!("In mm: {}", parts.join(", "))
+    let mut text = format!("In mm: {}", parts.join(", "));
+    // a bolt, screw or stud: the property classes it is made in and the proof load of each
+    let loads: Vec<String> = r["strength"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let kn = c["proof_load_kn"].as_f64()?;
+            Some(format!(
+                "{} {} kN",
+                c["class"].as_str()?,
+                num((kn * 10.0).round() / 10.0)
+            ))
+        })
+        .collect();
+    if !loads.is_empty() {
+        text.push_str(&format!("\nProof load by class: {}", loads.join(", ")));
+    }
+    text
 }
 
 /// Where the numbers of a read-out come from, from what `catalog.dimensions` answered:
@@ -569,6 +608,14 @@ impl Shell {
                         }
                         None => c.sources.remove(&key),
                     };
+                    if ok {
+                        let kind = key.split('|').next().unwrap_or_default().to_owned();
+                        c.last_shape.insert(kind, r.clone());
+                        c.shapes.insert(key.clone(), r.clone());
+                        c.dims_refused.remove(&key);
+                    } else {
+                        c.dims_refused.insert(key.clone());
+                    }
                     c.dims.insert(key, text);
                 }
                 true
@@ -769,7 +816,12 @@ impl Shell {
         l.command("catalog.make", args);
     }
 
-    /// The window of the parts catalogue.
+    /// The window of the parts catalogue: two panes in the dialog shell. At the top the search
+    /// and the group chips; at the left the kinds the search and the group leave, one chosen at
+    /// a time (raised, with the accent mark); at the right the chosen kind: its name and
+    /// standard, its form in two columns (the units inside the fields), the main sizes read out
+    /// and the source line. The footer holds "Make a part" and, in an assembly, the primary
+    /// "Add to the assembly".
     pub fn catalogue_ui(&mut self, ctx: &egui::Context) {
         if !self.catalogue.as_ref().is_some_and(|c| c.open) {
             return;
@@ -784,87 +836,383 @@ impl Shell {
         }
         let mut open = true;
         let mut make: Option<(String, bool)> = None;
-        self.centred_tall(egui::Window::new("Parts catalogue"))
-            .id(egui::Id::new(WINDOW))
-            .open(&mut open)
-            .default_width(420.0)
-            .max_width(420.0)
-            .show(ctx, |ui| {
-                ui.set_max_width(400.0);
-                let s = ui.add(
-                    egui::TextEdit::singleline(&mut c.query)
-                        .hint_text("Search the catalogue")
-                        .desired_width(f32::INFINITY),
-                );
-                s.widget_info(|| {
-                    WidgetInfo::labeled(WidgetType::TextEdit, true, "Search the catalogue")
+        let screen = ctx.content_rect();
+        let (area, is_view) = self.dialog_room();
+        let width = window_width(screen, is_view.then_some(area));
+        let head = crate::dialogshell::Head::new("Parts catalogue")
+            .purpose(crate::dialogshell::purpose_of("Catalogue"))
+            .closable();
+        // (kept under the ribbon and over the status bar in the classic layout)
+        let keep = self.tall_room();
+        let win = self
+            .centred_under_ribbon(egui::Window::new("Parts catalogue"))
+            .default_width(width)
+            .max_width(width)
+            .resizable(false);
+        let shown = crate::dialogshell::show(ctx, egui::Id::new(WINDOW), win, &head, |ui| {
+            let t = crate::theme::tokens_of(ui);
+            // (the frame's margins and its hairline edge are part of the width)
+            let inner =
+                width - ui.spacing().window_margin.sum().x - 2.0 * crate::theme::stroke::HAIRLINE;
+            ui.set_width(inner);
+            let top = ui.min_rect().top();
+            // (a field as the others: the well ground and the 3:1 edge)
+            let s = crate::theme::paint::field(
+                ui,
+                egui::TextEdit::singleline(&mut c.query)
+                    .hint_text("Search the catalogue: a standard, a name or a size")
+                    .desired_width(f32::INFINITY),
+                "",
+            );
+            s.widget_info(|| {
+                WidgetInfo::labeled(WidgetType::TextEdit, true, "Search the catalogue")
+            });
+            let s = crate::tips::on(s, "catalogue:Search", "Search the catalogue", None);
+            if s.changed() {
+                c.want = true;
+            }
+            group_chips(ui, &mut c);
+            // the panes take what is left of the screen under what is above them, less the footer
+            // under them (they scroll inside); a note that is said takes a line of it
+            let above = ui.cursor().top() - top;
+            let row = ui.spacing().interact_size.y;
+            let note = if c.note.is_empty() {
+                0.0
+            } else {
+                ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y
+            };
+            let below =
+                note + crate::dialogshell::footer_height(ui) + ui.spacing().window_margin.sum().y;
+            let tall = (screen.height() * 0.85)
+                .min(screen.height() - 2.0 * crate::theme::space::LG)
+                .min(keep.height() - 2.0 * crate::theme::space::SM);
+            let room = (tall - above - below).max(3.0 * row);
+            let list_w = (inner * 0.36).clamp(170.0, 250.0);
+            let gap = crate::theme::space::LG;
+            let form_w = inner - list_w - gap;
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.vertical(|ui| {
+                    ui.set_width(list_w);
+                    ui.spacing_mut().item_spacing.x = crate::theme::size::GAP_X;
+                    kinds_pane(ui, &mut c, room);
                 });
-                if s.changed() {
-                    c.want = true;
-                }
-                ui.horizontal_wrapped(|ui| {
-                    let mut chosen: Option<Option<String>> = None;
-                    let all = std::iter::once(None).chain(c.groups.iter().cloned().map(Some));
-                    for g in all {
-                        let label = g.clone().unwrap_or_else(|| "All".to_owned());
-                        let on = c.group == g;
-                        let b = ui.selectable_label(on, &label);
-                        b.widget_info(|| {
-                            WidgetInfo::selected(WidgetType::Button, true, on, label.clone())
-                        });
-                        if crate::tips::on(b, "catalogue:Group", &label, None).clicked() && !on {
-                            chosen = Some(g);
-                        }
-                    }
-                    if let Some(g) = chosen {
-                        c.group = g;
-                        c.want = true;
-                    }
+                ui.add_space(gap);
+                ui.vertical(|ui| {
+                    ui.set_width(form_w);
+                    ui.spacing_mut().item_spacing.x = crate::theme::size::GAP_X;
+                    egui::ScrollArea::vertical()
+                        .id_salt("catalogue-form")
+                        .max_height(room)
+                        .min_scrolled_height(room)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| form_pane(ui, &mut c, room));
                 });
-                ui.separator();
-                if !c.loaded {
-                    ui.label("Reading the catalogue...");
-                } else if c.kinds.is_empty() {
-                    ui.label("Nothing in the catalogue fits these words.");
-                }
-                let busy = c.busy();
-                let kinds = c.kinds.clone();
-                // the list takes most of the height of the screen, so the form of a gear and
-                // the numbers read out under it are in sight together
-                let room = (ui.ctx().content_rect().height() * 0.8 - 150.0).max(140.0);
-                egui::ScrollArea::vertical()
-                    .max_height(room)
-                    .min_scrolled_height(room)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        for k in &kinds {
-                            let is_open = c.expanded.as_deref() == Some(k.id.as_str());
-                            let h = egui::CollapsingHeader::new(k.title())
-                                .id_salt(("catalogue_kind", &k.id))
-                                .open(Some(is_open))
-                                .show(ui, |ui| {
-                                    kind_body(ui, k, &mut c, busy, in_assembly, &mut make);
-                                });
-                            if h.header_response.clicked() {
-                                c.expanded = if is_open { None } else { Some(k.id.clone()) };
-                            }
-                        }
-                    });
-                if !c.note.is_empty() {
-                    let colour = if c.note_is_error {
-                        Color32::from_rgb(235, 140, 60)
-                    } else {
-                        ui.visuals().weak_text_color()
-                    };
-                    ui.add(egui::Label::new(RichText::new(c.note.clone()).color(colour)).wrap());
+            });
+            if !c.note.is_empty() {
+                let colour = if c.note_is_error {
+                    t.warning
+                } else {
+                    t.text_muted
+                };
+                ui.add(egui::Label::new(RichText::new(c.note.clone()).color(colour)).wrap());
+            }
+            let chosen = c
+                .expanded
+                .as_ref()
+                .and_then(|id| c.kinds.iter().find(|k| k.id == *id))
+                .cloned();
+            let busy = c.busy();
+            let key = chosen
+                .as_ref()
+                .and_then(|k| c.picks.get(&k.id).map(|p| key_of(k, p)));
+            let can = !busy && matches!(key, Some(Ok(_)));
+            let why = if chosen.is_none() {
+                Some("Choose a kind in the list first.")
+            } else if busy {
+                Some("Wait for the part being made.")
+            } else if !can {
+                Some("A parameter is not a number.")
+            } else {
+                None
+            };
+            let id = chosen.map(|k| k.id);
+            crate::dialogshell::footer(ui, None, |ui| {
+                // (laid out from the right: the primary first)
+                if in_assembly {
+                    let b = crate::dialogshell::primary_button(ui, "Add to the assembly", can);
+                    if crate::tips::on(b, "catalogue:Add to assembly", "Add to the assembly", why)
+                        .clicked()
+                        && let Some(id) = &id
+                    {
+                        make = Some((id.clone(), true));
+                    }
+                    let b = crate::dialogshell::secondary_button(ui, "Make a part", can);
+                    if crate::tips::on(b, "catalogue:Make a part", "Make a part", why).clicked()
+                        && let Some(id) = &id
+                    {
+                        make = Some((id.clone(), false));
+                    }
+                } else {
+                    let b = crate::dialogshell::primary_button(ui, "Make a part", can);
+                    if crate::tips::on(b, "catalogue:Make a part", "Make a part", why).clicked()
+                        && let Some(id) = &id
+                    {
+                        make = Some((id.clone(), false));
+                    }
                 }
             });
+        });
+        if shown.closed {
+            open = false;
+        }
         c.open = open;
         self.catalogue = Some(c);
         if let Some((id, to_assembly)) = make {
             self.catalogue_make(&id, to_assembly);
         }
     }
+}
+
+/// How wide the catalogue window is: room for the two panes, never wider than the screen less a
+/// margin. Over a 3D view it leaves `VIEW_FREE` of the view free at each side (the model can
+/// still be turned and zoomed there) when the two panes still have their room then.
+pub fn window_width(screen: egui::Rect, view: Option<egui::Rect>) -> f32 {
+    let w = WIDTH
+        .min(screen.width() - 2.0 * crate::theme::space::XL)
+        .max(320.0);
+    match view.map(|v| v.width() - 2.0 * VIEW_FREE) {
+        Some(free) if free >= TWO_PANES => w.min(free),
+        _ => w,
+    }
+}
+
+/// How much of the 3D view the catalogue leaves free at each side when it can.
+pub const VIEW_FREE: f32 = 24.0;
+
+/// The narrowest the window is made to leave the view free: the two panes need this much.
+pub const TWO_PANES: f32 = 500.0;
+
+/// The widest the catalogue window is (in points).
+pub const WIDTH: f32 = 800.0;
+
+/// The group chips: all, then each group the catalogue has; the one shown is raised with the
+/// accent edge.
+fn group_chips(ui: &mut egui::Ui, c: &mut CatalogueUi) {
+    let t = crate::theme::tokens_of(ui);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = crate::theme::space::SM;
+        let mut chosen: Option<Option<String>> = None;
+        let all = std::iter::once(None).chain(c.groups.iter().cloned().map(Some));
+        for g in all {
+            let label = g.clone().unwrap_or_else(|| "All".to_owned());
+            let on = c.group == g;
+            let mut b = egui::Button::selectable(on, &label)
+                .corner_radius(egui::CornerRadius::same(crate::theme::radius::LG as u8));
+            if on {
+                b = b
+                    .fill(t.accent_soft)
+                    .stroke(egui::Stroke::new(crate::theme::stroke::HAIRLINE, t.accent));
+            }
+            let b = ui.add(b);
+            b.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, label.clone()));
+            if crate::tips::on(b, "catalogue:Group", &label, None).clicked() && !on {
+                chosen = Some(g);
+            }
+        }
+        if let Some(g) = chosen {
+            c.group = g;
+            c.want = true;
+        }
+    });
+}
+
+/// The left pane: how many kinds there are, and the kinds, one chosen at a time.
+fn kinds_pane(ui: &mut egui::Ui, c: &mut CatalogueUi, room: f32) {
+    let t = crate::theme::tokens_of(ui);
+    let top = ui.cursor().top();
+    if !c.loaded {
+        ui.label("Reading the catalogue...");
+    } else if c.kinds.is_empty() {
+        ui.add(egui::Label::new("Nothing in the catalogue fits these words.").wrap());
+        let hint = if c.group.is_some() {
+            "Try fewer words, or choose All to look in every group."
+        } else {
+            "Try fewer words, or a size such as M8."
+        };
+        ui.add(egui::Label::new(RichText::new(hint).color(t.text_muted)).wrap());
+    } else {
+        let n = c.kinds.len();
+        let words = if n == 1 {
+            "1 kind".to_owned()
+        } else {
+            format!("{n} kinds")
+        };
+        ui.label(RichText::new(words).color(t.text_muted));
+    }
+    let used = ui.cursor().top() - top;
+    let list = (room - used).max(2.0 * ui.spacing().interact_size.y);
+    let kinds = c.kinds.clone();
+    egui::ScrollArea::vertical()
+        .id_salt("catalogue-kinds")
+        .max_height(list)
+        .min_scrolled_height(list)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = crate::theme::space::XS;
+            let w = ui.available_width();
+            // a caption over each group when the list has more than one
+            let mixed = kinds.windows(2).any(|p| p[0].group != p[1].group);
+            let mut group: Option<&str> = None;
+            for k in &kinds {
+                if mixed && group != Some(k.group.as_str()) {
+                    group_caption(ui, &k.group, group.is_none());
+                    group = Some(k.group.as_str());
+                }
+                let on = c.expanded.as_deref() == Some(k.id.as_str());
+                let title = k.title();
+                let mut b = egui::Button::selectable(on, title.as_str())
+                    .wrap()
+                    .min_size(egui::vec2(w, ui.spacing().interact_size.y));
+                if on {
+                    b = b.fill(t.raised);
+                }
+                let r = ui.add(b);
+                if on {
+                    crate::theme::paint::accent_mark(ui.painter(), r.rect, &t);
+                }
+                r.widget_info(|| {
+                    WidgetInfo::selected(WidgetType::SelectableLabel, true, on, title.clone())
+                });
+                if crate::tips::on(r, "catalogue:Kind", &title, None).clicked() && !on {
+                    c.expanded = Some(k.id.clone());
+                }
+            }
+        });
+}
+
+/// The caption of a group in the list of kinds: the caption size, muted, with the gap of a new
+/// group over it (none over the first). Painted, not a label: the group's name is the chip's
+/// above the list, and a reader hears the group in the rows' names already.
+fn group_caption(ui: &mut egui::Ui, name: &str, first: bool) {
+    let t = crate::theme::tokens_of(ui);
+    if !first {
+        ui.add_space(crate::theme::space::MD);
+    }
+    let font = egui::TextStyle::Name(crate::theme::styles::CAPTION.into()).resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(name.to_owned(), font, t.text_muted);
+    let pad = ui.spacing().button_padding.x;
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(
+            ui.available_width(),
+            galley.size().y + crate::theme::space::XS,
+        ),
+        egui::Sense::hover(),
+    );
+    let at = egui::pos2(rect.left() + pad, rect.top());
+    ui.painter().galley(at, galley, t.text_muted);
+}
+
+/// The right pane: the chosen kind, or what to do to choose one.
+fn form_pane(ui: &mut egui::Ui, c: &mut CatalogueUi, room: f32) {
+    let t = crate::theme::tokens_of(ui);
+    let Some(k) = c
+        .expanded
+        .as_ref()
+        .and_then(|id| c.kinds.iter().find(|k| k.id == *id))
+        .cloned()
+    else {
+        // the empty plate where the picture of the part comes, with what to do in it
+        let h = preview::plate_height(ui.available_width(), room);
+        let (rect, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), h), egui::Sense::hover());
+        ui.painter().rect(
+            rect,
+            egui::CornerRadius::same(crate::theme::radius::MD as u8),
+            t.well,
+            egui::Stroke::new(crate::theme::stroke::HAIRLINE, t.border),
+            egui::StrokeKind::Inside,
+        );
+        let inner = rect.shrink(crate::theme::space::XL);
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(inner)
+                .layout(egui::Layout::centered_and_justified(
+                    egui::Direction::TopDown,
+                )),
+            |ui| {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new("Choose a kind in the list to see its sizes and make one.")
+                            .color(t.text_muted),
+                    )
+                    .wrap(),
+                );
+            },
+        );
+        return;
+    };
+    let pane_top = ui.cursor().top();
+    ui.horizontal_wrapped(|ui| {
+        ui.label(
+            RichText::new(&k.name)
+                .text_style(egui::TextStyle::Name(crate::theme::styles::TITLE.into()))
+                .color(t.text_strong),
+        );
+        ui.label(RichText::new(&k.standard).color(t.text_muted));
+    });
+    // the picture of the part as chosen (the numbers last read while new ones are on their way)
+    let shape = c
+        .picks
+        .get(&k.id)
+        .and_then(|p| key_of(&k, p).ok())
+        .and_then(|key| c.shapes.get(&key))
+        .or_else(|| c.last_shape.get(&k.id));
+    // The picture takes the room the form leaves under it, so the form and its read-out stay in
+    // sight without scrolling: the height of the rest of the pane (the form, the sizes, the
+    // source) is measured, and once the sizes are read the height of the picture is decided for
+    // the kind in this room and kept (it does not change as words come and go under it, which
+    // would move the fields while they are typed in). With no room over the form (a gear's long
+    // one) a small picture goes beside the table of sizes instead.
+    let w = ui.available_width();
+    let rest_id = egui::Id::new(("catalogue-form-rest", &k.id));
+    let plate_id = egui::Id::new((
+        "catalogue-plate",
+        &k.id,
+        room.round() as i32,
+        w.round() as i32,
+    ));
+    let rest = ui.ctx().data(|d| d.get_temp::<f32>(rest_id));
+    let read = c
+        .picks
+        .get(&k.id)
+        .and_then(|p| key_of(&k, p).ok())
+        .is_some_and(|key| c.dims.contains_key(&key));
+    let plate = match (ui.ctx().data(|d| d.get_temp::<f32>(plate_id)), rest) {
+        (Some(p), _) => Some(p),
+        (None, Some(rest)) if read => {
+            let gap = crate::theme::space::XS + ui.spacing().item_spacing.y;
+            let left = room - (ui.cursor().top() - pane_top) - rest - gap;
+            let p = preview::plate_height(w, room).min(left);
+            ui.ctx().data_mut(|d| d.insert_temp(plate_id, p));
+            Some(p)
+        }
+        _ => None,
+    };
+    let above = plate.is_some_and(|p| p >= preview::PLATE_MIN);
+    if above && preview::show(ui, &k, shape, plate.unwrap_or_default()).is_some() {
+        ui.add_space(crate::theme::space::XS);
+    }
+    let beside = (plate.is_some() && !above)
+        .then(|| shape.cloned())
+        .flatten();
+    let below = ui.cursor().top();
+    kind_body(ui, &k, c, beside.as_ref());
+    // (the most it has been: a refusal of one line does not make room the table had)
+    let used = (ui.cursor().top() - below).max(rest.unwrap_or(0.0));
+    ui.ctx().data_mut(|d| d.insert_temp(rest_id, used));
 }
 
 /// A drop-down with a name, as `featureui::combo` makes them, that also tells what it shows.
@@ -875,29 +1223,29 @@ fn combo(
     selected: String,
     items: impl FnOnce(&mut egui::Ui),
 ) {
+    // tall enough for the sizes of a bolt from M1.6 to M30 or so without scrolling (a table
+    // has up to 25); the rest scroll
     let r = egui::ComboBox::from_id_salt(id)
         .selected_text(selected.clone())
+        .height(380.0)
         .show_ui(ui, items);
     r.response.widget_info(|| {
         let mut info = WidgetInfo::labeled(WidgetType::ComboBox, true, label);
         info.current_text_value = Some(selected.clone());
         info
     });
+    // the short tip and the long one under the wheel, as every control has
+    crate::tips::on(r.response, &format!("catalogue:{label}"), label, None);
 }
 
-/// What is under the header of a kind: its size, length and thread, its sizes, and the buttons.
-fn kind_body(
-    ui: &mut egui::Ui,
-    k: &KindRow,
-    c: &mut CatalogueUi,
-    busy: bool,
-    in_assembly: bool,
-    make: &mut Option<(String, bool)>,
-) {
+/// The chosen kind in the right pane: its form, its sizes read out and where they come from.
+fn kind_body(ui: &mut egui::Ui, k: &KindRow, c: &mut CatalogueUi, beside: Option<&Value>) {
     let Some(mut p) = c.picks.get(&k.id).cloned() else {
         return;
     };
+    let t = crate::theme::tokens_of(ui);
     let before = p.clone();
+    crate::dialogshell::section(ui, if k.generator { "Parameters" } else { "Choose" });
     if k.generator {
         param_form(ui, k, &mut p);
     } else {
@@ -905,46 +1253,51 @@ fn kind_body(
     }
     let key = key_of(k, &p);
     if let Err(why) = &key {
-        ui.add(egui::Label::new(RichText::new(why).color(Color32::from_rgb(235, 140, 60))).wrap());
+        ui.add(egui::Label::new(RichText::new(why).color(t.warning)).wrap());
     }
+    crate::dialogshell::section(ui, "Main sizes");
     // the numbers of what is written; while they are read (or a parameter is wrong), those of
     // the kind read last stay, so the form does not jump
-    let text = key
+    // A refusal is held back while a text box has the keyboard: the number may be half typed
+    // ("2" on the way to "24"), and a message about it at every key only flickers. It shows
+    // when the box lets go of the keyboard or a part is made.
+    let typing = ui.ctx().egui_wants_keyboard_input();
+    let shown = key
         .as_ref()
         .ok()
+        .filter(|key| !(typing && c.dims_refused.contains(*key)));
+    let refused = shown.is_some_and(|key| c.dims_refused.contains(key));
+    let text = shown
         .and_then(|key| c.dims.get(key))
         .or_else(|| k.generator.then(|| c.last_dims.get(&k.id)).flatten())
         .cloned()
         .unwrap_or_else(|| "Reading the sizes...".to_owned());
-    for line in text.lines() {
-        let l = ui.add(egui::Label::new(RichText::new(line).weak()).wrap());
-        if k.generator {
-            crate::tips::on(l, "catalogue:Results", line, None);
+    match size_rows(&text).filter(|_| !refused) {
+        Some(rows) if beside.is_some() && ui.available_width() >= BESIDE_MIN => {
+            // the table at the left, the picture as high as the table at the right
+            let w = ui.available_width();
+            let table_w = (w * 0.55).max(w - 240.0);
+            ui.horizontal_top(|ui| {
+                let r = ui.vertical(|ui| {
+                    ui.set_width(table_w);
+                    size_table(ui, k, &rows);
+                });
+                let h = r.response.rect.height().max(preview::PLATE_MIN * 0.8);
+                ui.add_space(crate::theme::space::LG);
+                ui.vertical(|ui| preview::show_small(ui, k, beside, h));
+            });
         }
-    }
-    ui.horizontal_wrapped(|ui| {
-        let can = !busy && key.is_ok();
-        let why = if busy {
-            Some("Wait for the part being made.")
-        } else if key.is_err() {
-            Some("A parameter is not a number.")
-        } else {
-            None
-        };
-        let b = ui.add_enabled(can, egui::Button::new("Make a part"));
-        b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, can, "Make a part"));
-        if crate::tips::on(b, "catalogue:Make a part", "Make a part", why).clicked() {
-            *make = Some((k.id.clone(), false));
-        }
-        if in_assembly {
-            let b = ui.add_enabled(can, egui::Button::new("Add to the assembly"));
-            b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, can, "Add to the assembly"));
-            if crate::tips::on(b, "catalogue:Add to assembly", "Add to the assembly", why).clicked()
-            {
-                *make = Some((k.id.clone(), true));
+        Some(rows) => size_table(ui, k, &rows),
+        None => {
+            let colour = if refused { t.warning } else { t.text_muted };
+            for line in text.lines() {
+                let l = ui.add(egui::Label::new(RichText::new(line).color(colour)).wrap());
+                if k.generator {
+                    crate::tips::on(l, "catalogue:Results", line, None);
+                }
             }
         }
-    });
+    }
     // where the numbers come from; while a new size is read, the line of the last one stays
     let source = key
         .ok()
@@ -952,24 +1305,137 @@ fn kind_body(
         .or_else(|| c.last_source.get(&k.id))
         .cloned()
         .unwrap_or_else(|| "Source: reading...".to_owned());
-    let l = ui.add(egui::Label::new(RichText::new(source).weak().small()).wrap());
+    ui.add_space(crate::theme::space::SM);
+    let l = ui.add(
+        egui::Label::new(
+            RichText::new(source)
+                .size(crate::theme::text::SMALL)
+                .color(t.text_muted),
+        )
+        .wrap(),
+    );
     crate::tips::on(l, "catalogue:Source", "Source", None);
     if p != before {
         c.picks.insert(k.id.clone(), p);
     }
 }
 
-/// The form of a kind made from parameters: a box to type each number in, a drop-down for each
-/// choice, with its unit beside it.
+/// A row of the table of main sizes: the name (`Across flats`), the number with its unit
+/// (`13 mm`), and what a reader is told (the words of the read-out, `across flats 13`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SizeRow {
+    pub name: String,
+    pub value: String,
+    pub said: String,
+}
+
+/// The read-out (`In mm: pitch 1.25, across flats 13` and `Proof load by class: 8.8 21.2 kN`,
+/// or one `Pitch diameter: 40 mm` a line) as the rows of a table; `None` for words that are not
+/// numbers (a refusal, "Reading the sizes...").
+pub fn size_rows(text: &str) -> Option<Vec<SizeRow>> {
+    let mut rows = Vec::new();
+    for line in text.lines() {
+        if let Some(list) = line.strip_prefix("In mm: ") {
+            for part in list.split(", ") {
+                let (name, v) = part.rsplit_once(' ')?;
+                // the names of a standard's own columns (d, D, B) are kept as they are written
+                let shown = if name.chars().count() > 3 {
+                    words_of(name)
+                } else {
+                    name.to_owned()
+                };
+                rows.push(SizeRow {
+                    name: shown,
+                    value: format!("{v} mm"),
+                    said: part.to_owned(),
+                });
+            }
+        } else if let Some(list) = line.strip_prefix("Proof load by class: ") {
+            for part in list.split(", ") {
+                let (class, load) = part.split_once(' ')?;
+                rows.push(SizeRow {
+                    name: format!("Proof load {class}"),
+                    value: load.to_owned(),
+                    said: part.to_owned(),
+                });
+            }
+        } else {
+            let (name, v) = line.split_once(": ")?;
+            if !v.starts_with(|ch: char| ch.is_ascii_digit() || ch == '-') {
+                return None;
+            }
+            rows.push(SizeRow {
+                name: name.to_owned(),
+                value: v.to_owned(),
+                said: line.to_owned(),
+            });
+        }
+    }
+    (!rows.is_empty()).then_some(rows)
+}
+
+/// The main sizes as a table: the names muted, the numbers in the text colour, two names and
+/// numbers to a row in a wide pane. Each row is named to a reader by the words of the read-out;
+/// a number of a gear or a spring has the tip of the results.
+fn size_table(ui: &mut egui::Ui, k: &KindRow, rows: &[SizeRow]) {
+    let t = crate::theme::tokens_of(ui);
+    let pairs = if ui.available_width() >= TABLE_TWO_PAIRS && rows.len() > 3 {
+        2
+    } else {
+        1
+    };
+    ui.scope(|ui| {
+        // rows as high as their text (not a control's height): a table read, not typed in
+        ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Body);
+        egui::Grid::new(("catalogue_sizes", &k.id))
+            .num_columns(2 * pairs)
+            .spacing(egui::vec2(crate::theme::space::LG, crate::theme::space::XS))
+            .show(ui, |ui| {
+                for (n, row) in rows.iter().enumerate() {
+                    let l = ui.add(egui::Label::new(
+                        RichText::new(&row.name).color(t.text_muted),
+                    ));
+                    let said = row.said.clone();
+                    l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, said.clone()));
+                    if k.generator {
+                        crate::tips::on(l, "catalogue:Results", &row.said, None);
+                    }
+                    ui.label(RichText::new(&row.value).color(t.text));
+                    if (n + 1) % pairs == 0 || n + 1 == rows.len() {
+                        ui.end_row();
+                    }
+                }
+            });
+    });
+}
+
+/// How wide the form pane must be for the small picture beside the table of sizes.
+pub const BESIDE_MIN: f32 = 380.0;
+
+/// How wide the form pane must be for two sizes and their numbers to a row of the table.
+pub const TABLE_TWO_PAIRS: f32 = 360.0;
+
+/// The form of a kind made from parameters: the name, and a box to type each number in (its unit
+/// inside, right-aligned) or a drop-down for each choice; two of them to a row in a wide pane.
 fn param_form(ui: &mut egui::Ui, k: &KindRow, p: &mut Pick) {
+    // two names and fields to a row where the pane is wide enough, else one
+    let pairs = if ui.available_width() >= TWO_PAIRS {
+        2
+    } else {
+        1
+    };
     egui::Grid::new(("catalogue_params", &k.id))
-        .num_columns(3)
+        .num_columns(2 * pairs)
         .show(ui, |ui| {
-            for q in &k.params {
+            for (n, q) in k.params.iter().enumerate() {
                 let label = q.label();
                 ui.label(&label);
+                let last = (n + 1) % pairs == 0 || n + 1 == k.params.len();
                 let Some(slot) = p.values.iter_mut().find(|(n, _)| *n == q.name) else {
-                    ui.end_row();
+                    ui.label("");
+                    if last {
+                        ui.end_row();
+                    }
                     continue;
                 };
                 let tip = format!("catalogue:param:{}", q.name);
@@ -991,18 +1457,36 @@ fn param_form(ui: &mut egui::Ui, k: &KindRow, p: &mut Pick) {
                     });
                     crate::tips::on(r.response, &tip, &label, None);
                 } else {
-                    let r = ui.add(egui::TextEdit::singleline(&mut slot.1).desired_width(90.0));
+                    // the unit inside the field, right-aligned
+                    let unit = q.unit.as_str();
+                    let room = if unit.is_empty() {
+                        0.0
+                    } else {
+                        let font = egui::FontId::proportional(crate::theme::text::SMALL);
+                        let ink = ui.visuals().weak_text_color();
+                        ui.painter()
+                            .layout_no_wrap(unit.to_owned(), font, ink)
+                            .size()
+                            .x
+                            + ui.spacing().item_spacing.x
+                    };
+                    // (an id of its own: the box keeps the keyboard when what is over it changes)
+                    let te = egui::TextEdit::singleline(&mut slot.1)
+                        .id_salt(("catalogue_param", &k.id, &q.name))
+                        .desired_width(90.0 + room);
+                    let r = crate::theme::paint::field(ui, te, unit);
                     r.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, &label));
                     crate::tips::on(r, &tip, &label, None);
                 }
-                ui.label(match q.unit.as_str() {
-                    "deg" => "degrees",
-                    u => u,
-                });
-                ui.end_row();
+                if last {
+                    ui.end_row();
+                }
             }
         });
 }
+
+/// How wide the form pane must be for two names and fields to a row.
+pub const TWO_PAIRS: f32 = 470.0;
 
 /// The size, length and thread of a kind made in sizes.
 fn size_form(ui: &mut egui::Ui, k: &KindRow, p: &mut Pick) {

@@ -5,6 +5,8 @@
 //! worked out here: Pappus for the ring bead and for the bent taper, the block less the part for
 //! the mould halves, the integral of the square of the side for the loft along a rail.
 
+mod dialog_reach;
+use dialog_reach::reach;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -123,6 +125,7 @@ fn ok(h: &mut Harness<'static, App>) {
 }
 
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    reach(h, Some(egui::accesskit::Role::TextInput), label);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -133,6 +136,7 @@ fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
 }
 
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    reach(h, Some(egui::accesskit::Role::ComboBox), list);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -144,6 +148,7 @@ fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
 }
 
 fn tick(h: &mut Harness<'static, App>, label: &str) {
+    reach(h, Some(egui::accesskit::Role::CheckBox), label);
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
         .click();
     h.run_steps(3);
@@ -159,7 +164,9 @@ fn tab(name: &str) -> usize {
 fn button(h: &mut Harness<'static, App>, tab_name: &str, label: &str) {
     h.state_mut().shell.ribbon_tab = tab(tab_name);
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -204,6 +211,14 @@ fn wait_total(h: &mut Harness<'static, App>, what: &str, want: f64) {
 }
 
 fn add_face(h: &mut Harness<'static, App>, n: usize) {
+    reach(h, Some(egui::accesskit::Role::Button), "Add selected face");
+    if let Some(node) = h
+        .query_all_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
+        .nth(n)
+    {
+        node.scroll_to_me();
+    }
+    h.run_steps(10);
     let nodes: Vec<_> = h
         .query_all_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
         .collect();
@@ -215,6 +230,7 @@ fn add_face(h: &mut Harness<'static, App>, n: usize) {
 }
 
 fn add_edge(h: &mut Harness<'static, App>) {
+    reach(h, Some(egui::accesskit::Role::Button), "Add selected edge");
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected edge")
         .click();
     h.run_steps(3);

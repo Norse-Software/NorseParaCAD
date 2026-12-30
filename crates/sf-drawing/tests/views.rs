@@ -253,7 +253,7 @@ fn a_view_is_drawn_once_flagged_when_its_model_changes_and_redrawn_when_told() {
     // asked again with nothing changed: reused
     let r = g.rebuild(&mut doc, &mut state, &dir, false);
     assert_eq!((r.generated, r.cached), (0, 2));
-    assert_eq!(r.message(), "2 from cache");
+    assert_eq!(r.message(), "2 unchanged");
     // the file is replaced by a different part: the lines are kept and said to be old
     std::fs::copy(dir.join("Side Panel.pdat"), dir.join("Base.pdat")).unwrap();
     let r = g.rebuild(&mut doc, &mut state, &dir, false);

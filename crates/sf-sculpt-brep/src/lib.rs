@@ -33,7 +33,7 @@ mod install;
 mod mesh;
 
 pub use grow::{register as register_hooks, topology_changed};
-pub use install::install;
+pub use install::{Skinned, install, skin_bodies};
 
 use mesh::{FaceGeo, build_grid};
 use sf_kernel::{FaceEval, KernelError, Shape};
@@ -124,12 +124,94 @@ impl FaceSlot {
         if q.distance <= tolerance {
             return e;
         }
+        // The projection onto a trimmed flat face with a hole has been seen to give a point on
+        // the outer boundary for a point well inside the face; the face's own classifier is
+        // asked before the point is moved (a point moved there folds the skin over itself).
+        if shape.face_is_planar().unwrap_or(false) && shape.contains_point(e.point).unwrap_or(false)
+        {
+            return e;
+        }
         let (nu, nv) = self.norm(q.u, q.v);
         // a projection that came back outside the box (a periodic seam) is not trusted
         if !(nu.is_finite() && nv.is_finite()) {
             return e;
         }
         self.eval(nu, nv).unwrap_or(e)
+    }
+}
+
+/// One evaluation asked of a face in `BrepFrame::refresh`: the face and its place in the list.
+struct Ask {
+    face: usize,
+    at: usize,
+}
+
+impl FaceSlot {
+    /// [`FaceSlot::eval`] at many normalised places, in one call into the kernel (the same
+    /// numbers; place by place again if the kernel refuses the lot).
+    fn eval_many(&self, places: &[(f64, f64)]) -> Vec<Option<FaceEval>> {
+        let Some(shape) = self.shape.as_ref() else {
+            return vec![None; places.len()];
+        };
+        if places.is_empty() {
+            return Vec::new();
+        }
+        let raw: Vec<[f64; 2]> = places
+            .iter()
+            .map(|&(u, v)| {
+                let (ru, rv) = self.denorm(u, v);
+                [ru, rv]
+            })
+            .collect();
+        let Ok(all) = shape.face_eval_many(&raw) else {
+            return places.iter().map(|&(u, v)| self.eval(u, v)).collect();
+        };
+        let (su, sv) = (
+            self.bounds[1] - self.bounds[0],
+            self.bounds[3] - self.bounds[2],
+        );
+        all.into_iter()
+            .map(|mut e| {
+                e.du = e.du.map(|c| c * su);
+                e.dv = e.dv.map(|c| c * sv);
+                Some(e)
+            })
+            .collect()
+    }
+
+    /// [`FaceSlot::fitted`] of many evaluations of this face. A point the face's classifier
+    /// puts on a flat face is kept as `fitted` would keep it, without the projection; on a
+    /// curved face a point whose place is inside the trimmed area (the evaluation of a place
+    /// that lies on the face) is at no distance from it and is kept too. The rest go through
+    /// `fitted`.
+    fn fitted_many(&self, es: &[FaceEval], places: &[(f64, f64)], tolerance: f64) -> Vec<FaceEval> {
+        let Some(shape) = &self.shape else {
+            return es.to_vec();
+        };
+        if es.is_empty() {
+            return Vec::new();
+        }
+        let kept: Vec<bool> = if shape.face_is_planar().unwrap_or(false) {
+            let points: Vec<[f64; 3]> = es.iter().map(|e| e.point).collect();
+            shape
+                .face_contains_many(&points)
+                .unwrap_or_else(|_| vec![false; es.len()])
+        } else {
+            let raw: Vec<[f64; 2]> = places
+                .iter()
+                .map(|&(u, v)| {
+                    let (ru, rv) = self.denorm(u, v);
+                    [ru, rv]
+                })
+                .collect();
+            shape
+                .face_inside_uv_many(&raw)
+                .unwrap_or_else(|_| vec![false; es.len()])
+        };
+        es.iter()
+            .zip(kept)
+            .map(|(e, kept)| if kept { *e } else { self.fitted(*e, tolerance) })
+            .collect()
     }
 }
 
@@ -151,6 +233,10 @@ pub struct BrepFrame {
     skin: Skin,
     /// Evaluations of places that are not anchors (a brush centre), until the shape changes.
     spare: RefCell<HashMap<[u64; 3], Option<FaceEval>>>,
+    /// The bodies of the part whose union the shape is (see `Frame::covers`).
+    covers: Vec<String>,
+    /// Bodies that touch those but could not be fused with them.
+    not_fused: Vec<String>,
 }
 
 fn key(p: Param) -> [u64; 3] {
@@ -259,6 +345,8 @@ impl BrepFrame {
             scale: size,
             skin,
             spare: RefCell::new(HashMap::new()),
+            covers: Vec::new(),
+            not_fused: Vec::new(),
         };
         frame.refresh();
         Ok(frame)
@@ -350,9 +438,18 @@ impl BrepFrame {
             scale: [1.0; 3],
             skin,
             spare: RefCell::new(HashMap::new()),
+            covers: Vec::new(),
+            not_fused: Vec::new(),
         };
         let lost = frame.replace_shape(shape)?;
         Ok((frame, lost))
+    }
+
+    /// Say which bodies of the part the shape is the union of, and which touching bodies could
+    /// not be fused with them (see `Frame::covers`).
+    pub fn set_covers(&mut self, covers: Vec<String>, not_fused: Vec<String>) {
+        self.covers = covers;
+        self.not_fused = not_fused;
     }
 
     /// The skin: anchors `[point number, 0, 0]` and the triangles, wound outwards.
@@ -444,30 +541,75 @@ impl BrepFrame {
 
     fn refresh(&mut self) {
         let tolerance = 1e-9 * norm(self.scale).max(1.0);
-        for k in 0..self.places.len() {
-            let live: Vec<Place> = self.places[k]
+        // what each point needs: its first live place, and the first place on each other face
+        // it lies on (for the normal that leans out between them), asked of the kernel face by
+        // face in one call each
+        let mut asks: Vec<Vec<(f64, f64)>> = vec![Vec::new(); self.faces.len()];
+        let mut need: Vec<Option<(Ask, Vec<Ask>)>> = Vec::with_capacity(self.places.len());
+        let mut ask = |face: usize, p: &Place| {
+            asks[face].push((p.u, p.v));
+            Ask {
+                face,
+                at: asks[face].len() - 1,
+            }
+        };
+        for list in &self.places {
+            let live: Vec<&Place> = list
                 .iter()
-                .copied()
                 .filter(|p| self.faces[p.face].shape.is_some())
                 .collect();
             let Some(first) = live.first() else {
-                self.eval[k].live = false;
+                need.push(None);
                 continue;
             };
-            let Some(e) = self.faces[first.face].eval(first.u, first.v) else {
-                self.eval[k].live = false;
-                continue;
-            };
-            let e = self.faces[first.face].fitted(e, tolerance);
-            // the normal leans out between the faces that meet here (once for each face)
-            let mut sum = e.normal;
+            let own = ask(first.face, first);
             let mut seen = vec![first.face];
+            let mut others = Vec::new();
             for p in &live {
                 if seen.contains(&p.face) {
                     continue;
                 }
                 seen.push(p.face);
-                if let Some(o) = self.faces[p.face].eval(p.u, p.v) {
+                others.push(ask(p.face, p));
+            }
+            need.push(Some((own, others)));
+        }
+        let evals: Vec<Vec<Option<FaceEval>>> = asks
+            .iter()
+            .enumerate()
+            .map(|(f, list)| self.faces[f].eval_many(list))
+            .collect();
+        // the first places moved onto their trimmed faces, face by face
+        // per face: the point, its evaluation and its place
+        type First = (usize, FaceEval, (f64, f64));
+        let mut firsts: Vec<Vec<First>> = vec![Vec::new(); self.faces.len()];
+        for (k, n) in need.iter().enumerate() {
+            if let Some((own, _)) = n
+                && let Some(e) = evals[own.face][own.at]
+            {
+                firsts[own.face].push((k, e, asks[own.face][own.at]));
+            }
+        }
+        let mut fitted: Vec<Option<FaceEval>> = vec![None; self.places.len()];
+        for (f, list) in firsts.iter().enumerate() {
+            let es: Vec<FaceEval> = list.iter().map(|(_, e, _)| *e).collect();
+            let at: Vec<(f64, f64)> = list.iter().map(|(_, _, p)| *p).collect();
+            for ((k, _, _), e) in list
+                .iter()
+                .zip(self.faces[f].fitted_many(&es, &at, tolerance))
+            {
+                fitted[*k] = Some(e);
+            }
+        }
+        for (k, n) in need.iter().enumerate() {
+            let (Some((_, others)), Some(e)) = (n, fitted[k]) else {
+                self.eval[k].live = false;
+                continue;
+            };
+            // the normal leans out between the faces that meet here (once for each face)
+            let mut sum = e.normal;
+            for o in others {
+                if let Some(o) = evals[o.face][o.at] {
                     for (s, c) in sum.iter_mut().zip(o.normal) {
                         *s += c;
                     }
@@ -542,8 +684,36 @@ impl Frame for BrepFrame {
         best.map_or([0.0; 3], |(_, p)| p)
     }
 
+    /// The point projected onto the face of `hint` only (one call into the kernel instead of
+    /// one per face), when that face exists and the point lies within a twentieth of a skin edge
+    /// of it (a point on the chord of a skin triangle over a curved face is that close);
+    /// otherwise as `param_of`.
+    fn param_near(&self, point: V3, hint: Param) -> Param {
+        let face = hint[0].round();
+        if face >= 0.0
+            && let Some(f) = self.faces.get(face as usize)
+            && let Some(shape) = &f.shape
+            && let Ok(q) = shape.face_project(point)
+            && q.distance <= 0.05 * self.resolution
+        {
+            let (u, v) = f.norm(q.u, q.v);
+            if u.is_finite() && v.is_finite() {
+                return [face, u, v];
+            }
+        }
+        self.param_of(point)
+    }
+
     fn scales(&self) -> V3 {
         self.scale
+    }
+
+    fn covers(&self) -> Vec<String> {
+        self.covers.clone()
+    }
+
+    fn not_fused(&self) -> Vec<String> {
+        self.not_fused.clone()
     }
 
     fn exists_at(&self, p: Param) -> bool {

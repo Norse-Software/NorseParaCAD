@@ -193,7 +193,9 @@ fn near(a: f64, b: f64) -> bool {
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -308,10 +310,42 @@ fn drag_slider(h: &mut Harness<'static, App>, label: &str, to_end: bool) {
     h.step();
     h.drag_at(from);
     h.step();
+    // through some places on the way, each with time for the session to answer
+    for k in 1..=4 {
+        h.hover_at(from + (to - from) * (k as f32 / 5.0));
+        for _ in 0..6 {
+            std::thread::sleep(Duration::from_millis(15));
+            h.step();
+        }
+    }
     h.hover_at(to);
     h.step();
     h.drop_at(to);
     h.run_steps(3);
+}
+
+/// The labels of the undo steps the session has, oldest first.
+fn undo_steps(h: &Harness<'static, App>) -> Vec<String> {
+    call(h, "session.history", json!({}))["result"]["undo"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l.as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn wait_joint(h: &mut Harness<'static, App>, value: f64) {
+    settle(h, &format!("the joint at {value}"), |a| {
+        a.shell.docs[a.shell.active]
+            .assembly
+            .as_ref()
+            .is_some_and(|i| {
+                i.joints
+                    .first()
+                    .is_some_and(|j| (j.value - value).abs() < 1e-6)
+            })
+    });
+    h.run_steps(5);
 }
 
 fn fit(h: &mut Harness<'static, App>) {
@@ -942,6 +976,8 @@ fn a_hinge_is_made_by_clicking_two_round_faces_and_the_slider_swings_the_lever()
     );
     // the slider all the way to the right end of its range: 90 degrees, a quarter turn
     // counter-clockwise about +z: the tip 50 along x is 50 along y
+    let steps_before = undo_steps(&h);
+    let sent_before = h.state().shell.ops.drive.sent;
     drag_slider(&mut h, "Revolute:1 angle", true);
     settle(&mut h, "ninety degrees", |a| {
         a.shell.docs[a.shell.active]
@@ -960,6 +996,19 @@ fn a_hinge_is_made_by_clicking_two_round_faces_and_the_slider_swings_the_lever()
         "{tip:?}"
     );
     h.get_by_label("Revolute: pin:1 <-> lever:1, 90 deg, 1 dof");
+    // the drag was several commands and is one undo step: one Undo is back where it began
+    // (real-window run, 22 Dec 2026: it left one step for every value on the way)
+    settle(&mut h, "the end of the drag", |a| {
+        !a.shell.ops.drive.grouped && !a.shell.ops.drive.inflight
+    });
+    assert!(h.state().shell.ops.drive.sent > sent_before + 1);
+    let steps = undo_steps(&h);
+    assert_eq!(steps.len(), steps_before.len() + 1, "{steps:?}");
+    assert_eq!(steps.last().unwrap(), "Drive Revolute:1");
+    assert_eq!(call(&h, "session.undo", json!({}))["ok"], json!(true));
+    wait_joint(&mut h, 0.0);
+    assert_eq!(call(&h, "session.redo", json!({}))["ok"], json!(true));
+    wait_joint(&mut h, 90.0);
     // the bar lay in x -8..60 and y -8..8 (the boss is the wider); a quarter turn: x -8..8, y -8..60
     let s = session_info(&h);
     let o = s["occurrences"]
@@ -1087,6 +1136,24 @@ fn the_joint_window_wants_both_sides_and_a_hinge_refuses_a_flat_face() {
     h.run_steps(3);
     assert!(has_text(&h, "holds two axes"));
     assert!(info(&h).joints.is_empty());
+    // the window says it in place, so no toast card repeats it (one that never times out would
+    // stay after the fix); the History has it
+    assert!(
+        h.state()
+            .shell
+            .msgs
+            .toasts()
+            .iter()
+            .all(|t| !t.text.contains("holds two axes")),
+        "no card for words the window shows"
+    );
+    assert!(
+        h.state()
+            .shell
+            .msgs
+            .history()
+            .any(|m| m.text.contains("holds two axes"))
+    );
     // the second side taken again, from the lever's round boss: the message goes with the change
     click_model(&mut h, [-3.0, -6.0, 12.5]);
     press(

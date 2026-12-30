@@ -1,0 +1,41 @@
+# Spring lock washer, form B (square ends): d1 the minimum hole, d2 the maximum outside,
+# b the width and h the thickness of the section. The standard is withdrawn; the sizes are
+# those still made. It is drawn flat (d1 to d1 + 2 b, h thick) with a gap h wide; the
+# twist of the spring is not drawn.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
+id = "din127"
+name = "Spring lock washer, form B"
+standard = "DIN 127"
+group = "Washers"
+lengths = "none"
+aliases = ["spring washer", "split lock washer", "helical spring washer", "lock washer"]
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter of the bolt" },
+  { name = "d1", unit = "mm", what = "hole (minimum)" },
+  { name = "d2", unit = "mm", what = "outside diameter (maximum)" },
+  { name = "b", unit = "mm", what = "width of the section" },
+  { name = "h", unit = "mm", what = "thickness of the section" },
+]
+
+rows = [
+  { size = "M3", d = 3.0, d1 = 3.1, d2 = 6.2, b = 1.3, h = 0.8, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M4", d = 4.0, d1 = 4.1, d2 = 7.6, b = 1.5, h = 0.9, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M5", d = 5.0, d1 = 5.1, d2 = 9.2, b = 1.8, h = 1.2, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M6", d = 6.0, d1 = 6.1, d2 = 11.8, b = 2.5, h = 1.6, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M8", d = 8.0, d1 = 8.1, d2 = 14.8, b = 3.0, h = 2.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M10", d = 10.0, d1 = 10.2, d2 = 18.1, b = 3.5, h = 2.2, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M12", d = 12.0, d1 = 12.2, d2 = 21.1, b = 4.0, h = 2.5, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M14", d = 14.0, d1 = 14.2, d2 = 24.1, b = 4.5, h = 3.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M16", d = 16.0, d1 = 16.2, d2 = 27.4, b = 5.0, h = 3.5, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M18", d = 18.0, d1 = 18.2, d2 = 29.4, b = 5.0, h = 3.5, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M20", d = 20.0, d1 = 20.2, d2 = 33.6, b = 6.0, h = 4.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M22", d = 22.0, d1 = 22.5, d2 = 35.9, b = 6.0, h = 4.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M24", d = 24.0, d1 = 24.5, d2 = 40.0, b = 7.0, h = 5.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M27", d = 27.0, d1 = 27.5, d2 = 43.0, b = 7.0, h = 5.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M30", d = 30.0, d1 = 30.5, d2 = 48.2, b = 8.0, h = 6.0, source = ["din127"], licence = "facts", verified = "unverified" },
+  { size = "M36", d = 36.0, d1 = 36.5, d2 = 58.2, b = 10.0, h = 6.0, source = ["din127"], licence = "facts", verified = "unverified" },
+]

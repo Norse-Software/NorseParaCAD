@@ -20,7 +20,7 @@ use sf_part::commands::PartShape;
 
 use crate::frames::frame_from_shape;
 use crate::joint::{CYLINDRICAL, REVOLUTE, SLIDER};
-use crate::library::{Library, read_document, scope_of};
+use crate::library::{Library, scope_of};
 use crate::model::{Assembly, Attachment, Frame};
 use crate::pattern::flipped;
 use crate::placement::{Placement, V3};
@@ -39,14 +39,20 @@ pub(crate) struct FlexJoint {
 /// A flexible copy as it stands: the sub-assembly's file, and what it is built from.
 pub(crate) struct FlexCopy {
     pub path: PathBuf,
+    /// The variant of the sub-assembly it is placed as.
+    pub variant: Option<String>,
     pub file: Assembly,
     pub scope: HashMap<String, f64>,
     pub joints: Vec<FlexJoint>,
 }
 
 impl FlexCopy {
-    pub(crate) fn read(path: &Path, values: &Map<String, Value>) -> Option<FlexCopy> {
-        let doc = read_document(path).ok()?;
+    pub(crate) fn read(
+        path: &Path,
+        variant: Option<String>,
+        values: &Map<String, Value>,
+    ) -> Option<FlexCopy> {
+        let doc = crate::variants::read_variant(path, variant.as_deref()).ok()?;
         if doc.kind != sf_core::model::DocKind::Assembly {
             return None;
         }
@@ -73,6 +79,7 @@ impl FlexCopy {
             .collect();
         Some(FlexCopy {
             path: path.to_path_buf(),
+            variant,
             file,
             scope: scope_of(&doc.model),
             joints,
@@ -360,12 +367,12 @@ pub(crate) fn solve_joints(
 /// The body of the copy posed at the values found.
 pub(crate) fn body_at(
     library: &mut Library,
-    path: &Path,
+    copy: &FlexCopy,
     values: &Map<String, Value>,
     depth: usize,
 ) -> Option<Shape> {
     library
-        .shape_posed(path, depth, values, None)
+        .shape_posed(&copy.path, depth, values, copy.variant.as_deref())
         .ok()
         .flatten()
 }

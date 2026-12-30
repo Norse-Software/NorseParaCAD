@@ -369,11 +369,16 @@ fn a_file_the_program_cannot_open_says_so_and_changes_nothing() {
     std::fs::write(&junk, "not a document").unwrap();
     h.state_mut().shell.file_picked(Purpose::Open, junk.clone());
     settle(&mut h, "the answer", |a| !a.shell.status.ends_with("..."));
-    assert!(
-        h.state().shell.status.starts_with("document.open"),
-        "{}",
-        h.state().shell.status
-    );
+    // said in plain words (not the command's name), as a failure of the document, with the
+    // reason after it
+    let status = h.state().shell.status.clone();
+    let (what, why) = status
+        .split_once(": ")
+        .unwrap_or_else(|| panic!("not said as a failure: {status}"));
+    assert!(what.starts_with("Could not "), "{status}");
+    assert!(!why.trim().is_empty(), "no reason: {status}");
+    assert!(!status.contains("did not work"), "{status}");
+    assert!(!status.contains("document.open"), "{status}");
     assert_eq!(titles(&h), ["Part1"]);
     assert!(
         h.state().shell.recent.is_empty(),
@@ -391,15 +396,15 @@ fn export_step_and_import_go_through_files_that_other_programs_can_read() {
     h.state_mut()
         .shell
         .file_picked(Purpose::ExportStep, step.clone());
-    settle(&mut h, "the file", |_| step.exists());
+    // (the file is there before it is written to the end: the answer says when it is)
+    settle(&mut h, "the answer", |a| {
+        a.shell.status.starts_with("Wrote")
+    });
     assert!(
         std::fs::read_to_string(&step)
             .unwrap()
             .starts_with("ISO-10303-21;")
     );
-    settle(&mut h, "the answer", |a| {
-        a.shell.status.starts_with("Wrote")
-    });
     // a new part brings it in
     h.state_mut().shell.run_command("New");
     h.run_steps(4);
@@ -451,7 +456,11 @@ fn a_file_button_that_does_not_fit_the_document_says_why_and_opens_nothing() {
     h.state_mut().shell.picking = None;
     h.state_mut().shell.run_command("Export STEP");
     assert!(h.state().shell.picking.is_none());
-    assert_eq!(h.state().shell.status, "Export STEP: it works on a part");
+    assert!(h.state().shell.export.open.is_none());
+    assert_eq!(
+        h.state().shell.status,
+        "Export STEP: it works on a part or an assembly"
+    );
 }
 
 #[test]
@@ -602,7 +611,7 @@ fn open_offers_the_old_programs_files_and_the_dxf_of_a_cutting_sheet_is_the_shee
     );
     assert_eq!(
         Purpose::Import.extensions(),
-        ["step", "stp", "iges", "igs", "brep"]
+        ["step", "stp", "iges", "igs", "brep", "stl", "3mf", "obj"]
     );
     assert_eq!(Purpose::SaveAs.extensions(), ["sforge"]);
     assert!(
@@ -667,25 +676,17 @@ fn a_file_path_typed_in_the_path_bar_of_the_open_dialog_opens_that_file() {
     h.state_mut().shell.run_command("Open");
     h.run_steps(6);
     assert!(h.state().shell.picking.is_some());
-    // the pencil beside the path opens the path as text
-    h.get_all_by_role(egui::accesskit::Role::Button)
-        .find(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.contains('\u{1F58A}'))
-        })
-        .expect("the button that edits the path")
-        .click();
-    h.run_steps(4);
-    let bar = h
-        .get_all_by_role(egui::accesskit::Role::TextInput)
-        .find(|n| n.value().is_some_and(|v| v.contains(dir.to_str().unwrap())))
-        .expect("the path bar");
-    // typed as a person does: the bar opens with the folder in it, and what is typed replaces it
-    let _ = bar;
-    h.get_all_by_role(egui::accesskit::Role::TextInput)
-        .find(|n| n.value().is_some_and(|v| v.contains(dir.to_str().unwrap())))
-        .unwrap()
+    // the path bar above the files is a text box with the folder in it (the dialog until
+    // 2026-12 had a pencil button that turned it into one): what is typed replaces the folder
+    let bar = h.get_by_label(sf_gui::filebrowser::PATH_FIELD);
+    assert!(
+        bar.value()
+            .is_some_and(|v| v.contains(dir.file_name().unwrap().to_str().unwrap()))
+    );
+    bar.click();
+    h.run_steps(2);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.get_by_label(sf_gui::filebrowser::PATH_FIELD)
         .type_text(file.to_str().unwrap());
     h.run_steps(2);
     h.key_press(egui::Key::Enter);

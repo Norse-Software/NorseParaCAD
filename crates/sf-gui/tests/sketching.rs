@@ -182,8 +182,10 @@ fn a_sketch_is_started_from_the_ribbon_on_a_plane_and_a_line_is_two_clicks() {
     );
     assert_eq!(line["length"], json!(40.0));
     assert_eq!(view(&h).entities.len(), 1);
-    // and the window says how free it is
-    h.get_by_label("4 degrees of freedom");
+    // drawn level, it is held level (inferred while drawing, on by default), and the window
+    // says how free it is: 4 for the two ends, less the one the level constraint holds
+    assert!(view(&h).constraints.iter().any(|c| c.kind == "horizontal"));
+    h.get_by_label("3 degrees of freedom");
 }
 
 #[test]
@@ -351,9 +353,10 @@ fn constraints_are_made_from_what_is_selected_and_the_buttons_say_when_they_do_n
     idle(&mut h);
     click_at_free(&mut h, [200.0, 200.0]);
     tool(&mut h, "Select");
-    // nothing is selected: no constraint fits, the buttons are grey
+    // nothing is selected: the buttons can still be pressed (since BUG-35 a button pressed
+    // first waits for its objects to be clicked; they were grey before)
     assert!(
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Horizontal")
+        !h.get_by_role_and_label(egui::accesskit::Role::Button, "Horizontal")
             .accesskit_node()
             .is_disabled()
     );
@@ -917,10 +920,13 @@ fn when_a_command_fails_those_waiting_behind_it_are_dropped() {
         0,
         "the circle was behind a line that failed"
     );
+    // the line's failure is said, in plain words with the session's reason
+    let said = h.state().shell.status.clone();
     assert!(
-        h.state().shell.status.contains("sketch.add_line"),
-        "{}",
-        h.state().shell.status
+        said.starts_with("Could not ")
+            && said.contains("two different ends")
+            && !said.contains("sketch."),
+        "{said}"
     );
 }
 

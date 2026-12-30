@@ -417,9 +417,28 @@ fn the_radial_menu_greys_every_creation_sector_with_the_reason_and_a_face_can_st
 fn the_list_menu_has_no_creation_entry() {
     let mut h = boxed();
     to_print_tab(&mut h);
+    // the right-hand panel the tab opens (printright.rs) narrows the view so that the box's top
+    // lies partly under the plate strip and the tool bar: it is put away for this click test
+    h.state_mut().shell.want_panel = Some(sf_gui::shell::Tab::Properties);
+    h.run_steps(5);
     let count = |h: &Harness<'static, App>, l: &str| h.query_all_by_label(l).count();
     let before: Vec<usize> = CAD.iter().map(|l| count(&h, l)).collect();
-    let at = on_screen(&h, [20.0, 15.0, 20.0]);
+    // a point of the box's top clear of the plate strip and the Print toolbar, which float over
+    // the top of the view and take the click
+    let floating: Vec<egui::Rect> = [
+        h.state().shell.print.tools.bar,
+        h.ctx
+            .memory(|m| m.area_rect(egui::Id::new(sf_gui::printplates::STRIP))),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|r| r.expand(6.0))
+    .collect();
+    let at = (1..8)
+        .flat_map(|i| (1..6).map(move |j| [f64::from(i) * 5.0, f64::from(j) * 5.0, 20.0]))
+        .map(|q| on_screen(&h, q))
+        .find(|p| floating.iter().all(|b| !b.contains(*p)))
+        .expect("a point of the box's top clear of the strip and the toolbar");
     h.hover_at(at);
     h.step();
     for pressed in [true, false] {

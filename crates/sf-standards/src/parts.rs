@@ -1,5 +1,6 @@
-//! Standard parts other than threaded fasteners: pins, ball bearings, retaining rings, parallel
-//! keys, O-rings and structural profiles, as the tables of their standards give them.
+//! Standard parts other than threaded fasteners: pins (parallel, taper and slotted spring pins),
+//! ball bearings, retaining rings, parallel keys, O-rings and structural profiles, as the tables of
+//! their standards give them.
 //!
 //! The tables are data files (`crates/sf-standards/data/pins`, `bearings`, `rings`, `keys`,
 //! `seals`, `profiles`, read by [`crate::data`]), each row with the standard it is typed from, its
@@ -9,11 +10,13 @@
 //! Only rows that were certain are here; a person compares every row with the documents before a
 //! release (see docs/KNOWN-LIMITS.md).
 //!
-//! Profiles: the radii are not modelled. The corners of hollow sections, the root and toe radii of
-//! angles, beams and channels are left sharp, so a part's area is a little off that of the tables
-//! (the root radii add, the corner radii of a tube take away). A UPN channel's flanges are tapered
-//! (8 %) in the standard; here they are parallel, as thick as the standard's t (measured half way
-//! along the flange), which keeps the area close.
+//! Profiles: the kinds `hea`, `heb`, `angle_rolled` and `ipe`, and the square and rectangular
+//! hollow sections `rhs`, are made with their radii (the root radius of a beam, the root and toe
+//! radii of an angle, the outer and inner corner radii of a hollow section, see sf-catalog). The
+//! older kinds `en10056` (angle) and `upn` (channel) have sharp corners, so their area is a little
+//! off that of the tables (the root radii add). A UPN channel's flanges are tapered (8 %) in the
+//! standard; here they are parallel, as thick as the standard's t (measured half way along the
+//! flange), which keeps the area close.
 
 use std::sync::OnceLock;
 
@@ -184,6 +187,13 @@ pub fn lengths(kind: &str, size: &str) -> Vec<f64> {
     }
 }
 
+/// Other words a kind is looked up by (`dowel pin`, `circlip`); empty for an unknown kind.
+pub fn aliases(kind: &str) -> &'static [String] {
+    self::kind(kind)
+        .and_then(|k| data::table(k.id))
+        .map_or(&[], |t| t.aliases.as_slice())
+}
+
 /// Whether a kind is made in lengths.
 pub fn has_length(kind: &str) -> bool {
     self::kind(kind).is_some_and(|k| k.lengths != Lengths::None)
@@ -209,6 +219,11 @@ pub fn designation(kind: &str, size: &str) -> Option<String> {
         "din6885" => format!("{} A {}", k.standard, row.size),
         "ipe" => format!("IPE {}", row.size),
         "upn" => format!("UPN {}", row.size),
+        "hea" => format!("HEA {}", row.size),
+        "heb" => format!("HEB {}", row.size),
+        "en10060" => format!("{} round bar {}", k.standard, row.size),
+        "en10059" => format!("{} square bar {}", k.standard, row.size),
+        "iso15_nu" => format!("{} {}", k.standard, row.size),
         _ => format!("{} {}", k.standard, row.size),
     })
 }

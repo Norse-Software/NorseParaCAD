@@ -11,13 +11,15 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use sf_kernel::{BoolOp, Shape};
 use sf_sheet::{
-    Base, Corner, CornerKind, CornerRelief, CornerReliefKind, Cutout, Direction, EdgeSel, Flange,
-    Form, FormKind, Hem, HemKind, Placed, Relief, ReliefKind, SheetDef, Tree,
+    Base, BendDeduction, Corner, CornerKind, CornerRelief, CornerReliefKind, Cutout, Direction,
+    EdgeSel, Flange, Form, FormKind, Hem, HemKind, Placed, Relief, ReliefKind, SheetDef, Tree,
 };
 use sf_sketch::Sketch;
 
 use super::Header;
 use crate::context::{BuildContext, Operation};
+
+mod corner_tabs;
 use crate::error::{Built, FeatureError, fail};
 use crate::fields::{Fields, int, text};
 
@@ -53,6 +55,51 @@ pub(crate) fn def_of(f: &Fields, name: &str, eval: &Eval) -> Result<SheetDef, St
     };
     def.validate().map_err(|e| format!("{name}: {e}"))?;
     Ok(def)
+}
+
+/// The bend deduction rows of a `sheet_base` feature that are for this sheet: its material (a row
+/// without one is for every material) and its thickness. Each row is `{material?, thickness,
+/// radius, angle, deduction}` with plain numbers.
+pub(crate) fn deductions_of(
+    f: &Fields,
+    def: &SheetDef,
+    name: &str,
+) -> Result<Vec<BendDeduction>, String> {
+    let Some(rows) = f.get("deductions").and_then(Value::as_array) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let get = |k: &str| row.get(k).and_then(Value::as_f64);
+        let (Some(thickness), Some(radius), Some(angle), Some(deduction)) = (
+            get("thickness"),
+            get("radius"),
+            get("angle"),
+            get("deduction"),
+        ) else {
+            return Err(format!(
+                "{name}: deduction row {} needs thickness, radius, angle and deduction as numbers",
+                i + 1
+            ));
+        };
+        let material = row.get("material").and_then(Value::as_str).unwrap_or("");
+        if !material.is_empty() && !material.eq_ignore_ascii_case(&def.material) {
+            continue;
+        }
+        if (thickness - def.thickness).abs() >= 1e-6 {
+            continue;
+        }
+        let d = BendDeduction {
+            thickness,
+            radius,
+            angle,
+            deduction,
+        };
+        d.validate()
+            .map_err(|e| format!("{name}: deduction row {}: {e}", i + 1))?;
+        out.push(d);
+    }
+    Ok(out)
 }
 
 /// The corners and the height of a plate drawn as a sketch of straight lines.
@@ -525,7 +572,7 @@ pub(crate) fn corner_of(f: &Fields, id: i64, name: &str, eval: &Eval) -> Result<
     let word = word_or(f, "kind", "closed");
     let Some(kind) = CornerKind::parse(&word) else {
         return Err(format!(
-            "{name}: the kind is `closed` or `open`, found `{word}`"
+            "{name}: the corner kind is `closed`, `open` or `overlap`, found `{word}`"
         ));
     };
     let flange = |key: &str| {
@@ -615,7 +662,10 @@ pub(crate) fn tree_of(
                 }
                 let def = def_of(f, name, eval)?;
                 let base = base_of(f, name, sketches)?;
-                tree = Some(Tree::new(def, base).map_err(|e| format!("{name}: {e}"))?);
+                let deductions = deductions_of(f, &def, name)?;
+                let mut t = Tree::new(def, base).map_err(|e| format!("{name}: {e}"))?;
+                t.deductions = deductions;
+                tree = Some(t);
             }
             "sheet_flange" => {
                 let Some(t) = tree.as_mut() else {
@@ -678,6 +728,13 @@ pub(crate) fn tree_of(
                 t.add_cutout(cutout_of(f, id, name, eval)?)
                     .map_err(|e| format!("{name}: {e}"))?;
             }
+            "sheet_cut" => {
+                let Some(t) = tree.as_mut() else {
+                    return Err(needs_base(name, "a sheet cut"));
+                };
+                let cut = super::sheet_cut::cut_of(f, id, name, sketches, t)?;
+                t.add_sheet_cut(cut).map_err(|e| format!("{name}: {e}"))?;
+            }
             "sheet_form" => {
                 let Some(t) = tree.as_mut() else {
                     return Err(needs_base(name, "a form"));
@@ -703,7 +760,9 @@ pub(super) fn build_base(head: &Header, f: &Fields, ctx: &mut BuildContext) -> B
     let eval = |t: &str, w: &str| ctx.evaluate(t, w).map_err(|e| e.0);
     let def = def_of(f, name, &eval).map_err(FeatureError)?;
     let base = base_of(f, name, &ctx.sketches).map_err(FeatureError)?;
-    let tree = Tree::new(def, base).map_err(|e| FeatureError(format!("{name}: {e}")))?;
+    let deductions = deductions_of(f, &def, name).map_err(FeatureError)?;
+    let mut tree = Tree::new(def, base).map_err(|e| FeatureError(format!("{name}: {e}")))?;
+    tree.deductions = deductions;
     let pts: Vec<[f64; 3]> = sf_sheet::ccw(&tree.base.points)
         .iter()
         .map(|p| [p[0], p[1], tree.base.z0])
@@ -717,7 +776,7 @@ pub(super) fn build_base(head: &Header, f: &Fields, ctx: &mut BuildContext) -> B
 
 /// The solid of one flange: the bend (the thickness by the width, swept about the bend axis) and
 /// the leg (a box swept the same way), in the place the layout worked out.
-fn flange_solid(p: &sf_sheet::Placed, t: f64, name: &str) -> Built<Shape> {
+pub(super) fn flange_solid(p: &sf_sheet::Placed, t: f64, name: &str) -> Built<Shape> {
     let [xa, xb] = p.x_range;
     let (axis_z, angle) = match p.direction {
         Direction::Up => (p.radius, p.angle),
@@ -831,6 +890,8 @@ pub(super) fn build_bend(head: &Header, f: &Fields, ctx: &mut BuildContext) -> B
     let name = head.name;
     let eval = |t: &str, w: &str| ctx.evaluate(t, w).map_err(|e| e.0);
     let b = bend_of(f, name, &ctx.sketches, &eval).map_err(FeatureError)?;
+    // what ordinary features took so far is laid flat as the sheet is now
+    ctx.sheet_log.settle();
     let Some(tree) = ctx.sheet.as_mut() else {
         return fail(format!(
             "{name}: a bend needs a sheet-metal base before it (feature.add_sheet_base)"
@@ -844,7 +905,7 @@ pub(super) fn build_bend(head: &Header, f: &Fields, ctx: &mut BuildContext) -> B
     let layout = tree
         .layout()
         .map_err(|e| FeatureError(format!("{name}: {e}")))?;
-    let Some(placed) = layout.placed.last() else {
+    let Some(placed) = layout.placed.iter().find(|p| p.id == head.id) else {
         return fail(format!("{name}: the bend was not placed"));
     };
     let solid = flange_solid(placed, t, name)?;
@@ -874,14 +935,29 @@ pub(super) fn build_bend(head: &Header, f: &Fields, ctx: &mut BuildContext) -> B
         corner(a_old, -1.0, 1.0, z),
     ];
     let face = sf_kernel::polygon_face(&ring).map_err(|e| kernel(name, e))?;
-    let prism = sf_kernel::extrude(&face, [0.0, 0.0, 1.0], t + 2.0).map_err(|e| kernel(name, e))?;
+    let mut prism =
+        sf_kernel::extrude(&face, [0.0, 0.0, 1.0], t + 2.0).map_err(|e| kernel(name, e))?;
+    // the flanges that ride on the bend leave their old place with the strip
+    for p in &cut.riding {
+        let old = flange_solid(p, t, name)?;
+        prism = sf_kernel::combine(&prism, &old, BoolOp::Join).map_err(|e| kernel(name, e))?;
+    }
     let Some(index) = ctx.bodies.iter().position(|b| b.valid()) else {
         return fail(format!("{name}: a bend needs the base plate before it"));
     };
     let cutting = sf_kernel::combine(&ctx.bodies[index].shape, &prism, BoolOp::Cut)
         .map_err(|e| kernel(name, e))?;
     ctx.bodies[index].shape = cutting;
-    ctx.apply(solid, Operation::Join, head.id, "", "")
+    ctx.apply(solid, Operation::Join, head.id, "", "")?;
+    for p in &cut.riding {
+        let Some(now) = layout.placed.iter().find(|q| q.id == p.id) else {
+            return fail(format!("{name}: flange {} was not placed again", p.id));
+        };
+        let again = flange_solid(now, t, name)?;
+        ctx.apply(again, Operation::Join, head.id, "", "")?;
+    }
+    // the holes ordinary features had made in what folded go with it
+    super::sheet_flat::carry(ctx, name, head.id, &cut)
 }
 
 // ------------------------------------------------------------------ contour, corner, cut-out, form
@@ -995,6 +1071,10 @@ pub(super) fn build_corner(head: &Header, f: &Fields, ctx: &mut BuildContext) ->
     }
     if let Some(cut) = layout.corner_reliefs.iter().find(|c| c.corner == head.id) {
         tools.extend(corner_relief_tools(&layout, cut, tree.base.z0, t, name)?);
+    }
+    // an overlapping corner lengthens the legs: the tabs are joined
+    for tab in corner_tabs::tab_solids(&layout, head.id, t, name)? {
+        ctx.apply(tab, Operation::Join, head.id, "", "")?;
     }
     if tools.is_empty() {
         return Ok(());

@@ -33,8 +33,20 @@ use crate::shell::Shell;
 /// The id of the window, for tests.
 pub const WINDOW: &str = "stress_window";
 
+/// How wide the inside of the Stress check window is.
+pub const WIDTH: f32 = 380.0;
+
+/// About how tall the window is when it opens (before it has been measured): where it opens.
+const WINDOW_GUESS: f32 = 560.0;
+
+/// In a room less tall than this the purpose line under the title gives way to the fields.
+const COMPACT_BELOW: f32 = 420.0;
+
 /// What every result is, word for word as the commands say it.
 pub const DISCLAIMER: &str = "Indicative result, not a certification";
+
+/// The hint in the empty Element size field.
+pub const MESH_HINT: &str = "automatic";
 
 /// The kinds of support: what the person reads and the word the command takes.
 pub const SUPPORTS: &[(&str, &str)] = &[("Fixed", "fixed"), ("Pinned", "pinned")];
@@ -431,6 +443,21 @@ pub struct AnalysisUi {
     pub cancelled: bool,
     /// The stage and the fraction the progress bar showed last time, for tests.
     pub progress: Option<(String, f64)>,
+    /// The Frequencies window (wave 6): natural frequencies and mode shapes of the part, held by
+    /// the supports of this setup.
+    pub freq: crate::frequencyui::FrequencyUi,
+    /// The Tolerance Stack window (wave 6).
+    pub stack: crate::stackupui::StackupUi,
+    /// Which window's report the file dialog of an analysis report is for.
+    pub report_for: ReportFor,
+}
+
+/// The window an analysis report (`Purpose::ExportAnalysis`) is saved for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReportFor {
+    #[default]
+    Frequency,
+    Stackup,
 }
 
 impl Default for AnalysisUi {
@@ -465,6 +492,9 @@ impl Default for AnalysisUi {
             cancel_asked: false,
             cancelled: false,
             progress: None,
+            freq: crate::frequencyui::FrequencyUi::default(),
+            stack: crate::stackupui::StackupUi::default(),
+            report_for: ReportFor::Frequency,
         }
     }
 }
@@ -645,7 +675,7 @@ fn button(ui: &mut egui::Ui, label: &str, tip: &str, enabled: bool, why: Option<
 }
 
 impl Shell {
-    fn stress_send(&mut self, name: &str, mut args: Value) {
+    pub(crate) fn stress_send(&mut self, name: &str, mut args: Value) {
         let Some(doc) = self.stress.doc.clone() else {
             return;
         };
@@ -701,6 +731,15 @@ impl Shell {
     pub fn stress_answered(&mut self, name: &str, result: &Value) -> bool {
         if !name.starts_with("analysis.") {
             return false;
+        }
+        // the windows of wave 6
+        if name == "analysis.frequency" {
+            self.frequency_answered(result);
+            return true;
+        }
+        if name == "analysis.stackup" {
+            self.stackup_answered(result);
+            return true;
         }
         let ok = result["ok"] == json!(true);
         let r = &result["result"];
@@ -803,6 +842,56 @@ impl Shell {
         folder
     }
 
+    /// The name Save report of the Frequencies or Tolerance Stack window offers.
+    pub fn analysis_report_name(&self, document: &str) -> String {
+        match self.stress.report_for {
+            ReportFor::Frequency => format!("{document}-frequencies.txt"),
+            ReportFor::Stackup => format!("{document}-tolerance-stack.txt"),
+        }
+    }
+
+    /// The file dialog of the Frequencies or Tolerance Stack window gave a place: the report is
+    /// written there as text.
+    pub fn analysis_report_picked(&mut self, path: &std::path::Path) {
+        let document = self
+            .docs
+            .get(self.active)
+            .map_or_else(|| "(none)".to_owned(), |d| d.title.clone());
+        let (text, what) = match self.stress.report_for {
+            ReportFor::Frequency => (
+                self.stress
+                    .freq
+                    .result
+                    .as_ref()
+                    .map(|r| crate::frequencyui::report_text(r, &document)),
+                "Frequencies",
+            ),
+            ReportFor::Stackup => (
+                self.stress
+                    .stack
+                    .result
+                    .as_ref()
+                    .map(crate::stackupui::report_text),
+                "Tolerance Stack",
+            ),
+        };
+        let Some(text) = text else {
+            self.status = format!("{what}: run it first, then save the report");
+            return;
+        };
+        let shown = path.display().to_string();
+        match std::fs::write(path, text) {
+            Ok(()) => {
+                self.status = format!("{what} report saved: {shown} ({DISCLAIMER})");
+                match self.stress.report_for {
+                    ReportFor::Frequency => self.stress.freq.report = Some(shown),
+                    ReportFor::Stackup => self.stress.stack.report = Some(shown),
+                }
+            }
+            Err(e) => self.status = format!("{what}: the report could not be written: {e}"),
+        }
+    }
+
     /// The file dialog of Save report gave a place: write the report there (the text file and a
     /// PNG beside it).
     pub fn stress_report_picked(&mut self, path: &std::path::Path) {
@@ -820,6 +909,8 @@ impl Shell {
     /// The colour map over the 3D view: each triangle of the body that faces the eye, with the
     /// colour of the safety factor at its corners, and a marker at the weakest place.
     pub fn stress_overlay(&mut self, ui: &mut egui::Ui, rect: Rect, i: usize) {
+        // the mode shape of the Frequencies window is drawn over the view too
+        self.frequency_overlay(ui, rect, i);
         if i != self.active {
             return;
         }
@@ -922,7 +1013,7 @@ impl Shell {
             {
                 let words = max_deflection_label(mm);
                 let square = Rect::from_center_size(p, egui::vec2(11.0, 11.0));
-                let blue = Color32::from_rgb(90, 160, 255);
+                let blue = crate::theme::tokens_of(ui).info;
                 painter.rect_stroke(
                     square,
                     0.0,
@@ -982,9 +1073,31 @@ impl Shell {
         });
     }
 
-    /// The window.
+    /// Whether the part the Stress check window checks is the document in front (and Home is
+    /// not over it).
+    pub fn stress_in_front(&self) -> bool {
+        !self.home
+            && self.stress.doc.is_some()
+            && self.docs.get(self.active).and_then(|d| d.id.clone()) == self.stress.doc
+    }
+
+    /// Close the Stress check window (its Close button, Esc): its words leave the status line.
+    pub fn stress_close(&mut self) {
+        self.stress.open = false;
+        if self.status.starts_with("Stress check:") {
+            self.status.clear();
+        }
+    }
+
+    /// The window. It belongs to its part: while another document (or Home) is in front it is
+    /// not shown (run 3: it stood over other documents and the Drawing saying "The part this
+    /// window checks is not in front"); it comes back as it was when its part is in front again.
     pub fn stress_ui(&mut self, ctx: &egui::Context) {
-        if !self.stress.open {
+        // the windows of wave 6 are drawn with it
+        self.frequency_ui(ctx);
+        self.stackup_ui(ctx);
+        if !self.stress.open || !self.stress_in_front() {
+            self.stress.window_rect = None;
             return;
         }
         let mut close = false;
@@ -998,15 +1111,56 @@ impl Shell {
         let in_front = self.docs.get(self.active).and_then(|d| d.id.clone()) == self.stress.doc;
         let fresh = self.stress.made_for == self.stress_bodies();
         let board = self.live.as_ref().map(|l| l.host.jobs());
-        let window = self.at_view_right(egui::Window::new("Stress check"));
-        let shown = window
-            .id(egui::Id::new(WINDOW))
-            .collapsible(false)
-            .resizable(false)
-            .default_width(380.0)
-            .show(ctx, |ui| {
-                ui.set_width(380.0);
-                let warn = Color32::from_rgb(230, 160, 60);
+        // In the dialog shell: the title with its purpose, the setup and the result in a body
+        // that scrolls when the room is short (two bodies and every option are taller than a
+        // short view), and under it, always in sight, the progress of a running check and the
+        // footer with Run as the one primary (run 3: at 1280x720 Run and Close were reached only
+        // by scrolling).
+        let keep = self.view_window_keep();
+        let opening = self.stress.window_rect.is_none();
+        let guess = self
+            .stress
+            .window_rect
+            .map_or(WINDOW_GUESS, |r| r.height())
+            .min(keep.height());
+        let (window, _) = self.at_view_right_fitting(
+            ctx,
+            egui::Window::new("Stress check"),
+            egui::Id::new(WINDOW),
+            guess,
+            opening,
+        );
+        let window = window.resizable(false).default_width(WIDTH);
+        // the purpose line gives way in a short room (the fields keep it)
+        let purpose = crate::dialogshell::purpose_of("Stress check")
+            .filter(|_| keep.height() >= COMPACT_BELOW);
+        let head = crate::dialogshell::Head::new("Stress check").purpose(purpose);
+        let busy = self.stress.busy;
+        let result_key = self.stress.result.as_ref().map(Value::to_string);
+        let shown = crate::dialogshell::show(ctx, egui::Id::new(WINDOW), window, &head, |ui| {
+            ui.set_width(WIDTH);
+            // what stands under the body: the progress row of a running check, the footer
+            // and the window's margin and edge
+            let line = ui.spacing().interact_size.y;
+            let gap = ui.spacing().item_spacing.y;
+            let below = crate::dialogshell::footer_height(ui)
+                + if busy { line + gap } else { 0.0 }
+                + ui.spacing().window_margin.sum().y
+                + 2.0 * crate::theme::stroke::HAIRLINE
+                + gap;
+            let room =
+                (keep.height() - crate::dialogshell::title_height(ui, purpose.is_some()) - below)
+                    .max(3.0 * line);
+            egui::ScrollArea::vertical()
+                    .id_salt("stress-window-scroll")
+                    .max_height(room)
+                    // (egui gives a new window's inside only the height it measured on its first
+                    // frame; when it does scroll it is the whole room)
+                    .min_scrolled_height(room)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                ui.set_width(WIDTH - ui.spacing().scroll.allocated_width());
+                let warn = crate::theme::tokens_of(ui).warning;
                 let d = ui.label(RichText::new(DISCLAIMER).strong().color(warn));
                 d.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, DISCLAIMER));
                 let word = self
@@ -1024,11 +1178,6 @@ impl Shell {
                 let how = method_words(&word);
                 let l = ui.label(RichText::new(how).weak().small());
                 l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, how));
-                if !in_front {
-                    ui.label(
-                        RichText::new("The part this window checks is not in front.").weak(),
-                    );
-                }
                 ui.separator();
                 let st = &mut self.stress;
                 let setup = st.setup.clone().unwrap_or(Value::Null);
@@ -1155,11 +1304,14 @@ impl Shell {
                             }
                         }
                         if contact_now == "Frictionless" || contact_now == "Friction" {
-                            ui.label("Gap (mm)");
-                            let t = ui.add(
+                            ui.label("Gap");
+                            // (the unit inside the field)
+                            let t = crate::theme::paint::field(
+                                ui,
                                 egui::TextEdit::singleline(&mut st.gap_text)
-                                    .desired_width(40.0)
+                                    .desired_width(40.0 + crate::dialogshell::unit_room(ui, "mm"))
                                     .hint_text("0"),
+                                "mm",
                             );
                             t.widget_info(|| {
                                 WidgetInfo::labeled(WidgetType::TextEdit, true, "Contact gap")
@@ -1184,7 +1336,7 @@ impl Shell {
                                 }
                             }
                             let mut hold = setup["options"]["contact_stabilise"] == json!(true);
-                            let c = ui.checkbox(&mut hold, "Hold sideways");
+                            let c = crate::theme::paint::checkbox(ui, &mut hold, "Hold sideways");
                             c.widget_info(|| {
                                 WidgetInfo::selected(
                                     WidgetType::Checkbox,
@@ -1286,14 +1438,16 @@ impl Shell {
                         },
                     );
                     if !unit.is_empty() {
-                        let t = ui.add(
-                            egui::TextEdit::singleline(&mut st.size).desired_width(70.0),
+                        let t = crate::theme::paint::field(
+                            ui,
+                            egui::TextEdit::singleline(&mut st.size)
+                                .desired_width(70.0 + crate::dialogshell::unit_room(ui, unit)),
+                            unit,
                         );
                         t.widget_info(|| {
                             WidgetInfo::labeled(WidgetType::TextEdit, true, "Load size")
                         });
                         crate::tips::on(t, "stress:Load size", "Load size", None);
-                        ui.label(unit);
                     }
                 });
                 let size = st.size.trim().parse::<f64>().ok().filter(|x| x.is_finite());
@@ -1368,9 +1522,9 @@ impl Shell {
                         });
                         l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &words));
                         let name = format!("Remove {id}");
-                        let x = ui.small_button("x");
-                        x.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
-                        if crate::tips::on(x, "stress:Remove", &name, None).clicked() {
+                        if crate::dialogshell::remove_button_for(ui, &name, "stress:Remove", None)
+                            .clicked()
+                        {
                             send.push(("analysis.remove", json!({"id": id})));
                         }
                     });
@@ -1440,11 +1594,23 @@ impl Shell {
                     });
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Element size (mm)");
-                    let t = ui.add(
+                    ui.label("Element size");
+                    // as wide as its hint "automatic" needs (70 points showed "automa...")
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    let hint_w = ui
+                        .painter()
+                        .layout_no_wrap(MESH_HINT.to_owned(), font, egui::Color32::PLACEHOLDER)
+                        .size()
+                        .x;
+                    let t = crate::theme::paint::field(
+                        ui,
                         egui::TextEdit::singleline(&mut st.mesh_text)
-                            .desired_width(70.0)
-                            .hint_text("automatic"),
+                            .desired_width(
+                                70.0_f32.max(hint_w + crate::theme::space::LG)
+                                    + crate::dialogshell::unit_room(ui, "mm"),
+                            )
+                            .hint_text(MESH_HINT),
+                        "mm",
                     );
                     t.widget_info(|| {
                         WidgetInfo::labeled(WidgetType::TextEdit, true, "Element size")
@@ -1498,105 +1664,38 @@ impl Shell {
                             .color(ui.visuals().warn_fg_color),
                     );
                 }
-                ui.separator();
-                let busy = st.busy;
-                ui.horizontal(|ui| {
-                    let label = if busy { "Checking..." } else { "Run" };
-                    if button(ui, label, "stress:Run", !busy && in_front, None) {
-                        let mut args = json!({"overlay": true});
-                        if let Some(b) = &st.body {
-                            args["body"] = json!(b);
-                        }
-                        if st.all_bodies {
-                            args["all_bodies"] = json!(true);
-                        }
-                        send.push(("analysis.check", args));
-                    }
-                    if button(
-                        ui,
-                        "Save report",
-                        "stress:Save report",
-                        !busy && in_front && st.result.is_some(),
-                        Some("Run the check first."),
-                    ) {
-                        save = true;
-                    }
-                    let c = ui.checkbox(&mut st.show_map, "Show colour map");
-                    let on = st.show_map;
-                    c.widget_info(|| {
-                        WidgetInfo::selected(WidgetType::Checkbox, true, on, "Show colour map")
-                    });
-                    crate::tips::on(c, "stress:Show colour map", "Show colour map", None);
-                    if button(ui, "Close", "stress:Close", true, None) {
-                        close = true;
-                    }
+                let c = crate::theme::paint::checkbox(ui, &mut st.show_map, "Show colour map");
+                let on = st.show_map;
+                c.widget_info(|| {
+                    WidgetInfo::selected(WidgetType::Checkbox, true, on, "Show colour map")
                 });
-                if busy {
-                    // the check runs on the session: its stage and progress are on the job board
-                    let mine = board.as_deref().map(own_jobs).unwrap_or_default();
-                    if st.cancel_asked
-                        && let Some(b) = board.as_deref()
-                    {
-                        for j in mine.iter().filter(|j| !j.cancel_requested) {
-                            b.cancel(j.id);
-                        }
-                    }
-                    let job = mine.first();
-                    let stopping = st.cancel_asked || job.is_some_and(|j| j.cancel_requested);
-                    let (stage, fraction, seconds) = job.map_or(
-                        ("Waiting for the session".to_owned(), 0.0, 0.0),
-                        |j| (j.stage.clone(), j.fraction, j.seconds),
-                    );
-                    st.progress = Some((stage.clone(), fraction));
-                    let words = progress_words(&stage, fraction, seconds, stopping);
-                    ui.horizontal(|ui| {
-                        let bar = ui.add(
-                            egui::ProgressBar::new(fraction as f32)
-                                .text(words.as_str())
-                                .desired_width(280.0)
-                                .animate(job.is_none_or(|j| j.stage_fraction.is_none())),
-                        );
-                        bar.widget_info(|| {
-                            let mut i = WidgetInfo::labeled(
-                                WidgetType::ProgressIndicator,
-                                true,
-                                "Check progress",
-                            );
-                            i.value = Some(fraction);
-                            i
-                        });
-                        crate::tips::on(bar, "stress:Progress", "Check progress", None);
-                        if button(
-                            ui,
-                            "Cancel",
-                            "stress:Cancel",
-                            !stopping,
-                            Some("Already stopping: it stops at the next safe point."),
-                        ) {
-                            st.cancel_asked = true;
-                            if let Some(b) = board.as_deref() {
-                                for j in &mine {
-                                    b.cancel(j.id);
-                                }
-                            }
-                        }
-                    });
-                    // keep the bar moving while the session works
-                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
-                } else if st.cancelled {
+                crate::tips::on(c, "stress:Show colour map", "Show colour map", None);
+                if st.cancelled && !busy {
                     let t = sf_core::progress::CANCELLED_MESSAGE;
                     let l = ui.label(RichText::new(t).color(warn));
                     l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, t));
                 }
                 if let Some(e) = &st.error {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+                    ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                 }
                 if let Some(r) = &st.result {
+                    // a result that has just come is scrolled into sight
+                    let at = ui.cursor();
+                    let seen = egui::Id::new(WINDOW).with("result-seen");
+                    let was: Option<String> = ui.ctx().data(|d| d.get_temp(seen));
+                    if was != result_key {
+                        ui.ctx().data_mut(|d| d.insert_temp(seen, result_key.clone()));
+                        ui.scroll_to_rect(
+                            egui::Rect::from_min_size(at.min, egui::vec2(at.width(), 3.0 * line)),
+                            Some(egui::Align::TOP),
+                        );
+                    }
                     let line = status_line(r);
+                    let k = crate::theme::tokens_of(ui);
                     let colour = match r["status"].as_str() {
-                        Some("ok") => Color32::from_rgb(70, 170, 90),
-                        Some("marginal") => Color32::from_rgb(220, 180, 50),
-                        _ => Color32::from_rgb(220, 80, 70),
+                        Some("ok") => k.success,
+                        Some("marginal") => k.warning,
+                        _ => k.danger,
                     };
                     let l = ui.label(RichText::new(line.as_str()).strong().color(colour));
                     l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &line));
@@ -1676,8 +1775,93 @@ impl Shell {
                     let l = ui.label(RichText::new(t.as_str()).weak().small());
                     l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &t));
                 }
+                    });
+            // pinned under the body: the progress of a running check, then the footer
+            let st = &mut self.stress;
+            if busy {
+                // the check runs on the session: its stage and progress are on the job board
+                let mine = board.as_deref().map(own_jobs).unwrap_or_default();
+                if st.cancel_asked
+                    && let Some(b) = board.as_deref()
+                {
+                    for j in mine.iter().filter(|j| !j.cancel_requested) {
+                        b.cancel(j.id);
+                    }
+                }
+                let job = mine.first();
+                let stopping = st.cancel_asked || job.is_some_and(|j| j.cancel_requested);
+                let (stage, fraction, seconds) = job
+                    .map_or(("Waiting for the session".to_owned(), 0.0, 0.0), |j| {
+                        (j.stage.clone(), j.fraction, j.seconds)
+                    });
+                st.progress = Some((stage.clone(), fraction));
+                let words = progress_words(&stage, fraction, seconds, stopping);
+                ui.horizontal(|ui| {
+                    let bar = ui.add(
+                        egui::ProgressBar::new(fraction as f32)
+                            .text(words.as_str())
+                            .desired_width(280.0)
+                            .animate(job.is_none_or(|j| j.stage_fraction.is_none())),
+                    );
+                    bar.widget_info(|| {
+                        let mut i = WidgetInfo::labeled(
+                            WidgetType::ProgressIndicator,
+                            true,
+                            "Check progress",
+                        );
+                        i.value = Some(fraction);
+                        i
+                    });
+                    crate::tips::on(bar, "stress:Progress", "Check progress", None);
+                    if button(
+                        ui,
+                        "Cancel",
+                        "stress:Cancel",
+                        !stopping,
+                        Some("Already stopping: it stops at the next safe point."),
+                    ) {
+                        st.cancel_asked = true;
+                        if let Some(b) = board.as_deref() {
+                            for j in &mine {
+                                b.cancel(j.id);
+                            }
+                        }
+                    }
+                });
+                // keep the bar moving while the session works
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            crate::dialogshell::footer(ui, None, |ui| {
+                // (laid out from the right: the primary first)
+                let label = if busy { "Checking..." } else { "Run" };
+                let can = !busy && in_front;
+                let r = crate::dialogshell::primary_button(ui, label, can);
+                if crate::tips::on(r, "stress:Run", label, None).clicked() && can {
+                    let mut args = json!({"overlay": true});
+                    if let Some(b) = &st.body {
+                        args["body"] = json!(b);
+                    }
+                    if st.all_bodies {
+                        args["all_bodies"] = json!(true);
+                    }
+                    send.push(("analysis.check", args));
+                }
+                if button(ui, "Close", "stress:Close", true, None) {
+                    close = true;
+                }
+                if button(
+                    ui,
+                    "Save report",
+                    "stress:Save report",
+                    !busy && in_front && st.result.is_some(),
+                    Some("Run the check first."),
+                ) {
+                    save = true;
+                }
             });
-        self.stress.window_rect = shown.map(|r| r.response.rect);
+        });
+        self.stress.window_rect = shown.rect;
         for (name, args) in send {
             self.stress_send(name, args);
         }
@@ -1685,7 +1869,7 @@ impl Shell {
             self.ask_file(crate::files::Purpose::ExportReport);
         }
         if close {
-            self.stress.open = false;
+            self.stress_close();
         }
     }
 }

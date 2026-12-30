@@ -30,6 +30,7 @@ sf-print = { path = "../sf-print" }
 sf-kernel = { path = "../sf-kernel" }
 # update.check / update.install (the only crate with network code is norse-update, under it)
 sf-update = { path = "../sf-update" }
+sf-views = { path = "../sf-views" }
 rmcp = { version = "3.5.1", features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "net", "io-util", "time", "sync", "fs"] }
 serde_json.workspace = true

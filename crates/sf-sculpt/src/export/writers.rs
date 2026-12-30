@@ -151,6 +151,40 @@ pub fn stl_bytes(mesh: &Mesh) -> Result<Vec<u8>, ExportError> {
     Ok(out)
 }
 
+/// Text STL: `solid <name>`, then a `facet normal` with its `outer loop` of three vertices per
+/// triangle, then `endsolid <name>`. Millimetres, as the binary one (STL itself names no unit).
+pub fn stl_ascii(mesh: &Mesh, name: &str) -> Result<String, ExportError> {
+    validate(mesh)?;
+    // the name is one word on the `solid` line
+    let name: String = name
+        .chars()
+        .map(|c| if c.is_ascii_graphic() { c } else { '_' })
+        .collect();
+    let name = if name.is_empty() {
+        "part".to_owned()
+    } else {
+        name
+    };
+    let mut out = String::with_capacity(64 + 260 * mesh.triangles.len());
+    out.push_str(&format!("solid {name}\n"));
+    for t in 0..mesh.triangles.len() {
+        let n = face_normal(mesh, t);
+        out.push_str(&format!(
+            "  facet normal {:e} {:e} {:e}\n    outer loop\n",
+            n[0] as f32, n[1] as f32, n[2] as f32
+        ));
+        for p in mesh.corners(t) {
+            out.push_str(&format!(
+                "      vertex {:e} {:e} {:e}\n",
+                p[0] as f32, p[1] as f32, p[2] as f32
+            ));
+        }
+        out.push_str("    endloop\n  endfacet\n");
+    }
+    out.push_str(&format!("endsolid {name}\n"));
+    Ok(out)
+}
+
 /// 3MF: a ZIP with `[Content_Types].xml`, `_rels/.rels` and `3D/3dmodel.model` (unit
 /// millimetre, one mesh object, one build item).
 pub fn three_mf_bytes(mesh: &Mesh) -> Result<Vec<u8>, ExportError> {

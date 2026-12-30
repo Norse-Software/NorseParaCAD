@@ -36,7 +36,12 @@ fn every_scenario_builds_what_the_python_app_built() {
         let mut want = sc["facts"].clone();
         name_raw_kernel_errors(&mut want, &sc["input"]);
         let got = facts(&built);
+        if let Some(problem) = no_longer_a_wrong_shape(name, &got) {
+            wrong.extend(problem.map(|p| format!("{name}: {p}")));
+            continue;
+        }
         say_why_a_revolve_crossed_its_axis(&mut want, &got);
+        say_where_a_sketch_is_open(&mut want, &got);
         if let Some(d) = first_difference(&got, &want, "facts") {
             wrong.push(format!("{name}: {d}"));
         }
@@ -47,6 +52,49 @@ fn every_scenario_builds_what_the_python_app_built() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// Five scenarios where the reference recorded a wrong shape as built, which is now put right
+/// (`docs/KERNEL-MEASURED.md`): the fifth deliberate difference. A shell with no face open gave
+/// the cavity in place of the wall round it, and a sweep and a loft that enclose nothing gave a
+/// body of volume 0. A shell whose openings are all gone gave the cavity too, and is refused.
+/// These are held to the answers by formula instead. `Some(None)`: as expected.
+fn no_longer_a_wrong_shape(name: &str, got: &serde_json::Value) -> Option<Option<String>> {
+    let ball = |r: f64| 4.0 / 3.0 * std::f64::consts::PI * r * r * r;
+    let errors = got["errors"].as_array().unwrap();
+    let bodies = got["bodies"].as_array().unwrap();
+    let (wall, refused) = match name {
+        "shell_closed" => (Some(24000.0 - 36.0 * 26.0 * 16.0), ""),
+        "shell_a_sphere_open_nowhere" => (Some(ball(10.0) - ball(9.0)), ""),
+        "shell_whose_faces_are_gone" => {
+            // the opening was picked on a box and the body is a ball now: said, not guessed,
+            // and the ball stays as it was
+            let right = errors.len() == 1
+                && errors[0][1]
+                    .as_str()
+                    .unwrap()
+                    .contains("open faces no longer exist")
+                && bodies.len() == 1
+                && (bodies[0]["volume"].as_f64().unwrap() - ball(10.0)).abs() < 1e-6 * ball(10.0);
+            return Some((!right).then(|| format!("{got}")));
+        }
+        "sweep_whole_sketch_as_its_own_path_gives_nothing" => (None, "sweep failed"),
+        "loft_sections_in_one_plane" => (None, "loft failed"),
+        _ => return None,
+    };
+    let right = match wall {
+        Some(want) => {
+            errors.is_empty()
+                && bodies.len() == 1
+                && (bodies[0]["volume"].as_f64().unwrap() - want).abs() < 1e-6 * want
+        }
+        None => {
+            errors.len() == 1
+                && errors[0][1].as_str().unwrap().contains(refused)
+                && bodies.is_empty()
+        }
+    };
+    Some((!right).then(|| format!("{got}")))
 }
 
 /// A kernel failure the old program did not catch reached the user as the kernel's
@@ -88,6 +136,48 @@ fn say_why_a_revolve_crossed_its_axis(want: &mut serde_json::Value, got: &serde_
             .unwrap()
             .contains(": the profile lies on both sides of the axis (");
         if old && new && e[0] == g[0] {
+            e[1] = g[1].clone();
+        }
+    }
+}
+
+/// The old program said only "sketch 'S' has no closed profile". Here the sentence goes on to say
+/// where the sketch is open, ": 2 ends do not meet, 14.1 mm apart at (0, 0)" (`profile.open` in
+/// `docs/STUDY-MODELLING-ERRORS.md`, the P2 error work), so the person knows which gap to close:
+/// the third deliberate difference. The reference's text is swapped for ours only when ours is
+/// that same sentence followed by ": " and the place, for the same feature.
+///
+/// A fourth difference rides on it. When a feature picked a region of a sketch that still exists
+/// but no longer closes anywhere, the old program said "the profiles it used no longer exist -
+/// reselect them". That sends the person to pick again, and there is nothing to pick: the sketch
+/// has to be closed first. Here the feature names the sketch and the gap instead. The swap is made
+/// only when ours is "<the same feature>: sketch '...' has no closed profile: ... at (...)"; a pick
+/// in a sketch that is gone (`a_pick_in_a_sketch_that_is_missing`) still has to say "reselect".
+fn say_where_a_sketch_is_open(want: &mut serde_json::Value, got: &serde_json::Value) {
+    let opens_with_a_gap = |text: &str, sentence: &str| {
+        text.strip_prefix(sentence)
+            .is_some_and(|gap| gap.starts_with(": ") && gap.contains(" at ("))
+    };
+    for (e, g) in want["errors"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(got["errors"].as_array().unwrap())
+    {
+        if e[0] != g[0] {
+            continue;
+        }
+        let (old, new) = (e[1].as_str().unwrap(), g[1].as_str().unwrap());
+        let gap_added = old.ends_with(" has no closed profile") && opens_with_a_gap(new, old);
+        let pick_in_open_sketch = old
+            .strip_suffix(": the profiles it used no longer exist - reselect them")
+            .is_some_and(|feature| {
+                new.strip_prefix(feature)
+                    .and_then(|rest| rest.strip_prefix(": sketch '"))
+                    .and_then(|rest| rest.split_once("' has no closed profile"))
+                    .is_some_and(|(_, gap)| opens_with_a_gap(gap, ""))
+            });
+        if gap_added || pick_in_open_sketch {
             e[1] = g[1].clone();
         }
     }

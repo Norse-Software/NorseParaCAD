@@ -22,6 +22,26 @@ const SIM_WINDOW: &str = "machining-simulate";
 
 /// The large button and the entries under its arrow: label and icon.
 pub const BUTTON: &str = "Machining";
+
+/// The shell round the fields of a machining dialog (the title row with its purpose, the footer,
+/// the margins), about, in points: for where it opens.
+const DIALOG_CHROME: f32 = 150.0;
+
+/// How wide the inside of the Machining window is.
+const WINDOW_WIDTH: f32 = 360.0;
+
+/// How tall the body of a machining window may be before it scrolls: the room it is kept in less
+/// its title row, its footer, its margins and its edge.
+fn body_room(ui: &egui::Ui, keep: Rect, purpose: bool) -> f32 {
+    let sp = ui.spacing();
+    let below = crate::dialogshell::footer_height(ui)
+        + sp.window_margin.sum().y
+        + 2.0 * crate::theme::stroke::HAIRLINE
+        + sp.item_spacing.y;
+    (keep.height() - crate::dialogshell::title_height(ui, purpose) - below)
+        .max(3.0 * sp.interact_size.y)
+}
+
 pub const ENTRIES: [(&str, &str); 13] = [
     ("Machine Setup", "settings"),
     ("Tool Library", "tool"),
@@ -552,6 +572,17 @@ impl Dialog {
         }
     }
 
+    /// The dialog's name without "(change)": the menu entry that opens it.
+    fn base_title(&self) -> &'static str {
+        match &self.what {
+            What::Op(k) => title_of(k),
+            What::Setup => "Machine Setup",
+            What::Tool => "Tool Library",
+            What::Post => "Post Process",
+            What::Sheet => "Sheet G-code",
+        }
+    }
+
     fn title(&self) -> String {
         match &self.what {
             What::Op(k) if self.editing.is_some() => format!("{} (change)", title_of(k)),
@@ -1067,7 +1098,7 @@ impl Shell {
                             "Tool kept in the library: {}",
                             r["saved"].as_str().unwrap_or("")
                         ),
-                        _ => format!("{name}: done"),
+                        _ => crate::actions::command_phrase(name),
                     };
                     self.machine.sim = None;
                     if name != "cam.sheet_export_gcode" {
@@ -1162,141 +1193,167 @@ impl Shell {
         let state = self.machine.state.clone();
         let error = self.machine.error.clone();
         let mut show = !self.machine.hide;
-        self.at_view_bottom_right(egui::Window::new("Machining"))
-            .id(egui::Id::new(WINDOW))
-            .open(&mut open)
-            .collapsible(false)
+        // In the dialog shell: the title with its purpose and the close cross, the setup, the
+        // tools and the operations in a body that scrolls when the room is short, and under it,
+        // always in sight, the footer with Post Process as the one primary (the G-code is what
+        // the window is for).
+        let keep = self.view_window_keep();
+        let purpose = crate::dialogshell::purpose_of(BUTTON).filter(|_| keep.height() >= 420.0);
+        let head = crate::dialogshell::Head::new("Machining")
+            .purpose(purpose)
+            .closable();
+        let win = self
+            .at_view_bottom_right(egui::Window::new("Machining"))
             .resizable(false)
-            .default_width(360.0)
-            .show(ctx, |ui| {
-                ui.set_width(360.0);
-                let Some(s) = state else {
-                    ui.label("Reading the machining...");
-                    return;
-                };
-                let st = &s["setup"];
-                ui.label(format!(
-                    "Work offset G{}, zero at {}; material {}",
-                    st["wcs"],
-                    st["origin"].as_str().unwrap_or(""),
-                    st["material"].as_str().unwrap_or("")
-                ));
-                if let Some(size) = s["stock"]["size"].as_array() {
-                    let n: Vec<String> = size
-                        .iter()
-                        .map(|v| crate::camui::plain_mm(v.as_f64().unwrap_or(0.0)))
-                        .collect();
-                    ui.label(format!("Stock {} mm", n.join(" x ")));
-                }
-                ui.horizontal_wrapped(|ui| {
-                    for (label, key) in [
-                        ("Setup...", "mill:Setup"),
-                        ("Simulate...", "mill:Simulate"),
-                        ("Post Process...", "mill:Post"),
-                    ] {
-                        let b = ui.button(label);
-                        b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
-                        if crate::tips::on(b, key, label, None).clicked() {
-                            buttons.push(label);
-                        }
-                    }
-                });
-                ui.add_space(4.0);
-                ui.label(RichText::new("Tools").weak());
-                let tools = s["tools"].as_array().cloned().unwrap_or_default();
-                if tools.is_empty() {
-                    ui.label("None yet: add one with Tool Library.");
-                }
-                for t in &tools {
+            .default_width(WINDOW_WIDTH);
+        let shown = crate::dialogshell::show(ctx, egui::Id::new(WINDOW), win, &head, |ui| {
+            ui.set_width(WINDOW_WIDTH);
+            let room = body_room(ui, keep, purpose.is_some());
+            egui::ScrollArea::vertical()
+                .id_salt("machining-window-scroll")
+                .max_height(room)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    let Some(s) = state else {
+                        ui.label("Reading the machining...");
+                        return;
+                    };
+                    let st = &s["setup"];
                     ui.label(format!(
-                        "T{} {}: {:.0} rpm, {:.0} mm/min",
-                        t["number"],
-                        t["label"].as_str().unwrap_or(""),
-                        t["speeds"]["rpm"].as_f64().unwrap_or(0.0),
-                        t["speeds"]["feed"].as_f64().unwrap_or(0.0)
+                        "Work offset G{}, zero at {}; material {}",
+                        st["wcs"],
+                        st["origin"].as_str().unwrap_or(""),
+                        st["material"].as_str().unwrap_or("")
                     ));
-                }
-                ui.add_space(4.0);
-                ui.label(RichText::new("Operations").weak());
-                let ops = s["operations"].as_array().cloned().unwrap_or_default();
-                if ops.is_empty() {
-                    ui.label("None yet: pick one under the arrow of Machining.");
-                }
-                for o in &ops {
-                    let name = o["name"].as_str().unwrap_or("").to_owned();
-                    let id = o["id"].as_i64().unwrap_or(0);
-                    let kind = o["kind"].as_str().unwrap_or("").to_owned();
-                    let line = match o["status"].as_str() {
-                        Some("ok") => format!(
-                            "{name} (T{}): {} min",
-                            o["tool"],
-                            crate::camui::plain_mm(o["totals"]["minutes"].as_f64().unwrap_or(0.0))
-                        ),
-                        Some("error") => format!("{name}: {}", o["error"].as_str().unwrap_or("")),
-                        _ => format!("{name}: left out"),
-                    };
-                    let colour = if o["status"] == "error" {
-                        Color32::from_rgb(220, 70, 60)
-                    } else {
-                        ui.visuals().text_color()
-                    };
-                    let l = ui.label(RichText::new(line.clone()).color(colour));
-                    l.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, line.clone()));
-                    for w in o["warnings"].as_array().into_iter().flatten() {
-                        if let Some(w) = w.as_str() {
-                            ui.label(RichText::new(w).color(Color32::from_rgb(200, 140, 30)));
-                        }
+                    if let Some(size) = s["stock"]["size"].as_array() {
+                        let n: Vec<String> = size
+                            .iter()
+                            .map(|v| crate::camui::plain_mm(v.as_f64().unwrap_or(0.0)))
+                            .collect();
+                        ui.label(format!("Stock {} mm", n.join(" x ")));
                     }
-                    ui.horizontal(|ui| {
-                        ui.add_space(12.0);
-                        let label = format!("Edit {name}");
-                        let b = ui.small_button("Edit");
-                        b.widget_info(|| {
-                            WidgetInfo::labeled(WidgetType::Button, true, label.clone())
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("Tools").weak());
+                    let tools = s["tools"].as_array().cloned().unwrap_or_default();
+                    if tools.is_empty() {
+                        ui.label("None yet: add one with Tool Library.");
+                    }
+                    for t in &tools {
+                        ui.label(format!(
+                            "T{} {}: {:.0} rpm, {:.0} mm/min",
+                            t["number"],
+                            t["label"].as_str().unwrap_or(""),
+                            t["speeds"]["rpm"].as_f64().unwrap_or(0.0),
+                            t["speeds"]["feed"].as_f64().unwrap_or(0.0)
+                        ));
+                    }
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("Operations").weak());
+                    let ops = s["operations"].as_array().cloned().unwrap_or_default();
+                    if ops.is_empty() {
+                        ui.label("None yet: pick one under the arrow of Machining.");
+                    }
+                    for o in &ops {
+                        let name = o["name"].as_str().unwrap_or("").to_owned();
+                        let id = o["id"].as_i64().unwrap_or(0);
+                        let kind = o["kind"].as_str().unwrap_or("").to_owned();
+                        let line = match o["status"].as_str() {
+                            Some("ok") => format!(
+                                "{name} (T{}): {} min",
+                                o["tool"],
+                                crate::camui::plain_mm(
+                                    o["totals"]["minutes"].as_f64().unwrap_or(0.0)
+                                )
+                            ),
+                            Some("error") => {
+                                format!("{name}: {}", o["error"].as_str().unwrap_or(""))
+                            }
+                            _ => format!("{name}: left out"),
+                        };
+                        let colour = if o["status"] == "error" {
+                            crate::theme::tokens_of(ui).danger
+                        } else {
+                            ui.visuals().text_color()
+                        };
+                        let l = ui.label(RichText::new(line.clone()).color(colour));
+                        l.widget_info(|| {
+                            WidgetInfo::labeled(WidgetType::Label, true, line.clone())
                         });
-                        if crate::tips::on(b, "mill:Edit", "Edit", None).clicked() {
-                            edit = Some((kind.clone(), id));
+                        for w in o["warnings"].as_array().into_iter().flatten() {
+                            if let Some(w) = w.as_str() {
+                                ui.label(
+                                    RichText::new(w).color(crate::theme::tokens_of(ui).warning),
+                                );
+                            }
                         }
-                        let mut out = o["suppressed"].as_bool().unwrap_or(false);
-                        let label = format!("Leave out {name}");
-                        let c = ui.checkbox(&mut out, "Leave out");
-                        c.widget_info(|| {
-                            WidgetInfo::selected(WidgetType::Checkbox, true, out, label.clone())
+                        ui.horizontal(|ui| {
+                            ui.add_space(12.0);
+                            let label = format!("Edit {name}");
+                            let b = ui.small_button("Edit");
+                            b.widget_info(|| {
+                                WidgetInfo::labeled(WidgetType::Button, true, label.clone())
+                            });
+                            if crate::tips::on(b, "mill:Edit", "Edit", None).clicked() {
+                                edit = Some((kind.clone(), id));
+                            }
+                            let mut out = o["suppressed"].as_bool().unwrap_or(false);
+                            let label = format!("Leave out {name}");
+                            let c = crate::theme::paint::checkbox(ui, &mut out, "Leave out");
+                            c.widget_info(|| {
+                                WidgetInfo::selected(WidgetType::Checkbox, true, out, label.clone())
+                            });
+                            if crate::tips::on(c.clone(), "mill:Leave out", "Leave out", None)
+                                .changed()
+                            {
+                                act = Some((
+                                    "cam.set_operation",
+                                    json!({"operation": id, "suppressed": out}),
+                                ));
+                            }
+                            let label = format!("Remove {name}");
+                            let x = ui.small_button("Remove");
+                            x.widget_info(|| {
+                                WidgetInfo::labeled(WidgetType::Button, true, label.clone())
+                            });
+                            if crate::tips::on(x, "mill:Remove", "Remove", None).clicked() {
+                                act = Some(("cam.remove_operation", json!({"operation": id})));
+                            }
                         });
-                        if crate::tips::on(c.clone(), "mill:Leave out", "Leave out", None).changed()
-                        {
-                            act = Some((
-                                "cam.set_operation",
-                                json!({"operation": id, "suppressed": out}),
-                            ));
-                        }
-                        let label = format!("Remove {name}");
-                        let x = ui.small_button("Remove");
-                        x.widget_info(|| {
-                            WidgetInfo::labeled(WidgetType::Button, true, label.clone())
-                        });
-                        if crate::tips::on(x, "mill:Remove", "Remove", None).clicked() {
-                            act = Some(("cam.remove_operation", json!({"operation": id})));
-                        }
+                    }
+                    ui.add_space(4.0);
+                    let t = &s["totals"];
+                    ui.label(format!(
+                        "Cutting {} mm, rapid {} mm, about {} min",
+                        crate::camui::plain_mm(t["cut_length"].as_f64().unwrap_or(0.0)),
+                        crate::camui::plain_mm(t["rapid_length"].as_f64().unwrap_or(0.0)),
+                        crate::camui::plain_mm(t["minutes"].as_f64().unwrap_or(0.0))
+                    ));
+                    let c = crate::theme::paint::checkbox(ui, &mut show, "Show the toolpath");
+                    c.widget_info(|| {
+                        WidgetInfo::selected(WidgetType::Checkbox, true, show, "Show the toolpath")
                     });
-                }
-                ui.add_space(4.0);
-                let t = &s["totals"];
-                ui.label(format!(
-                    "Cutting {} mm, rapid {} mm, about {} min",
-                    crate::camui::plain_mm(t["cut_length"].as_f64().unwrap_or(0.0)),
-                    crate::camui::plain_mm(t["rapid_length"].as_f64().unwrap_or(0.0)),
-                    crate::camui::plain_mm(t["minutes"].as_f64().unwrap_or(0.0))
-                ));
-                let c = ui.checkbox(&mut show, "Show the toolpath");
-                c.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::Checkbox, true, show, "Show the toolpath")
+                    crate::tips::on(c, "mill:Show the toolpath", "Show the toolpath", None);
+                    if let Some(e) = &error {
+                        ui.colored_label(crate::theme::tokens_of(ui).danger, e);
+                    }
                 });
-                crate::tips::on(c, "mill:Show the toolpath", "Show the toolpath", None);
-                if let Some(e) = &error {
-                    ui.colored_label(Color32::from_rgb(220, 70, 60), e);
+            crate::dialogshell::footer(ui, None, |ui| {
+                // (laid out from the right: the primary first)
+                let b = crate::dialogshell::primary_button(ui, "Post Process...", true);
+                if crate::tips::on(b, "mill:Post", "Post Process...", None).clicked() {
+                    buttons.push("Post Process...");
+                }
+                for (label, key) in [("Simulate...", "mill:Simulate"), ("Setup...", "mill:Setup")] {
+                    let b = crate::dialogshell::secondary_button(ui, label, true);
+                    if crate::tips::on(b, key, label, None).clicked() {
+                        buttons.push(label);
+                    }
                 }
             });
+        });
+        if shown.closed {
+            open = false;
+        }
         self.machine.hide = !show;
         if !open {
             self.machine.open = false;
@@ -1337,6 +1394,7 @@ impl Shell {
 
     fn machine_dialog_ui(&mut self, ctx: &egui::Context) {
         let Some(mut d) = self.machine.dialog.take() else {
+            ctx.data_mut(|m| m.remove::<bool>(egui::Id::new(DIALOG).with("placed")));
             return;
         };
         // where the G-code goes: a name without a folder is put by the document (shown in full)
@@ -1410,253 +1468,310 @@ impl Shell {
         let check = d.args();
         let cuts_down = d.cuts_down();
         let title = d.title();
-        self.at_view_right(egui::Window::new(title))
-            .id(egui::Id::new(DIALOG))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                ui.set_min_width(320.0);
-                for f in &fields {
-                    let tip_key = field_key(&d.what, f.key);
-                    let row = ui.horizontal(|ui| {
-                        ui.label(f.label);
-                        let id = (DIALOG, f.key);
-                        match f.kind {
-                            Fk::Num(_) | Fk::Opt | Fk::Text => {
-                                let mut t = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
-                                // cut down to the faces: where it starts and how deep come from them
-                                let on = !(cuts_down && matches!(f.key, "top" | "depth"));
-                                let r = ui.add_enabled(
-                                    on,
-                                    egui::TextEdit::singleline(&mut t).desired_width(120.0),
-                                );
-                                r.widget_info(|| {
-                                    WidgetInfo::labeled(WidgetType::TextEdit, on, f.label)
-                                });
-                                if r.changed() {
-                                    d.values.insert(f.key.into(), json!(t));
+        let problem = check.as_ref().err().cloned().or(d.error.clone());
+        // In the dialog shell, as Extrude and Fillet: the title with its purpose (the short tip
+        // of its menu entry), the fields with their units inside, the notes, and under them,
+        // always in sight, the footer "Esc cancels  [Save to library] [Cancel] [OK]".
+        let keep = self.view_window_keep();
+        let purpose =
+            crate::dialogshell::purpose_of(d.base_title()).filter(|_| keep.height() >= 420.0);
+        let head = crate::dialogshell::Head::new(&title).purpose(purpose);
+        // it opens where it fits at its tallest (its fields, three lines of notes and the shell
+        // round them), under the view cube when there is room: a window that egui pushes up as
+        // it grows (the preview's notes come a moment later) would move its fields away from
+        // under the pointer
+        let placed = egui::Id::new(DIALOG).with("placed");
+        let opening = ctx.data(|m| m.get_temp::<bool>(placed)) != Some(true);
+        let tallest = {
+            let sp = ctx.global_style().spacing.clone();
+            let line = sp.interact_size.y + sp.item_spacing.y;
+            let text = if matches!(d.what, What::Post | What::Sheet) {
+                230.0
+            } else {
+                0.0
+            };
+            fields.len() as f32 * line + 3.0 * line + text + DIALOG_CHROME
+        };
+        let (win, _) = self.at_view_right_fitting(
+            ctx,
+            egui::Window::new(title.clone()),
+            egui::Id::new(DIALOG),
+            tallest.min(keep.height()),
+            opening,
+        );
+        ctx.data_mut(|m| m.insert_temp(placed, true));
+        let win = win.resizable(false);
+        crate::dialogshell::show(ctx, egui::Id::new(DIALOG), win, &head, |ui| {
+            ui.set_min_width(320.0);
+            let room = body_room(ui, keep, purpose.is_some());
+            egui::ScrollArea::vertical()
+                .id_salt("machining-dialog-scroll")
+                .max_height(room)
+                .auto_shrink([true, true])
+                .show(ui, |ui| {
+                    for f in &fields {
+                        let tip_key = field_key(&d.what, f.key);
+                        let row = ui.horizontal(|ui| {
+                            // the unit goes into the field ("Depth" and "mm" in the box); the name a
+                            // screen reader (and a test) finds the box by stays the whole label
+                            let (shown, unit) = match f.kind {
+                                Fk::Num(_) | Fk::Opt | Fk::Text => {
+                                    crate::featureui::split_unit(f.label)
                                 }
-                            }
-                            Fk::Check(_) => {
-                                let mut b = d
-                                    .values
-                                    .get(f.key)
-                                    .and_then(Value::as_bool)
-                                    .unwrap_or(false);
-                                let r = ui.checkbox(&mut b, "");
-                                r.widget_info(|| {
-                                    WidgetInfo::selected(WidgetType::Checkbox, true, b, f.label)
-                                });
-                                if r.changed() {
-                                    d.values.insert(f.key.into(), json!(b));
+                                _ => (std::borrow::Cow::Borrowed(f.label), ""),
+                            };
+                            ui.label(shown.as_ref());
+                            let id = (DIALOG, f.key);
+                            match f.kind {
+                                Fk::Num(_) | Fk::Opt | Fk::Text => {
+                                    let mut t =
+                                        text_of(d.values.get(f.key).unwrap_or(&Value::Null));
+                                    // cut down to the faces: where it starts and how deep come from them
+                                    let on = !(cuts_down && matches!(f.key, "top" | "depth"));
+                                    let r = ui
+                                        .add_enabled_ui(on, |ui| {
+                                            crate::theme::paint::field(
+                                                ui,
+                                                egui::TextEdit::singleline(&mut t).desired_width(
+                                                    120.0 + crate::dialogshell::unit_room(ui, unit),
+                                                ),
+                                                unit,
+                                            )
+                                        })
+                                        .inner;
+                                    r.widget_info(|| {
+                                        WidgetInfo::labeled(WidgetType::TextEdit, on, f.label)
+                                    });
+                                    if r.changed() {
+                                        d.values.insert(f.key.into(), json!(t));
+                                    }
                                 }
-                            }
-                            Fk::Choice(choices) => {
-                                let now = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
-                                let shown = choices
-                                    .iter()
-                                    .find(|c| c.0 == now)
-                                    .map_or(now.clone(), |c| c.1.to_owned());
-                                crate::featureui::combo(ui, f.label, id, shown, |ui| {
-                                    for (v, l) in choices {
-                                        if ui.selectable_label(now == *v, *l).clicked() {
-                                            d.values.insert(f.key.into(), json!(v));
-                                        }
+                                Fk::Check(_) => {
+                                    let mut b = d
+                                        .values
+                                        .get(f.key)
+                                        .and_then(Value::as_bool)
+                                        .unwrap_or(false);
+                                    let r = crate::theme::paint::checkbox(ui, &mut b, "");
+                                    r.widget_info(|| {
+                                        WidgetInfo::selected(WidgetType::Checkbox, true, b, f.label)
+                                    });
+                                    if r.changed() {
+                                        d.values.insert(f.key.into(), json!(b));
                                     }
-                                });
-                            }
-                            Fk::Origin => {
-                                let now = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
-                                let shown = origins
-                                    .iter()
-                                    .find(|c| c.0 == now)
-                                    .map_or(now.clone(), |c| c.1.clone());
-                                crate::featureui::combo(ui, f.label, id, shown, |ui| {
-                                    for (v, l) in &origins {
-                                        if ui.selectable_label(now == *v, l).clicked() {
-                                            d.values.insert(f.key.into(), json!(v));
-                                        }
-                                    }
-                                });
-                            }
-                            Fk::Library => {
-                                let now = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
-                                let shown = if now.is_empty() {
-                                    "(pick one)".to_owned()
-                                } else {
-                                    now.clone()
-                                };
-                                crate::featureui::combo(ui, f.label, id, shown, |ui| {
-                                    for l in &library {
-                                        if ui.selectable_label(now == *l, l).clicked() {
-                                            d.values.insert(f.key.into(), json!(l));
-                                        }
-                                    }
-                                });
-                            }
-                            Fk::Sketch { optional } => {
-                                let now = d.values.get(f.key).and_then(Value::as_i64);
-                                let shown = now
-                                    .and_then(|id| {
-                                        sketches.iter().find(|s| s.0 == id).map(|s| s.1.clone())
-                                    })
-                                    .unwrap_or_else(|| {
-                                        if optional {
-                                            "The whole stock".into()
-                                        } else {
-                                            "(pick one)".into()
+                                }
+                                Fk::Choice(choices) => {
+                                    let now = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
+                                    let shown = choices
+                                        .iter()
+                                        .find(|c| c.0 == now)
+                                        .map_or(now.clone(), |c| c.1.to_owned());
+                                    crate::featureui::combo(ui, f.label, id, shown, |ui| {
+                                        for (v, l) in choices {
+                                            if ui.selectable_label(now == *v, *l).clicked() {
+                                                d.values.insert(f.key.into(), json!(v));
+                                            }
                                         }
                                     });
-                                crate::featureui::combo(ui, f.label, id, shown, |ui| {
-                                    if optional
-                                        && ui
-                                            .selectable_label(now.is_none(), "The whole stock")
-                                            .clicked()
-                                    {
-                                        d.values.insert(f.key.into(), Value::Null);
+                                }
+                                Fk::Origin => {
+                                    let now = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
+                                    let shown = origins
+                                        .iter()
+                                        .find(|c| c.0 == now)
+                                        .map_or(now.clone(), |c| c.1.clone());
+                                    crate::featureui::combo(ui, f.label, id, shown, |ui| {
+                                        for (v, l) in &origins {
+                                            if ui.selectable_label(now == *v, l).clicked() {
+                                                d.values.insert(f.key.into(), json!(v));
+                                            }
+                                        }
+                                    });
+                                }
+                                Fk::Library => {
+                                    let now = text_of(d.values.get(f.key).unwrap_or(&Value::Null));
+                                    let shown = if now.is_empty() {
+                                        "(pick one)".to_owned()
+                                    } else {
+                                        now.clone()
+                                    };
+                                    crate::featureui::combo(ui, f.label, id, shown, |ui| {
+                                        for l in &library {
+                                            if ui.selectable_label(now == *l, l).clicked() {
+                                                d.values.insert(f.key.into(), json!(l));
+                                            }
+                                        }
+                                    });
+                                }
+                                Fk::Sketch { optional } => {
+                                    let now = d.values.get(f.key).and_then(Value::as_i64);
+                                    let shown = now
+                                        .and_then(|id| {
+                                            sketches.iter().find(|s| s.0 == id).map(|s| s.1.clone())
+                                        })
+                                        .unwrap_or_else(|| {
+                                            if optional {
+                                                "The whole stock".into()
+                                            } else {
+                                                "(pick one)".into()
+                                            }
+                                        });
+                                    crate::featureui::combo(ui, f.label, id, shown, |ui| {
+                                        if optional
+                                            && ui
+                                                .selectable_label(now.is_none(), "The whole stock")
+                                                .clicked()
+                                        {
+                                            d.values.insert(f.key.into(), Value::Null);
+                                        }
+                                        for (sid, n) in &sketches {
+                                            if ui.selectable_label(now == Some(*sid), n).clicked() {
+                                                d.values.insert(f.key.into(), json!(sid));
+                                                // a sketch takes the place of faces
+                                                d.values.insert("faces".into(), json!([]));
+                                                d.values.insert("faces_kept".into(), json!(0));
+                                            }
+                                        }
+                                    });
+                                }
+                                Fk::Faces => {
+                                    let mut picks = d
+                                        .values
+                                        .get("faces")
+                                        .and_then(Value::as_array)
+                                        .cloned()
+                                        .unwrap_or_default();
+                                    let kept = d.kept_faces();
+                                    let n = if picks.is_empty() { kept } else { picks.len() };
+                                    let shown = match n {
+                                        0 => "none picked".to_owned(),
+                                        1 => "1 face picked".to_owned(),
+                                        n => format!("{n} faces picked"),
+                                    };
+                                    let l = ui.label(shown.as_str());
+                                    l.widget_info(|| {
+                                        WidgetInfo::labeled(WidgetType::Label, true, &shown)
+                                    });
+                                    let several = selected_faces.len() > 1;
+                                    let (label, key) = if several {
+                                        ("Add selected faces", "dialog:Add selected face")
+                                    } else {
+                                        ("Add selected face", "dialog:Add selected face")
+                                    };
+                                    let any = !selected_faces.is_empty();
+                                    let b = ui.add_enabled(any, egui::Button::new(label));
+                                    b.widget_info(|| {
+                                        WidgetInfo::labeled(WidgetType::Button, any, label)
+                                    });
+                                    let why =
+                                        (!any).then_some("Select a face in the 3D view first.");
+                                    if crate::tips::on(b, key, label, why).clicked() && any {
+                                        // for the next real-window report: what was sent, and why
+                                        for line in &face_report {
+                                            crate::diagnostics::log(line);
+                                        }
+                                        for p in &selected_faces {
+                                            let pick = json!({"near": p});
+                                            if !picks.contains(&pick) {
+                                                picks.push(pick);
+                                            }
+                                        }
+                                        d.values
+                                            .insert("faces".into(), Value::Array(picks.clone()));
+                                        d.values.insert("faces_kept".into(), json!(0));
+                                        // faces take the place of the sketch
+                                        d.values.insert("sketch".into(), Value::Null);
                                     }
-                                    for (sid, n) in &sketches {
-                                        if ui.selectable_label(now == Some(*sid), n).clicked() {
-                                            d.values.insert(f.key.into(), json!(sid));
-                                            // a sketch takes the place of faces
+                                    if n > 0 {
+                                        let c = ui.button("Clear faces");
+                                        c.widget_info(|| {
+                                            WidgetInfo::labeled(
+                                                WidgetType::Button,
+                                                true,
+                                                "Clear faces",
+                                            )
+                                        });
+                                        if crate::tips::on(
+                                            c,
+                                            "mill:Clear faces",
+                                            "Clear faces",
+                                            None,
+                                        )
+                                        .clicked()
+                                        {
                                             d.values.insert("faces".into(), json!([]));
                                             d.values.insert("faces_kept".into(), json!(0));
                                         }
                                     }
-                                });
-                            }
-                            Fk::Faces => {
-                                let mut picks = d
-                                    .values
-                                    .get("faces")
-                                    .and_then(Value::as_array)
-                                    .cloned()
-                                    .unwrap_or_default();
-                                let kept = d.kept_faces();
-                                let n = if picks.is_empty() { kept } else { picks.len() };
-                                let shown = match n {
-                                    0 => "none picked".to_owned(),
-                                    1 => "1 face picked".to_owned(),
-                                    n => format!("{n} faces picked"),
-                                };
-                                let l = ui.label(shown.as_str());
-                                l.widget_info(|| {
-                                    WidgetInfo::labeled(WidgetType::Label, true, &shown)
-                                });
-                                let several = selected_faces.len() > 1;
-                                let (label, key) = if several {
-                                    ("Add selected faces", "dialog:Add selected face")
-                                } else {
-                                    ("Add selected face", "dialog:Add selected face")
-                                };
-                                let any = !selected_faces.is_empty();
-                                let b = ui.add_enabled(any, egui::Button::new(label));
-                                b.widget_info(|| {
-                                    WidgetInfo::labeled(WidgetType::Button, any, label)
-                                });
-                                let why = (!any).then_some("Select a face in the 3D view first.");
-                                if crate::tips::on(b, key, label, why).clicked() && any {
-                                    // for the next real-window report: what was sent, and why
-                                    for line in &face_report {
-                                        crate::diagnostics::log(line);
-                                    }
-                                    for p in &selected_faces {
-                                        let pick = json!({"near": p});
-                                        if !picks.contains(&pick) {
-                                            picks.push(pick);
-                                        }
-                                    }
-                                    d.values.insert("faces".into(), Value::Array(picks.clone()));
-                                    d.values.insert("faces_kept".into(), json!(0));
-                                    // faces take the place of the sketch
-                                    d.values.insert("sketch".into(), Value::Null);
                                 }
-                                if n > 0 {
-                                    let c = ui.button("Clear faces");
-                                    c.widget_info(|| {
-                                        WidgetInfo::labeled(WidgetType::Button, true, "Clear faces")
+                                Fk::Tool => {
+                                    let now = d.values.get(f.key).and_then(Value::as_i64);
+                                    let shown = now
+                                        .and_then(|n| {
+                                            tools.iter().find(|t| t.0 == n).map(|t| t.1.clone())
+                                        })
+                                        .unwrap_or_else(|| "(add one in Tool Library)".into());
+                                    crate::featureui::combo(ui, f.label, id, shown, |ui| {
+                                        for (n, l) in &tools {
+                                            if ui.selectable_label(now == Some(*n), l).clicked() {
+                                                d.values.insert(f.key.into(), json!(n));
+                                            }
+                                        }
                                     });
-                                    if crate::tips::on(c, "mill:Clear faces", "Clear faces", None)
-                                        .clicked()
-                                    {
-                                        d.values.insert("faces".into(), json!([]));
-                                        d.values.insert("faces_kept".into(), json!(0));
-                                    }
                                 }
                             }
-                            Fk::Tool => {
-                                let now = d.values.get(f.key).and_then(Value::as_i64);
-                                let shown = now
-                                    .and_then(|n| {
-                                        tools.iter().find(|t| t.0 == n).map(|t| t.1.clone())
-                                    })
-                                    .unwrap_or_else(|| "(add one in Tool Library)".into());
-                                crate::featureui::combo(ui, f.label, id, shown, |ui| {
-                                    for (n, l) in &tools {
-                                        if ui.selectable_label(now == Some(*n), l).clicked() {
-                                            d.values.insert(f.key.into(), json!(n));
-                                        }
-                                    }
-                                });
-                            }
-                        }
-                    });
-                    let hover = ui.interact(
-                        row.response.rect,
-                        ui.id().with(&tip_key),
-                        egui::Sense::hover(),
-                    );
-                    crate::tips::on(hover, &tip_key, f.label, None);
-                }
-                if let Some(to) = &post_to {
-                    let shown = format!("Writes to {}", to.display());
-                    let r = ui.label(RichText::new(shown.as_str()).weak());
-                    r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &shown));
-                }
-                if let (What::Post | What::Sheet, Some(text)) = (&d.what, &d.text) {
-                    ui.add_space(4.0);
-                    let head: String = text.lines().take(14).collect::<Vec<_>>().join("\n");
-                    egui::ScrollArea::vertical()
-                        .max_height(180.0)
-                        .show(ui, |ui| {
-                            ui.label(RichText::new(head).monospace().small());
                         });
-                    ui.label(RichText::new(format!("{} lines", text.lines().count())).weak());
-                }
-                ui.add_space(6.0);
-                let problem = check.as_ref().err().cloned().or(d.error.clone());
-                if let Some(e) = &problem {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
-                } else {
-                    for w in &d.warnings {
-                        ui.label(RichText::new(w).color(Color32::from_rgb(200, 140, 30)));
+                        let hover = ui.interact(
+                            row.response.rect,
+                            ui.id().with(&tip_key),
+                            egui::Sense::hover(),
+                        );
+                        crate::tips::on(hover, &tip_key, f.label, None);
                     }
-                }
-                ui.horizontal(|ui| {
-                    let can = check.is_ok() && !d.sent;
-                    let b = ui.add_enabled(can, egui::Button::new("OK"));
-                    b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, can, "OK"));
-                    if crate::tips::on(b, "dialog:OK", "OK", problem.as_deref()).clicked() {
-                        ok = true;
+                    if let Some(to) = &post_to {
+                        let shown = format!("Writes to {}", to.display());
+                        let r = ui.label(RichText::new(shown.as_str()).weak());
+                        r.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &shown));
                     }
-                    let c = ui.button("Cancel");
-                    c.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Cancel"));
-                    if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
-                        cancel = true;
+                    if let (What::Post | What::Sheet, Some(text)) = (&d.what, &d.text) {
+                        ui.add_space(4.0);
+                        let head: String = text.lines().take(14).collect::<Vec<_>>().join("\n");
+                        egui::ScrollArea::vertical()
+                            .max_height(180.0)
+                            .show(ui, |ui| {
+                                ui.label(RichText::new(head).monospace().small());
+                            });
+                        ui.label(RichText::new(format!("{} lines", text.lines().count())).weak());
                     }
-                    if d.what == What::Tool {
-                        let s = ui.button("Save to library");
-                        s.widget_info(|| {
-                            WidgetInfo::labeled(WidgetType::Button, true, "Save to library")
-                        });
-                        if crate::tips::on(s, "mill:Save to library", "Save to library", None)
-                            .clicked()
-                        {
-                            save = true;
+                    ui.add_space(6.0);
+                    if let Some(e) = &problem {
+                        ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
+                    } else {
+                        for w in &d.warnings {
+                            ui.label(RichText::new(w).color(crate::theme::tokens_of(ui).warning));
                         }
                     }
                 });
+            crate::dialogshell::footer(ui, Some(crate::dialogshell::ESC_HINT), |ui| {
+                // (laid out from the right: the primary first)
+                let can = check.is_ok() && !d.sent;
+                let b = crate::dialogshell::primary_button(ui, "OK", can);
+                if crate::tips::on(b, "dialog:OK", "OK", problem.as_deref()).clicked() && can {
+                    ok = true;
+                }
+                let c = crate::dialogshell::secondary_button(ui, "Cancel", true);
+                if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
+                    cancel = true;
+                }
+                if d.what == What::Tool {
+                    let s = crate::dialogshell::secondary_button(ui, "Save to library", true);
+                    if crate::tips::on(s, "mill:Save to library", "Save to library", None).clicked()
+                    {
+                        save = true;
+                    }
+                }
             });
+        });
         if cancel {
             self.machine.preview.clear();
             return;
@@ -1790,116 +1905,140 @@ impl Shell {
                     .filter_map(move |w| w.as_str().map(|w| format!("{name}: {w}")))
             })
             .collect();
-        self.centred(egui::Window::new("Simulate"))
-            .id(egui::Id::new(SIM_WINDOW))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                ui.set_width(340.0);
-                let row = ui.horizontal(|ui| {
-                    ui.label("Cell size (mm)");
-                    let r = ui.add(egui::TextEdit::singleline(&mut cell).desired_width(80.0));
-                    r.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::TextEdit, true, "Cell size (mm)")
+        // In the dialog shell: the title with its purpose and the close cross, the cell size
+        // (its unit inside the field) and the result in a body that scrolls when the room is
+        // short, and under it the footer with Run as the one primary.
+        let keep = self.view_window_keep();
+        let purpose = crate::dialogshell::purpose_of("Simulate").filter(|_| keep.height() >= 420.0);
+        let head = crate::dialogshell::Head::new("Simulate")
+            .purpose(purpose)
+            .closable();
+        let win = self.centred(egui::Window::new("Simulate")).resizable(false);
+        let shown = crate::dialogshell::show(ctx, egui::Id::new(SIM_WINDOW), win, &head, |ui| {
+            ui.set_width(340.0);
+            let room = body_room(ui, keep, purpose.is_some());
+            egui::ScrollArea::vertical()
+                .id_salt("machining-simulate-scroll")
+                .max_height(room)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    let row = ui.horizontal(|ui| {
+                        ui.label("Cell size");
+                        let r = crate::theme::paint::field(
+                            ui,
+                            egui::TextEdit::singleline(&mut cell)
+                                .desired_width(80.0 + crate::dialogshell::unit_room(ui, "mm")),
+                            "mm",
+                        );
+                        r.widget_info(|| {
+                            WidgetInfo::labeled(WidgetType::TextEdit, true, "Cell size (mm)")
+                        });
                     });
+                    let h = ui.interact(
+                        row.response.rect,
+                        ui.id().with("sim-cell"),
+                        egui::Sense::hover(),
+                    );
+                    crate::tips::on(h, "field:mill_sim.cell", "Cell size (mm)", None);
+                    match &sim {
+                        None => {
+                            ui.label(
+                                RichText::new("Press Run to cut the stock with the program.")
+                                    .weak(),
+                            );
+                        }
+                        Some(s) => {
+                            let lines = [
+                                format!(
+                                    "Removed {} of {} mm3",
+                                    crate::camui::plain_mm(
+                                        s["removed_volume"].as_f64().unwrap_or(0.0)
+                                    ),
+                                    crate::camui::plain_mm(
+                                        s["stock_volume"].as_f64().unwrap_or(0.0)
+                                    )
+                                ),
+                                format!(
+                                    "About {} min (cutting {} mm)",
+                                    crate::camui::plain_mm(
+                                        s["totals"]["minutes"].as_f64().unwrap_or(0.0)
+                                    ),
+                                    crate::camui::plain_mm(
+                                        s["totals"]["cut_length"].as_f64().unwrap_or(0.0)
+                                    )
+                                ),
+                            ];
+                            for l in lines {
+                                ui.label(l);
+                            }
+                            let t = crate::theme::tokens_of(ui);
+                            let (bad, good, amber) = (t.danger, t.success, t.warning);
+                            // the warnings of the operations (where a pocket starts), here too: an
+                            // empty result is explained where it is seen
+                            if s["removed_volume"].as_f64().unwrap_or(0.0) <= 0.0 {
+                                ui.colored_label(amber, NOTHING_REMOVED);
+                            }
+                            for w in &op_warnings {
+                                ui.colored_label(amber, w.as_str());
+                            }
+                            let g = s["gouges"].as_u64().unwrap_or(0);
+                            let worst =
+                                crate::camui::plain_mm(s["worst_gouge"].as_f64().unwrap_or(0.0));
+                            if g == 0 {
+                                ui.colored_label(good, "No gouges");
+                            } else if s["model_lacks_cuts"] == json!(true) {
+                                ui.colored_label(amber, MODEL_LACKS_CUTS);
+                                ui.label(
+                                    RichText::new(format!("{g} cells, {worst} mm deep at worst."))
+                                        .weak(),
+                                );
+                            } else {
+                                ui.colored_label(
+                                    bad,
+                                    format!("Gouges in {g} cells, {worst} mm deep at worst"),
+                                );
+                            }
+                            if g > 0 {
+                                ui.label(RichText::new(GOUGE_EXPLAINED).weak());
+                            }
+                            let hc = s["holder_collisions"].as_u64().unwrap_or(0);
+                            let rc = s["rapid_collisions"].as_u64().unwrap_or(0);
+                            if hc > 0 {
+                                ui.colored_label(
+                                    bad,
+                                    format!("The holder hits the stock in {hc} places"),
+                                );
+                            }
+                            if rc > 0 {
+                                ui.colored_label(
+                                    bad,
+                                    format!("Rapid moves go through material in {rc} places"),
+                                );
+                            }
+                            if let Some(t) = &texture {
+                                let size = t.size_vec2();
+                                let k = (320.0 / size.x.max(1.0)).min(200.0 / size.y.max(1.0));
+                                let im = ui.add(egui::Image::new((t.id(), size * k)));
+                                im.widget_info(|| {
+                                    WidgetInfo::labeled(WidgetType::Image, true, "Simulated stock")
+                                });
+                            }
+                        }
+                    }
+                    if let Some(e) = &self.machine.error {
+                        ui.colored_label(crate::theme::tokens_of(ui).danger, e);
+                    }
                 });
-                let h = ui.interact(
-                    row.response.rect,
-                    ui.id().with("sim-cell"),
-                    egui::Sense::hover(),
-                );
-                crate::tips::on(h, "field:mill_sim.cell", "Cell size (mm)", None);
-                let b = ui.button("Run");
-                b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Run"));
+            crate::dialogshell::footer(ui, None, |ui| {
+                let b = crate::dialogshell::primary_button(ui, "Run", true);
                 if crate::tips::on(b, "mill:Run", "Run", None).clicked() {
                     run = true;
                 }
-                match &sim {
-                    None => {
-                        ui.label(
-                            RichText::new("Press Run to cut the stock with the program.").weak(),
-                        );
-                    }
-                    Some(s) => {
-                        let lines = [
-                            format!(
-                                "Removed {} of {} mm3",
-                                crate::camui::plain_mm(s["removed_volume"].as_f64().unwrap_or(0.0)),
-                                crate::camui::plain_mm(s["stock_volume"].as_f64().unwrap_or(0.0))
-                            ),
-                            format!(
-                                "About {} min (cutting {} mm)",
-                                crate::camui::plain_mm(
-                                    s["totals"]["minutes"].as_f64().unwrap_or(0.0)
-                                ),
-                                crate::camui::plain_mm(
-                                    s["totals"]["cut_length"].as_f64().unwrap_or(0.0)
-                                )
-                            ),
-                        ];
-                        for l in lines {
-                            ui.label(l);
-                        }
-                        let bad = Color32::from_rgb(220, 70, 60);
-                        let good = Color32::from_rgb(60, 170, 90);
-                        let amber = Color32::from_rgb(200, 140, 30);
-                        // the warnings of the operations (where a pocket starts), here too: an
-                        // empty result is explained where it is seen
-                        if s["removed_volume"].as_f64().unwrap_or(0.0) <= 0.0 {
-                            ui.colored_label(amber, NOTHING_REMOVED);
-                        }
-                        for w in &op_warnings {
-                            ui.colored_label(amber, w.as_str());
-                        }
-                        let g = s["gouges"].as_u64().unwrap_or(0);
-                        let worst =
-                            crate::camui::plain_mm(s["worst_gouge"].as_f64().unwrap_or(0.0));
-                        if g == 0 {
-                            ui.colored_label(good, "No gouges");
-                        } else if s["model_lacks_cuts"] == json!(true) {
-                            ui.colored_label(amber, MODEL_LACKS_CUTS);
-                            ui.label(
-                                RichText::new(format!("{g} cells, {worst} mm deep at worst."))
-                                    .weak(),
-                            );
-                        } else {
-                            ui.colored_label(
-                                bad,
-                                format!("Gouges in {g} cells, {worst} mm deep at worst"),
-                            );
-                        }
-                        if g > 0 {
-                            ui.label(RichText::new(GOUGE_EXPLAINED).weak());
-                        }
-                        let hc = s["holder_collisions"].as_u64().unwrap_or(0);
-                        let rc = s["rapid_collisions"].as_u64().unwrap_or(0);
-                        if hc > 0 {
-                            ui.colored_label(
-                                bad,
-                                format!("The holder hits the stock in {hc} places"),
-                            );
-                        }
-                        if rc > 0 {
-                            ui.colored_label(
-                                bad,
-                                format!("Rapid moves go through material in {rc} places"),
-                            );
-                        }
-                        if let Some(t) = &texture {
-                            let size = t.size_vec2();
-                            let k = (320.0 / size.x.max(1.0)).min(200.0 / size.y.max(1.0));
-                            let im = ui.add(egui::Image::new((t.id(), size * k)));
-                            im.widget_info(|| {
-                                WidgetInfo::labeled(WidgetType::Image, true, "Simulated stock")
-                            });
-                        }
-                    }
-                }
-                if let Some(e) = &self.machine.error {
-                    ui.colored_label(Color32::from_rgb(220, 70, 60), e);
-                }
             });
+        });
+        if shown.closed {
+            open = false;
+        }
         self.machine.sim_cell = cell;
         if !open {
             self.machine.sim_open = false;
@@ -1927,6 +2066,10 @@ impl Shell {
         let cam = doc.camera;
         let (w, h) = (f64::from(view.width()), f64::from(view.height()));
         let painter = ui.painter_at(view);
+        let (rapid_colour, cut_colour, preview_colour) = {
+            let t = crate::theme::tokens_of(ui);
+            (t.danger, t.info, t.success)
+        };
         let on_view = std::cell::Cell::new(0usize);
         let draw = |runs: &[Run], feed: Color32| {
             for (rapid, pts) in runs {
@@ -1936,7 +2079,7 @@ impl Shell {
                         if *rapid {
                             painter.extend(egui::Shape::dashed_line(
                                 line,
-                                Stroke::new(1.0, Color32::from_rgb(220, 60, 60)),
+                                Stroke::new(1.0, rapid_colour),
                                 5.0,
                                 4.0,
                             ));
@@ -1965,13 +2108,13 @@ impl Shell {
             }
         };
         if !self.machine.hide {
-            draw(&self.machine.paths, Color32::from_rgb(40, 110, 230));
+            draw(&self.machine.paths, cut_colour);
             self.machine
                 .drawn_points
                 .store(on_view.get(), std::sync::atomic::Ordering::Relaxed);
         }
         if self.machine.dialog.is_some() {
-            draw(&self.machine.preview, Color32::from_rgb(40, 190, 90));
+            draw(&self.machine.preview, preview_colour);
         }
     }
 

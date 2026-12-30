@@ -33,12 +33,92 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "Import",
         "Bring in a model from another program.",
-        "Reads a 3D file made in another program (STEP, IGES or BREP) and adds it to your part as a solid. Use it when you get a shape from a supplier or a colleague.",
+        "Reads a 3D file made in another program. STEP, IGES and BREP come in as a solid you can go on working with. STL, 3MF and OBJ come in as a reference mesh: you can look at it, measure it and export it, but not cut or round it.",
+    ),
+    (
+        "Import Mesh",
+        "Bring in an STL, 3MF or OBJ as a reference.",
+        "Shows the mesh in the part as you set its unit, size and place. It is a reference to look at, measure, cut in the section view and export; fillets, cuts and other features cannot use it. The triangles are kept in the part, so the file may be moved or deleted.",
+    ),
+    (
+        "field:mesh.path",
+        "The STL, 3MF or OBJ file to read.",
+        "Once the mesh is in the part only the name of the file is kept here. To read the file again, or another one, type its whole path. A file may have up to two million triangles.",
+    ),
+    (
+        "field:mesh.unit",
+        "What one in the file stands for.",
+        "A 3MF says its unit itself. STL and OBJ do not, and are taken as millimetres. If the mesh comes in 25.4 times too small, the file was made in inches.",
+    ),
+    (
+        "field:mesh.scale",
+        "Make the mesh larger or smaller.",
+        "1 keeps the size the file and the unit give. 2 makes it twice as large in every direction. A number, or a formula with the parameters of the part.",
+    ),
+    (
+        "field:mesh.place",
+        "Where the mesh stands before the shift.",
+        "Keep the place the file gives it, move its middle to the origin, or stand its lowest point on the XY plane. The turns are done first, so a mesh that lies on its side can be turned up and then stood on the plane.",
     ),
     (
         "Export STEP",
-        "Save the part as a STEP file.",
-        "Writes the solid shapes of your part to a STEP file, a common format that most other design programs can read. It will not overwrite a file that is already there unless you say so.",
+        "Save the part or assembly as a STEP file.",
+        "Writes the solid shapes to a STEP file, which most other design programs read. A part keeps its name and colours; an assembly keeps its parts and where each one sits. It will not overwrite a file unless you say so.",
+    ),
+    (
+        "Export STL",
+        "Save the part as an STL or 3MF mesh.",
+        "Writes the part as triangles for a 3D printer or another program. You pick binary or text STL or 3MF, and how fine the triangles are. The status line says how many there are and whether the mesh is closed.",
+    ),
+    (
+        "export:Format",
+        "Which kind of mesh file to write.",
+        "Binary STL is small and read by every slicer. Text STL is the same mesh written as words, for older programs. 3MF also says its unit, millimetres, inside the file.",
+    ),
+    (
+        "export:Quality",
+        "How closely the triangles follow the part.",
+        "Coarse keeps the file small and shows facets on curves. Fine follows round surfaces closely and makes a much larger file. Normal is right for most prints.",
+    ),
+    (
+        "export:Tolerance",
+        "Set how far triangles may stray.",
+        "The largest distance in millimetres between the triangles and the true surface, 0.001 to 5. When given it replaces the quality above. Leave blank to use the quality.",
+    ),
+    (
+        "export:3MF unit",
+        "Choose the unit the 3MF file names.",
+        "The part keeps its size. Only the numbers and the unit word in the file change.",
+    ),
+    (
+        "export:Colour",
+        "Give the 3MF object a colour.",
+        "A colour as #rrggbb, for example #ff8800. Leave blank to write none. STL files cannot hold a colour.",
+    ),
+    (
+        "export:PNG size by",
+        "Choose resolution or width.",
+        "Set the size of the sheet picture by its dots per inch or by its width in pixels.",
+    ),
+    (
+        "export:PNG dpi",
+        "Set the dots per inch of the picture.",
+        "From 25 to 1200. The sheet keeps its true size when printed at this resolution. Blank is 150.",
+    ),
+    (
+        "export:PNG width",
+        "Set the width of the picture.",
+        "The width in pixels. For a sheet 100 to 10000, with the height following. For a part 1 to 2048.",
+    ),
+    (
+        "export:PNG height",
+        "Set the height of the picture.",
+        "The height in pixels of the picture of the part, 1 to 2048. Blank is 600.",
+    ),
+    (
+        "export:Choose file",
+        "Pick where to save the file.",
+        "Opens the file window to choose a folder and a name. The file is written with the choices made here, and nothing is replaced without asking first.",
     ),
     (
         "Export DXF",
@@ -47,8 +127,8 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "Export PNG",
-        "Save a picture of the view.",
-        "Saves what you see in the 3D view as an image file, so you can put it in a report or send it to someone.",
+        "Save a picture of the part or the drawing.",
+        "Saves a picture of the 3D view of a part, or of the drawing sheet in front, as a PNG file. You choose the size first, in pixels, or in dots per inch for a sheet.",
     ),
     (
         "New Drawing",
@@ -249,7 +329,7 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "Bend",
         "Fold a flat sheet about a sketch line.",
-        "Draw one line across the plate in a sketch, parallel to an edge. The strip between the line and that edge folds up or down by the angle you choose. The line stays in the middle of the bend, so the flat length does not change.",
+        "Draw one line across the plate in a sketch, parallel to an edge. The strip between the line and that edge folds up or down by the angle you choose. The line stays in the middle of the bend, so the flat length does not change, and a flange already on that edge moves with the strip.",
     ),
     (
         "Unfold",
@@ -305,7 +385,7 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "Insert",
         "Slide a part into a hole.",
-        "Puts a round part, like a pin or a bolt, into a hole so the two line up along the same centre and end face.",
+        "Pick the circle under a screw's head and the circle at the mouth of a hole. The head lands on the face with the shank in the hole; a pin, a bearing or a countersunk screw goes in flush. Turn it over if you want it the other way.",
     ),
     (
         "Parallel",
@@ -341,6 +421,121 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Drive",
         "Move a constraint or joint step by step.",
         "Steps a distance, an angle or a joint from a start value to an end value and shows the movement. Tick Collision detection to stop where parts first run into each other.",
+    ),
+    (
+        "Motion",
+        "Simulate joints driven over time.",
+        "Drives a joint by a law of time and solves the whole assembly at every step, closed loops included. Shows where a chosen point is and how fast it goes, plays the motion and writes the results as a table.",
+    ),
+    (
+        "motion:Joint to drive",
+        "The joint the law moves.",
+        "Choose a revolute joint (turned, in degrees), a slider (moved, in millimetres) or a cylindrical joint (turned). The other parts follow as their joints allow.",
+    ),
+    (
+        "motion:Law",
+        "How the driven value changes with time.",
+        "Constant rate turns at a steady speed. Harmonic swings back and forth. Ramp goes from one value to another between two times; Smooth ramp does the same and starts and stops gently.",
+    ),
+    (
+        "motion:Start value",
+        "The value at time zero.",
+        "Where the joint stands when the motion starts, in degrees for a turn or millimetres for a slide, counted from where the joint was made.",
+    ),
+    (
+        "motion:Rate (per second)",
+        "How fast the value changes.",
+        "Degrees per second for a turn, millimetres per second for a slide. 360 turns the joint once a second; a negative rate goes the other way.",
+    ),
+    (
+        "motion:Centre",
+        "The middle of the swing.",
+        "The value the joint swings about, in degrees or millimetres.",
+    ),
+    (
+        "motion:Amplitude",
+        "How far it swings either way.",
+        "The largest distance from the centre, in degrees or millimetres.",
+    ),
+    (
+        "motion:Frequency (Hz)",
+        "Swings per second.",
+        "How many whole swings back and forth the joint makes in one second.",
+    ),
+    (
+        "motion:Phase (degrees)",
+        "Where in the swing it starts.",
+        "0 starts at the centre going up; 90 starts at the top of the swing.",
+    ),
+    (
+        "motion:From",
+        "The value at the start of the ramp.",
+        "Where the joint stands before the ramp begins, in degrees or millimetres.",
+    ),
+    (
+        "motion:To",
+        "The value at the end of the ramp.",
+        "Where the joint stands when the ramp is over; it stays there after.",
+    ),
+    (
+        "motion:Start time (s)",
+        "When the ramp begins.",
+        "The time in seconds at which the joint starts to move.",
+    ),
+    (
+        "motion:End time (s)",
+        "When the ramp ends.",
+        "The time in seconds at which the joint has reached its end value.",
+    ),
+    (
+        "motion:Duration (s)",
+        "How long the motion lasts.",
+        "How much time the motion covers, in seconds, counted from time zero.",
+    ),
+    (
+        "motion:Steps",
+        "How many steps to solve.",
+        "The time is cut into this many even steps and the assembly is solved at each. More steps give smoother curves and take longer.",
+    ),
+    (
+        "motion:Component",
+        "The part whose point is followed.",
+        "Choose the component that carries the point you want to know the path and speed of.",
+    ),
+    (
+        "motion:Point",
+        "A point of that part, in its own mm.",
+        "The point is given in the part's own coordinates, as it was drawn. Its position, velocity and speed are worked out at every step.",
+    ),
+    (
+        "motion:Run",
+        "Keep the study and solve it.",
+        "Saves the driver, the time and the point in the assembly, then solves every step. Nothing in the assembly is moved until you press OK.",
+    ),
+    (
+        "motion:Play",
+        "Show the motion from here.",
+        "Shows each step in the view, one after another, from the time on the slider to the end.",
+    ),
+    (
+        "motion:Stop",
+        "Stop playing.",
+        "Stops playing and leaves the view at the step that is shown now.",
+    ),
+    (
+        "motion:Time",
+        "Move to a time in the result.",
+        "Drag to show the assembly at another step; the point's position and speed at that time are shown below.",
+    ),
+    (
+        "motion:CSV file",
+        "Where to write the table.",
+        "A file name in the project folder. The table has the time, every joint's turn or slide and its rate, and the point's position, velocity and speed.",
+    ),
+    (
+        "motion:Export CSV",
+        "Write the results as a table.",
+        "Writes the results to the CSV file, which a spreadsheet can open. An existing file of that name is replaced.",
     ),
     (
         "Conflicts",
@@ -393,9 +588,209 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Gives one placed copy of a sub-assembly a pose of its own: move one of its joints, or put a constraint on a part inside it and its joints follow. Only this copy changes; the sub-assembly file and its other copies stay as they are.",
     ),
     (
+        "Adaptive",
+        "Let the assembly set a size of a placed part.",
+        "Names a parameter of one placed part, such as its length, that the assembly may change. When the constraints cannot be met by moving the parts, the size is solved too, so a plate mated between two walls fills the gap. Only this copy changes; the part file stays as it is.",
+    ),
+    (
+        "field:component:adaptive.occurrence",
+        "The placed part whose size may change.",
+        "Choose a placed part, not a sub-assembly. Only this copy takes the new size; the part file and its other copies keep theirs.",
+    ),
+    (
+        "field:component:adaptive.parameter",
+        "The parameter of the part the assembly may set.",
+        "Type the name of a parameter of the part, for example len. The feature that makes the size must use that parameter. Open the dialog again to add another.",
+    ),
+    (
+        "field:component:adaptive.least",
+        "The smallest value the size may take.",
+        "The solve does not go below this value. If the constraints need less, the part stops here and the constraints are marked as not met. Leave it blank for no limit.",
+    ),
+    (
+        "field:component:adaptive.most",
+        "The largest value the size may take.",
+        "The solve does not go above this value. If the constraints need more, the part stops here and the constraints are marked as not met. Leave it blank for no limit.",
+    ),
+    (
+        "assembly menu Edit constraint",
+        "Change this constraint in its dialog.",
+        "Opens the dialog of the constraint with its faces, edges and value filled in. Change what you need and press OK; the view shows the result first. A double click on the row does the same.",
+    ),
+    (
+        "assembly menu Suppress constraint",
+        "Leave this constraint out, or put it back.",
+        "A suppressed constraint stays in the list, grey, but no longer holds the parts, so they can be moved freely. Put it back and the parts go where it puts them again. Undo takes the change back.",
+    ),
+    (
+        "assembly menu Delete constraint",
+        "Delete this constraint.",
+        "Takes the constraint out of the assembly. The parts stay where they are and can move again. Undo brings the constraint back.",
+    ),
+    (
         "bom:Structured",
         "Show the parts list level by level.",
         "Lists each sub-assembly with the parts inside it under it, numbered 1, 1.1, 1.1.1, and how many of each its parent holds.",
+    ),
+    (
+        "bom:Parts only",
+        "List every part once, with its total.",
+        "Leaves the sub-assemblies out and lists each part once, with how many there are in the whole assembly, counted through every level. A purchased sub-assembly counts as one part.",
+    ),
+    (
+        "bom:Columns",
+        "Choose which columns the list shows.",
+        "Ticks a column on or off: the level, the kind, the masses and every property the parts have. Export CSV writes the columns that are shown.",
+    ),
+    (
+        "bom:Column",
+        "Show or leave out this column.",
+        "Ticked, the column is in the list and in the CSV file; unticked, it is left out of both.",
+    ),
+    (
+        "bom:Sort",
+        "Sort the list by this column.",
+        "Click once to sort from smallest to largest, again for the other way. In the structured list the rows of a sub-assembly stay under it and are sorted among themselves.",
+    ),
+    (
+        "bom:Type",
+        "How this component counts in the list.",
+        "Normal is listed. Phantom is not listed, but what it holds is. Reference is never listed, and purchased is one line whose inside is not opened. The choice is saved in the assembly.",
+    ),
+    (
+        "bom:File",
+        "The name of the CSV file to write.",
+        "The file is written in the project folder. The ending .csv is added when it is missing, and a file of the same name is replaced.",
+    ),
+    (
+        "bom:Semicolons",
+        "Use semicolons and decimal commas.",
+        "Separates the fields with semicolons and writes numbers with a decimal comma, which spreadsheets set to such a language read correctly.",
+    ),
+    (
+        "bom:Export CSV",
+        "Write the list to a CSV file.",
+        "Writes the list as it is shown (view, sort and columns) to the file named beside it, for a spreadsheet or an order system.",
+    ),
+    (
+        "Visual Style",
+        "Choose how faces and edges are drawn.",
+        "Opens the Visual Style window: shaded, with edges, hidden edges dashed, wireframe, hidden lines removed, x-ray or outline. It only changes how the view looks, not the model.",
+    ),
+    (
+        "section:Plane axis",
+        "The axis this cutting plane is square to.",
+        "Picks whether this plane cuts across X, Y or Z. It moves to the middle of the model along the new axis.",
+    ),
+    (
+        "section:Remove plane",
+        "Take this cutting plane away.",
+        "Removes this plane from the section. The first plane stays; turn the cut off above to show the whole model again.",
+    ),
+    (
+        "section:Plane position",
+        "Where this plane cuts, along its axis.",
+        "Drag to move this cutting plane through the model. The number is the position in millimetres along the axis.",
+    ),
+    (
+        "section:Keep its smaller side",
+        "Keep the side with smaller coordinates.",
+        "When ticked this plane keeps what is below it along its axis and takes away the rest. Untick it to keep the other side.",
+    ),
+    (
+        "section:Add plane",
+        "Cut with one more plane, up to four.",
+        "Adds a cutting plane across the next axis, through the middle of the model. Two planes with Cut only where all planes cut give a quarter cut.",
+    ),
+    (
+        "section:Cut only where all planes cut",
+        "Take away only what every plane takes.",
+        "Ticked, material goes only where all planes cut it: two planes take a quarter out, three an eighth. Unticked, each plane cuts away its own side.",
+    ),
+    (
+        "section:Cut faces",
+        "How the faces of the cut are drawn.",
+        "Open shows the inside through the cut. Filled paints the cut faces in a darker colour of the body. Hatched adds lines at 45 degrees, as on a drawing.",
+    ),
+    (
+        "section:Leave whole",
+        "Leave the selected body or component uncut.",
+        "The selected body or component is drawn whole while the rest stays cut, for a shaft in a cut housing. Click again to cut it as well.",
+    ),
+    (
+        "style:Shaded",
+        "Lit faces with no edges.",
+        "Draws the faces lit and coloured, without the edge lines. The same as turning Show edges off.",
+    ),
+    (
+        "style:Shaded with edges",
+        "Lit faces with their edges drawn over.",
+        "Draws the faces lit and coloured with the edges as thin lines. This is the usual view.",
+    ),
+    (
+        "style:Shaded, hidden edges dashed",
+        "Lit faces, and hidden edges dashed.",
+        "Draws the faces and edges, and the edges behind the faces as faint dashed lines, so holes and pockets at the back can be seen.",
+    ),
+    (
+        "style:Wireframe",
+        "Only the edges, all of them.",
+        "Draws every edge as a solid line and no faces, so the edges at the back show as plainly as the front ones.",
+    ),
+    (
+        "style:Wireframe, hidden dashed",
+        "Only the edges; hidden ones dashed.",
+        "Draws no faces. Edges in front are solid lines and edges behind the model are faint dashes, as on a drawing.",
+    ),
+    (
+        "style:Hidden lines removed",
+        "Only the edges you can see.",
+        "Draws the edges in front and leaves out every edge the model hides. The faces are not drawn, but they still hide what is behind them.",
+    ),
+    (
+        "style:X-ray",
+        "See through the model.",
+        "Draws the faces faint and every edge on top, so the inside of the model can be seen. Set how faint with X-ray faces below.",
+    ),
+    (
+        "style:Outline",
+        "Lit faces with only the outline.",
+        "Draws the faces lit and only the outline of each body, where its surface turns away from you. The other edges are left out.",
+    ),
+    (
+        "style:Outline over any style",
+        "Draw the outline of every body as well.",
+        "Adds the outline of each body, where its surface turns away from you, in a dark line over any style.",
+    ),
+    (
+        "style:X-ray faces",
+        "How solid the faces look in X-ray.",
+        "Moves the faces of the X-ray style from very faint to solid. It only counts while X-ray is chosen.",
+    ),
+    (
+        "section:Keep in the assembly",
+        "Save this cut with the assembly.",
+        "Keeps the cut in the assembly's file, so it is shown again when the assembly is opened and is used by pictures an agent draws. With nothing cut, the button forgets the kept cut.",
+    ),
+    (
+        "menu:Hide component",
+        "Hide the component, or show it again.",
+        "Hides the component in the assembly itself, so it stays hidden after saving and Undo brings it back. It is still counted in the bill of materials.",
+    ),
+    (
+        "menu:Isolate (saved)",
+        "Show only this component, saved in the file.",
+        "Hides every other component in the assembly's file. Choose it again, or Show all components, to give back exactly what was seen before.",
+    ),
+    (
+        "menu:See-through",
+        "Make the component see-through, or solid.",
+        "Draws the component faint so you can see what is behind and inside it. The choice is saved with the assembly; picking and measuring are not changed.",
+    ),
+    (
+        "menu:Show all components",
+        "Show every hidden component again.",
+        "Shows every component the assembly keeps hidden and ends an isolation. See-through components stay see-through.",
     ),
     (
         "Patch",
@@ -434,13 +829,93 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "params:Part Family",
-        "Make a table of sizes of this part.",
-        "Opens the table of variants of the part: each row is a named size, each column a parameter. Activate a row and the part takes its values; an assembly can place each copy as its own variant.",
+        "Make a table of variants of this part.",
+        "Opens the table of variants of the part. Each row is a named variant; the columns are sizes, features that are on or off, and the material. Activate a row and the part takes its values; an assembly can place each copy as its own variant.",
+    ),
+    (
+        "params:Assembly Variants",
+        "Make variants that leave parts out.",
+        "Opens the table of variants of the assembly. Each row is a named variant, each column a component with a tick when it is there. Activate a row to see it; another assembly can place each copy of this one as its own variant.",
     ),
     (
         "Variant",
-        "Choose which size of a part this copy is.",
-        "Places this copy of a part as one variant of its family table, for example the wide one. Only this copy changes; the part file stays as it is.",
+        "Choose which variant of a part this copy is.",
+        "Places this copy of a part or sub-assembly as one variant of its family table, for example the wide one or the one without holes. Only this copy changes; the file stays as it is.",
+    ),
+    (
+        "Bolt",
+        "Bolt, washers and nut for a hole, with the right length.",
+        "Click a hole in the assembly. The parts it goes through are measured, and a bolt, washers and nut are taken from the catalogue: the size that fits the hole and the shortest standard length. A threaded hole gets a bolt without a nut. The window says later when a plate has changed and the bolt no longer fits.",
+    ),
+    (
+        "bolt:Bolt",
+        "The kind of bolt or screw.",
+        "Automatic takes a hexagon head bolt with thread to the head, or a socket head cap screw where the head must go down in a counterbore. Choose a kind to use that one. A kind whose head does not fit is refused with the reason.",
+    ),
+    (
+        "bolt:Size",
+        "The thread size, M6 for example.",
+        "Automatic takes the size whose clearance hole (ISO 273) is nearest to the hole, or the size of the thread in a threaded hole. The list has every size that goes in the hole; one that is small for it is used with a warning.",
+    ),
+    (
+        "bolt:Length",
+        "The length of the bolt under its head.",
+        "Automatic takes the shortest length that is made and gives enough thread out of the nut, or enough held in a threaded hole. The list has the longer ones that also fit. A length chosen here is kept while it fits.",
+    ),
+    (
+        "bolt:Head washer",
+        "The washer under the head.",
+        "Automatic puts a plain washer (ISO 7089) under the head where there is room for it, and none in a counterbore that is too narrow. The bolt is made longer by the thickness of the washer.",
+    ),
+    (
+        "bolt:Nut washer",
+        "The washer under the nut.",
+        "Automatic puts a plain washer (ISO 7089) under the nut where there is room for it. The bolt is made longer by the thickness of the washer.",
+    ),
+    (
+        "bolt:Nut",
+        "The kind of nut.",
+        "Automatic takes an ordinary hexagon nut (ISO 4032). A thin nut or a locking nut has another height, and the length of the bolt follows it.",
+    ),
+    (
+        "bolt:Thread out of nut",
+        "How many pitches of thread stand out of the nut.",
+        "The least number of pitches of the thread that must stand out beyond the nut. Left empty it is 2, which is a rule of thumb and not a value from a standard. A larger number can make the bolt one length longer.",
+    ),
+    (
+        "bolt:Thread held",
+        "How deep the bolt is held in a threaded hole.",
+        "The least length held in the thread, counted in diameters of the bolt. Left empty it goes by the material: 1 in steel, 1.5 in cast iron and brass, 2 in aluminium and plastics. These are rules of thumb, not a strength calculation.",
+    ),
+    (
+        "bolt:Every hole like it",
+        "Also bolt the other holes of the same size.",
+        "Takes every other hole of the same part that is as wide, as deep and parallel to the one you clicked. Holes that cannot take a bolt are left out, and the window says why. Holes in other places can be added with Ctrl and a click.",
+    ),
+    (
+        "bolt:Head at the other end",
+        "Turn the bolt round.",
+        "Puts the head where the nut was. Without it the head goes to the end whose edge you clicked, or to the side of the part you clicked. A bolt into a threaded hole has only one way in.",
+    ),
+    (
+        "bolt:Numbers",
+        "Every measure used, and how far it is checked.",
+        "Lists the hole, the thickness clamped, the washers, the nut and the length, each with where it comes from: the model, or a table of a standard. The word in brackets says how far that table has been checked; unverified means nobody has compared it with the standard yet.",
+    ),
+    (
+        "bolt:Change",
+        "Use another bolt, washer or nut here.",
+        "Loads this connection in the window, so that you can choose another kind, size, length, washer or nut, or turn it round. The same parts are changed and their constraints are kept. Press OK to keep it.",
+    ),
+    (
+        "bolt:Update",
+        "Give it the size and length it needs now.",
+        "Measures the hole again and changes the bolt, washers and nut to what the parts need now. The same components stay in the assembly with their constraints. Undo takes it back in one step.",
+    ),
+    (
+        "bolt:Update all",
+        "Put every connection that no longer fits right.",
+        "Measures the holes again and changes every connection that no longer fits. Those that cannot be put right stay as they are and are named. Undo takes it all back in one step.",
     ),
     (
         "Change Size",
@@ -638,9 +1113,49 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Takes this column out of the table, so the variants no longer set this parameter. The parameter stays in the part.",
     ),
     (
+        "family:Remove feature",
+        "Stop turning this on and off.",
+        "Takes this column of ticks out of the table, so the variants no longer turn it on or off. The feature or component stays as it is now.",
+    ),
+    (
+        "family:Remove material",
+        "Let every variant keep the part's material.",
+        "Takes the material column out of the table. The part keeps the material it has now, whichever variant is active.",
+    ),
+    (
+        "family:Add column",
+        "Add a parameter the variants differ in.",
+        "Choose a parameter of the part. It becomes a column where each variant has its own number or expression, and starts with the value the part has now.",
+    ),
+    (
+        "family:Add feature",
+        "Let variants turn a feature on and off.",
+        "Choose a feature of the part, for example a hole. It becomes a column with a tick for each variant: ticked, the variant has it; not ticked, it is built without it. A feature that is built on it must be off too.",
+    ),
+    (
+        "family:Add component",
+        "Let variants leave a component out.",
+        "Choose a component of the assembly. It becomes a column with a tick for each variant: ticked, the component is there; not ticked, it is left out of the picture, the parts list and the mass.",
+    ),
+    (
+        "family:Add material",
+        "Give each variant its own material.",
+        "Adds a column with the material of each variant, starting with the one the part has now. The mass and the parts list follow the material of the variant.",
+    ),
+    (
+        "family:On",
+        "Ticked: this variant has it.",
+        "Ticked, the feature or component is in this variant. Not ticked, the variant is built without it. Nothing is deleted: activate another variant and it is back.",
+    ),
+    (
+        "family:Material",
+        "What this variant is made of.",
+        "Choose from the library of materials. The density of the material gives the mass of this variant, and the parts list shows its name.",
+    ),
+    (
         "family:Activate",
         "Make this variant the active one.",
-        "Writes this row's values into the part's parameters at once, and the part is rebuilt in that size. The table is kept as it is shown.",
+        "Writes this row into the part or assembly at once: its sizes, what is on and off, and its material. The table is kept as it is shown.",
     ),
     (
         "Pattern",
@@ -710,7 +1225,7 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "Interference",
         "Find parts that collide.",
-        "Checks whether any parts in the assembly overlap each other. Parts cannot really be in the same place, so an overlap shows a mistake in the design.",
+        "Checks whether any parts in the assembly overlap each other. Parts cannot really be in the same place, so an overlap shows a mistake in the design. A screw in its nut or tapped hole is no mistake: it is listed apart, with the thread named.",
     ),
     (
         "Bill of Materials",
@@ -720,8 +1235,43 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     // ---- inspect
     (
         "Measure",
-        "Measure between two points.",
-        "Click two points on the model and the program tells you the distance between them. Press Escape to stop measuring.",
+        "Measure corners, edges and faces.",
+        "Click a corner, an edge or a face and the Measure window shows its length, radius or area. Click a second one to add the distance and the angle between them, also between two parts. Turn on Add up for a loop of edges or a set of faces. Values are in the document's units; Escape stops.",
+    ),
+    (
+        "measure:Copy",
+        "Copy this value.",
+        "Puts the value, with its unit, on the clipboard, so you can paste it into a dimension, a parameter or a note.",
+    ),
+    (
+        "measure:Units",
+        "The unit lengths are shown in.",
+        "Millimetres, centimetres, metres, inches or feet, kept in the document. It changes only how lengths and areas are written in the Measure window and on the label in the view; the model and the sizes of its features stay as they are.",
+    ),
+    (
+        "measure:Angles",
+        "The unit angles are shown in.",
+        "Degrees, radians or gradians (400 to a full turn), kept in the document. It changes only how angles are written in the Measure window and on the label in the view; the model stays as it is.",
+    ),
+    (
+        "measure:Sum",
+        "Add up many picks.",
+        "Every click adds a pick instead of starting again after two. Edges give their total length and say whether they join end to end and close into a loop (a gap of 0 means they do). Faces give their total area. Corners give the length of the path through them in the order you clicked.",
+    ),
+    (
+        "measure:CopyAll",
+        "Copy every value.",
+        "Puts all the values of the window on the clipboard, one per line with its name and unit, so you can paste them into a note or a spreadsheet.",
+    ),
+    (
+        "measure:Default",
+        "Use these units for new documents.",
+        "Makes the length and angle units chosen above the ones every new document starts with, and keeps them for the next time the program starts. Documents already open and files you open keep their own.",
+    ),
+    (
+        "measure:Clear",
+        "Forget the picks and start again.",
+        "Takes away what you have picked so far, so the next click starts a new measurement. The tool stays on.",
     ),
     (
         "Section Analysis",
@@ -810,8 +1360,23 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "Mass Properties",
-        "Show how heavy the part is.",
-        "Tells you the volume, the weight and the centre of mass of the part, using the material you picked.",
+        "Show mass, centre of mass and inertia.",
+        "Opens a window with the weight, volume, area, centre of mass and inertia of the part or assembly, each part weighed by its own material. It says so when a part has no material.",
+    ),
+    (
+        "mass:Copy",
+        "Copy all of it as text.",
+        "Puts the whole list of figures in the clipboard as plain text, so you can paste it into a mail or a document.",
+    ),
+    (
+        "mass:Close",
+        "Close this window.",
+        "Closes the Mass Properties window. Nothing in the model changes.",
+    ),
+    (
+        "mass:Selected",
+        "Weigh only what is selected.",
+        "Shows the figures for the components you have selected in the view or the list, not for the whole assembly.",
     ),
     (
         "Material",
@@ -985,6 +1550,201 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Opens a window with a grid of boxes. Write the headings and the cells, and add rows or columns as you need them. The table goes in the corner of the sheet.",
     ),
     (
+        "Leader Note",
+        "Write a note on a leader with formatted text.",
+        "Click the point the leader points at, then any bends, then where the text goes, and press Enter. A window takes the words with bold, italic, underline, sizes, powers, fractions and signs, and how the leader ends.",
+    ),
+    (
+        "Import Table",
+        "Make a table from CSV text or a file.",
+        "Opens a window where you paste comma-separated text or name a CSV file. Each line becomes a row and the first line can be the headings. The table goes in the corner of the sheet with its columns as wide as their words.",
+    ),
+    (
+        "Edit Table",
+        "Change the cells and size of a table.",
+        "Opens a window on a table that is on the sheet. Change its words, add or remove rows and columns, set the column widths and heights, or replace it all from CSV text. Each change is one undo step.",
+    ),
+    (
+        "tableedit:Table",
+        "Choose which table to change.",
+        "The tables of the sheet in front, by kind and number.",
+    ),
+    (
+        "tableedit:Cell",
+        "Type the words of this cell.",
+        "The words are put on the sheet when you leave the box or press Enter. A heading cell names its column.",
+    ),
+    (
+        "tableedit:Width",
+        "Set how wide this column is.",
+        "The width of the column in millimetres. It is put on the sheet when you leave the box.",
+    ),
+    (
+        "tableedit:Add row",
+        "Add an empty row at the end.",
+        "A new row with empty cells goes under the last one.",
+    ),
+    (
+        "tableedit:Remove row",
+        "Take this row away.",
+        "The row and its words leave the table. Undo brings it back.",
+    ),
+    (
+        "tableedit:Add column",
+        "Add an empty column at the right.",
+        "A new column with empty cells. Its width fits its heading.",
+    ),
+    (
+        "tableedit:Remove column",
+        "Take this column away.",
+        "The column and its cells leave the table. A table keeps at least one column.",
+    ),
+    (
+        "tableedit:Heading row",
+        "Show the column names as a row.",
+        "When off the column names are not drawn, but they are kept.",
+    ),
+    (
+        "tableedit:Row height",
+        "Set how tall each row is.",
+        "The height of a row in millimetres, the same for all rows.",
+    ),
+    (
+        "tableedit:Text height",
+        "Set the height of the letters.",
+        "The height of a capital in the cells, in millimetres.",
+    ),
+    (
+        "tableedit:Fit widths",
+        "Make each column fit its words.",
+        "Sets every column as wide as its longest cell at the present text height.",
+    ),
+    (
+        "tableedit:Title",
+        "Change the title row of the table.",
+        "A row across the top that holds this text. Leave it blank for no title.",
+    ),
+    (
+        "tableedit:CSV text",
+        "Paste CSV text to replace the table.",
+        "Each line is a row and commas, semicolons or tabs separate the cells. The first line is the headings when the heading row is on.",
+    ),
+    (
+        "tableedit:File",
+        "Or name a CSV file in the project.",
+        "A path to a file of comma-separated text, used instead of pasted text.",
+    ),
+    (
+        "tableedit:Replace",
+        "Replace headings and rows from CSV.",
+        "The table keeps its place, title and heights. Its column widths are fitted to the new words.",
+    ),
+    (
+        "tableedit:Close",
+        "Close the window.",
+        "Closes the window. The changes made so far stay on the sheet, and each one can be undone one by one.",
+    ),
+    (
+        "notes:Bold",
+        "Make the selected words bold.",
+        "Puts bold tags round the words you have selected in the box. With nothing selected it puts in a pair of tags and leaves the cursor between them.",
+    ),
+    (
+        "notes:Italic",
+        "Lean the selected words.",
+        "Puts italic tags round the words you have selected. The letters lean to the right on the sheet and in the files.",
+    ),
+    (
+        "notes:Underline",
+        "Underline the selected words.",
+        "Puts underline tags round the words you have selected. The line is drawn a little under the letters.",
+    ),
+    (
+        "notes:Larger text",
+        "Set the selected words in another size.",
+        "Puts a size tag round the selected words. The number in the tag is the height of a capital in millimetres, and you can change it by hand.",
+    ),
+    (
+        "notes:Superscript",
+        "Raise the selected words.",
+        "Puts raise tags round the selected words, for powers and tolerances. They are set smaller and higher than the line.",
+    ),
+    (
+        "notes:Subscript",
+        "Lower the selected words.",
+        "Puts lower tags round the selected words, as in the 2 of H2O. They are set smaller and lower than the line.",
+    ),
+    (
+        "notes:Fraction",
+        "Stack a fraction.",
+        "Puts fraction tags round the selected words. Write the top, a slash and the bottom, as in 1/2, and it is drawn with the top over a bar over the bottom.",
+    ),
+    (
+        "notes:Diameter sign",
+        "Write a diameter sign.",
+        "Puts the code for the diameter sign into the words, after the selection. It is drawn as the sign on the sheet.",
+    ),
+    (
+        "notes:Degree sign",
+        "Write a degree sign.",
+        "Puts the code for the degree sign into the words, after the selection. It is drawn as the sign on the sheet.",
+    ),
+    (
+        "notes:Plus-minus sign",
+        "Write a plus-minus sign.",
+        "Puts the code for the plus-minus sign into the words, after the selection. It is drawn as the sign on the sheet.",
+    ),
+    (
+        "notes:Words",
+        "Write the words of the note.",
+        "Type the text. Tags in angle brackets give the format, a backslash and n starts a new line, and a name in curly brackets is a field filled in from the properties.",
+    ),
+    (
+        "notes:Field",
+        "Put in a value from the properties.",
+        "Choose a field such as the title, the scale or the material. It is written in curly brackets and replaced by its value each time the sheet is drawn, so the note follows the drawing.",
+    ),
+    (
+        "notes:Leader end",
+        "Choose what the leader ends in.",
+        "An arrow, a filled dot or nothing at the tip of the leader. The clicks between the first and the last make bends in the line.",
+    ),
+    (
+        "notes:Text height",
+        "Set the height of the letters.",
+        "The height of a capital in millimetres. Leave it blank to use the height of the text style of the drawing.",
+    ),
+    (
+        "table:Title",
+        "Give the table a title row.",
+        "A row across the top of the table that holds this text. Leave it blank for no title.",
+    ),
+    (
+        "table:CSV text",
+        "Paste the comma-separated text.",
+        "Each line is a row and commas, semicolons or tabs separate the cells. Quote a cell to put a comma or a line break inside it.",
+    ),
+    (
+        "table:File",
+        "Read the text from a file.",
+        "Give the name of a CSV file in the project folder. Use this or the pasted text, not both.",
+    ),
+    (
+        "table:Header row",
+        "Use the first row as the headings.",
+        "With it on the first line gives the column names and is drawn as a heading row. With it off the columns are called Column 1, Column 2 and so on and no heading is shown.",
+    ),
+    (
+        "table:Row height",
+        "Set the height of each row.",
+        "The height of every row in millimetres. Leave it blank for 7 millimetres.",
+    ),
+    (
+        "table:Text height",
+        "Set the height of the letters.",
+        "The height of a capital in the cells, in millimetres. Leave it blank for 3 millimetres.",
+    ),
+    (
         "drawing:Finish",
         "Make the dimensions now.",
         "Uses the points you have clicked so far. The first click is the origin and the others are the points to measure. Pressing Enter on the sheet does the same.",
@@ -1003,6 +1763,36 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "drawing:Fit",
         "Write the fit class.",
         "A letter and a grade such as H7 for a hole or g6 for a shaft. It is written after the value. With From fit chosen, the tolerance numbers are worked out from it and from the size of the dimension.",
+    ),
+    (
+        "drawing:Update the views",
+        "Draw the views again from the model.",
+        "The part or assembly changed after the views were drawn. This draws every view that is out of date again, so the sheet shows the model as it is now.",
+    ),
+    (
+        "drawing:Tie again",
+        "Tie this note to the model again.",
+        "What the note was made on is gone from the model, or was never known. Press this and click what the note is about on its view: the circle, the chamfer, or the points it measures between. It then reads its value from there and follows the model again.",
+    ),
+    (
+        "drawing:Keep as it stands",
+        "Say that it is right as it stands.",
+        "Takes the warning off and leaves the note, line or table where it is, with the words it has. It is then not tied to the model, so it is marked again the next time the model changes.",
+    ),
+    (
+        "drawing:Stop the tool",
+        "Stop placing with this tool.",
+        "Ends the tool you are using on the sheet and forgets the clicks it has so far. Pressing Escape does the same.",
+    ),
+    (
+        "drawing:Add a sheet",
+        "Add a new sheet to the drawing.",
+        "Adds an empty sheet after the others, with its own frame and title block. Remove it again with the cross beside it in the list.",
+    ),
+    (
+        "drawing:Standard views",
+        "Place the main view and the views beside it.",
+        "Opens a window where you choose the part or assembly and the side the main view looks from. The views beside it are put on the sheet lined up with it.",
     ),
     (
         "drawing:Move table",
@@ -1175,7 +1965,17 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Make the program smaller.",
         "Makes the buttons and text of the whole program smaller.",
     ),
+    (
+        "What is this?",
+        "Click a control to learn what it does.",
+        "Turns on the help mode: the pointer becomes a question mark, and a click on any button or field shows its long explanation instead of pressing it. Press Esc, this button or Shift+F1 to leave the mode.",
+    ),
     // ---- the sketch
+    (
+        "sketch:Driving dimension",
+        "Ticked: the number moves the drawing.",
+        "Ticked, the dimension drives: its number or formula decides the size. Unticked, it is a reference dimension: shown in brackets, it only reports what is drawn. A formula is kept and comes back when you tick it again.",
+    ),
     (
         "sketch:Select",
         "Pick and move things.",
@@ -1424,67 +2224,67 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "sketch:Coincident",
         "Put two points in the same place.",
-        "Select two points, then press this button to join them so they always stay together.",
+        "Select two points, then press this button to join them so they always stay together. Or press the button first and click the two points. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Horizontal",
         "Make a line level.",
-        "Select a line, then press this button to keep it perfectly level (left to right).",
+        "Select a line, then press this button to keep it perfectly level (left to right). Or press the button first and click the line. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Vertical",
         "Make a line upright.",
-        "Select a line, then press this button to keep it perfectly upright (up and down).",
+        "Select a line, then press this button to keep it perfectly upright (up and down). Or press the button first and click the line. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Parallel",
         "Make two lines run side by side.",
-        "Select two lines, then press this button to keep them pointing in exactly the same direction.",
+        "Select two lines, then press this button to keep them pointing in exactly the same direction. Or press the button first and click the two lines. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Perpendicular",
         "Make two lines meet at a right angle.",
-        "Select two lines, then press this button to keep them at exactly 90 degrees to each other.",
+        "Select two lines, then press this button to keep them at exactly 90 degrees to each other. Or press the button first and click the two lines. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Equal",
         "Make two things the same size.",
-        "Select two lines, or two circles, then press this button so they always have the same length or the same radius.",
+        "Select two lines, or two circles, then press this button so they always have the same length or the same radius. Or press the button first and click the two of them. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Tangent",
         "Make a line or curve touch a circle smoothly.",
-        "Select a line and a circle (or two circles), then press this button so they touch along a smooth join without a corner.",
+        "Select a line and a circle (or two circles), then press this button so they touch along a smooth join without a corner. Or press the button first and click the two of them. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Concentric",
         "Give two circles the same centre.",
-        "Select two circles or arcs, then press this button so they share one centre point.",
+        "Select two circles or arcs, then press this button so they share one centre point. Or press the button first and click the two circles or arcs. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Collinear",
         "Put two lines on one straight line.",
-        "Select two lines, then press this button so they lie along the same straight line.",
+        "Select two lines, then press this button so they lie along the same straight line. Or press the button first and click the two lines. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Point on curve",
         "Keep a point on a line or circle.",
-        "Select a point and a line or circle, then press this button so the point always stays on it.",
+        "Select a point and a line or circle, then press this button so the point always stays on it. Or press the button first and click the point and the line or circle. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Midpoint",
         "Put a point in the middle of a line.",
-        "Select a point and a line, then press this button so the point sits exactly halfway along the line.",
+        "Select a point and a line, then press this button so the point sits exactly halfway along the line. Or press the button first and click the point and the line. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Symmetric",
         "Mirror two points across a line.",
-        "Select two points and a line, then press this button so the two points are mirror images of each other across the line.",
+        "Select two points and a line, then press this button so the two points are mirror images of each other across the line. Or press the button first and click the two points and the line. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Fix",
         "Lock something in place.",
-        "Select points or lines, then press this button so they cannot move. Use it to anchor the sketch.",
+        "Select points or lines, then press this button so they cannot move. Use it to anchor the sketch. Or press the button first and click what to lock. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Dimension",
@@ -1494,7 +2294,7 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "sketch:Diameter",
         "Set the width of a circle.",
-        "Select a circle or an arc, then press this button and type how wide it should be, measured straight across.",
+        "Select a circle or an arc, then press this button and type how wide it should be, measured straight across. Or press the button first and click the circle or arc. The button stays pressed in for the next ones; Esc leaves it.",
     ),
     (
         "sketch:Angle",
@@ -1537,6 +2337,11 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "When this is switched on (the button looks pressed in), new lines and circles are guides: they help you to draw but do not become part of the shape that is made into a solid.",
     ),
     (
+        "sketch:Show formulas",
+        "Show dimensions as number, or number and formula.",
+        "When this is on, a dimension that follows a formula reads like 30 = outer_radius*0.6. Switch it off to see only the numbers in a crowded sketch; the formulas are kept.",
+    ),
+    (
         "sketch:Auto-constrain",
         "Make nearly level lines level.",
         "When this is switched on, a line you draw that is almost level or almost upright is made exactly level or upright for you.",
@@ -1549,7 +2354,7 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "sketch:Free colour",
         "Colour what can still move.",
-        "When this is on, curves and points that are not yet fully held by dimensions and constraints are drawn in violet, and those that are held in the normal colour. It only changes colours. Switch it off to draw everything in one colour. The choice is kept for the next sketch and after a restart.",
+        "When this is on, curves and points that can still move are violet and held ones are in the normal colour; a key beside the badge says which is which. Switch it off to draw everything in one colour, except what conflicting or repeated constraints hold: that stays red. The choice is kept for the next sketch, also after a restart.",
     ),
     (
         "sketch:Show grid",
@@ -1601,6 +2406,562 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "video:Film size",
         "Choose the size of the film.",
         "Same as the pictures keeps the size of the frames. Another size keeps the shape of the pictures and fills the rest with black bars, so nothing is stretched. Pick 1080 x 1920 for a film held upright, like a phone.",
+    ),
+    (
+        "video:Film preset",
+        "Fill in the film choices from a preset.",
+        "Sets the format, encoder kind, quality, size and frames a second in one go: ready ones for the web, a phone, a GIF or an archive, and the ones you saved. A preset that asks for the graphics card uses it when it works here, and the processor otherwise. Sound and file name stay as they are.",
+    ),
+    (
+        "video:Preset name",
+        "The name to save the film choices under.",
+        "Type a name, set the choices below as you want them, and press Save preset. The same name again replaces the saved preset. Names of the ready-made presets cannot be used.",
+    ),
+    (
+        "video:Save preset",
+        "Save the film choices as a preset.",
+        "Keeps the format, encoder kind, quality, size and frames a second under the name you typed, in a file beside your settings. It is there the next time you open the program.",
+    ),
+    (
+        "video:Delete preset",
+        "Delete the saved preset in use.",
+        "Takes away the preset you saved and have chosen. The ready-made presets cannot be deleted, so this is grey for them.",
+    ),
+    (
+        "video:Publish",
+        "Open the publishing window.",
+        "Opens a window to make a thumbnail with a title, choose a publishing preset and write a description with chapters, all as files beside the film. Nothing is uploaded.",
+    ),
+    (
+        "video:Edit film",
+        "Open the film editor.",
+        "Opens a window to cut and join films, add a logo, text or subtitles, mix in sound and correct the colour, and make one new film of it. The film you made here can be put in at once.",
+    ),
+    // ---- the film editor
+    (
+        "edit:Tab",
+        "Show this part of the film editor.",
+        "The editor has four parts: Clips (what is in the film and in what order), Overlays (logo, text, subtitles, watermark), Sound and colour, and Make (check and render). Nothing is lost when you change part.",
+    ),
+    (
+        "edit:Track row",
+        "Choose this track.",
+        "The main track holds the clips one after the other. Each layer is laid on top of the tracks under it, at the times you give, for a picture in a corner or a second view.",
+    ),
+    (
+        "edit:Add track",
+        "Add a layer on top.",
+        "Makes a new track that lies over the main track. Put clips on it and say in which corner it sits, how big it is and how solid.",
+    ),
+    (
+        "edit:Remove track",
+        "Remove the chosen layer.",
+        "Takes the layer and its clips out of the film. The main track cannot be removed. The files themselves are not touched.",
+    ),
+    (
+        "edit:Clip row",
+        "Choose this clip.",
+        "The clip is shown below, where you can change its trim, volume, colour and how it joins the clip before. After Check film each row says where in the film it lies.",
+    ),
+    (
+        "edit:Clip file",
+        "The video or picture to add.",
+        "Type the full path of a video (mp4, mkv, webm, mov) or a picture (png, jpg). A picture is shown for as long as its trim end says. Then press Add clip.",
+    ),
+    (
+        "edit:Add clip",
+        "Put this file on the chosen track.",
+        "Adds the file after the last clip of the chosen track. Nothing is read until you press Check film or Render film.",
+    ),
+    (
+        "edit:Use last film",
+        "Add the film just made in the Render window.",
+        "Puts the film you made last in the Render window on the chosen track, so you can cut it, add a logo or a title, or join it to another.",
+    ),
+    (
+        "edit:Clip earlier",
+        "Move the clip one place earlier.",
+        "Swaps the clip with the one before it on the track. Transitions follow their place, so check them afterwards.",
+    ),
+    (
+        "edit:Clip later",
+        "Move the clip one place later.",
+        "Swaps the clip with the one after it on the track. Transitions follow their place, so check them afterwards.",
+    ),
+    (
+        "edit:Remove clip",
+        "Take the clip out of the film.",
+        "Removes the chosen clip from the track. The file on disk stays where it is.",
+    ),
+    (
+        "edit:Clip path",
+        "The file of this clip.",
+        "You can change the path here. The new file is read when you press Check film.",
+    ),
+    (
+        "edit:Clip volume",
+        "How loud the clip's own sound is.",
+        "1 is as recorded, 0.5 half as loud, 0 silent, and up to 10 louder. The track volume and the sound files are mixed with it.",
+    ),
+    (
+        "edit:Trim start",
+        "Seconds into the file where the clip starts.",
+        "Leave empty to start at the beginning. The part before this time is not used.",
+    ),
+    (
+        "edit:Trim end",
+        "Seconds into the file where the clip ends.",
+        "Leave empty to use the file to its end. For a picture this is how long it is shown.",
+    ),
+    (
+        "edit:Transition",
+        "How this clip joins the one before it.",
+        "Cut goes straight over. Crossfade blends the two. Fade through black goes dark and comes up on the new clip. The clips overlap for the length you give, so the film gets shorter.",
+    ),
+    (
+        "edit:Transition length",
+        "Seconds the two clips overlap.",
+        "Not used by Cut. A length longer than either clip is refused when you press Check film.",
+    ),
+    (
+        "edit:Clip start",
+        "Seconds of the film where a layer clip starts.",
+        "Layers are placed in time by this number. Leave empty to start right after the clip before it on the layer.",
+    ),
+    (
+        "edit:Clip brightness",
+        "Lighter or darker, -1 to 1.",
+        "0 changes nothing. This is for this clip only. The whole film has its own under Sound and colour.",
+    ),
+    (
+        "edit:Clip contrast",
+        "Spread between light and dark, 0 to 3.",
+        "1 changes nothing, higher is harder, lower is flatter. This is for this clip only.",
+    ),
+    (
+        "edit:Clip saturation",
+        "Strength of the colours, 0 to 3.",
+        "1 changes nothing, 0 is grey, higher is stronger. This is for this clip only.",
+    ),
+    (
+        "edit:Split time",
+        "Seconds of the film where to cut.",
+        "Type the time and press Split: the clip that is playing then becomes two clips with a cut between them. It falls on a picture of the film.",
+    ),
+    (
+        "edit:Split",
+        "Cut the clip at this time.",
+        "Cuts the clip of the chosen track that runs at the time you typed into two. Both halves keep the same file. It is refused inside a transition.",
+    ),
+    (
+        "edit:Track corner",
+        "Where a layer sits on the picture.",
+        "A corner or the centre. Together with the size and opacity this makes a picture in picture.",
+    ),
+    (
+        "edit:Track size",
+        "Width of the layer as a share of the film.",
+        "From 0.05 to 1: 0.3 is a third of the width, 1 fills the whole picture.",
+    ),
+    (
+        "edit:Track opacity",
+        "How solid the layer is, 0 to 1.",
+        "1 is solid, 0.5 lets half of what is under it show through.",
+    ),
+    (
+        "edit:Track volume",
+        "How loud the whole track is.",
+        "1 is as it is, from 0 to 10. It multiplies the volume of each clip.",
+    ),
+    (
+        "edit:Mute track",
+        "Leave out the sound of this track.",
+        "The pictures stay and the sound of its clips is not used. Sound files from the Sound part are not changed.",
+    ),
+    (
+        "edit:Overlay kind",
+        "What to draw on the film.",
+        "A logo (a picture in a corner), a text band, subtitle lines, or a faint watermark over everything. Pick one and press Add overlay.",
+    ),
+    (
+        "edit:Add overlay",
+        "Add this kind of overlay.",
+        "Adds the overlay to the list below, drawn last, in the order of the list. Fill in its fields afterwards.",
+    ),
+    (
+        "edit:Remove overlay",
+        "Remove the chosen overlay.",
+        "Takes it off the film. The picture file stays on disk.",
+    ),
+    (
+        "edit:Overlay row",
+        "Choose this overlay.",
+        "The fields of the chosen overlay show below, where you can change what it says, where it sits and when it is shown.",
+    ),
+    (
+        "edit:Overlay file",
+        "The picture file of the overlay.",
+        "A png (with see-through parts) or jpg. Type the full path.",
+    ),
+    (
+        "edit:Overlay text",
+        "The words of the overlay.",
+        "For a text band the line shown in the band, for a watermark the word drawn faintly over the film.",
+    ),
+    (
+        "edit:Overlay corner",
+        "Where the picture sits.",
+        "One of the four corners or the centre of the picture. The margin from the edges is the usual small one.",
+    ),
+    (
+        "edit:Overlay band",
+        "Put the band at the bottom.",
+        "Ticked: the band is at the bottom of the film. Unticked: at the top.",
+    ),
+    (
+        "edit:Overlay size",
+        "Size as a share of the film, left empty for the usual.",
+        "For a logo the width (0.01 to 1, usually 0.15), for a text band the height (0.02 to 0.5, usually 0.12).",
+    ),
+    (
+        "edit:Overlay opacity",
+        "How solid it is, 0 to 1.",
+        "Left empty it uses the usual: solid for a logo, a faint 0.3 for a watermark, 0.6 for the band.",
+    ),
+    (
+        "edit:Overlay from",
+        "Seconds of the film when it appears.",
+        "Leave it empty to show the overlay from the very start of the film. Type seconds to let it appear later.",
+    ),
+    (
+        "edit:Overlay to",
+        "Seconds of the film when it goes.",
+        "Leave it empty to show the overlay to the very end of the film. Type seconds to let it go earlier.",
+    ),
+    (
+        "edit:Subtitle lines",
+        "Words and when they show.",
+        "One line each: the start second, the end second and then the words, for example 1 3.5 Hello there. They are drawn near the bottom of the film.",
+    ),
+    (
+        "edit:Sound file",
+        "A sound file to mix in.",
+        "Music or speech: wav, flac, mp3, aac, ogg or opus. Type the full path and press Add sound. It is cut to the length of the film.",
+    ),
+    (
+        "edit:Add sound",
+        "Add the sound file.",
+        "Adds it to the mix. Set its volume, where it starts and the fades below.",
+    ),
+    (
+        "edit:Remove sound",
+        "Remove the chosen sound.",
+        "Takes the chosen sound out of the mix of the film. The sound file itself stays on the disk where it was.",
+    ),
+    (
+        "edit:Sound row",
+        "Choose this sound.",
+        "The volume, the start time and the fades of the chosen sound show below, where you can change them.",
+    ),
+    (
+        "edit:Sound volume",
+        "How loud the sound is.",
+        "1 is as it is, 0.5 half as loud, up to 10. It is mixed with the sound of the clips.",
+    ),
+    (
+        "edit:Sound offset",
+        "Seconds of the film where the sound starts.",
+        "Zero starts the sound together with the film. A larger number lets it come in later, for example after a title.",
+    ),
+    (
+        "edit:Sound fade in",
+        "Seconds of fade in at the start of the sound.",
+        "Zero means no fade. A number of seconds lets the sound rise slowly from silence at its start.",
+    ),
+    (
+        "edit:Sound fade out",
+        "Seconds of fade out that end at the end of the film.",
+        "Zero means no fade. A number of seconds lets the sound fall away to silence, ending at the end of the film.",
+    ),
+    (
+        "edit:Film brightness",
+        "Lighter or darker, -1 to 1, for the whole film.",
+        "0 changes nothing. It is done after the clips are put together and before the overlays, so a logo keeps its colours.",
+    ),
+    (
+        "edit:Film contrast",
+        "Light and dark spread, 0 to 3, for the whole film.",
+        "One changes nothing. Higher makes light and dark stronger, lower makes the film flatter. It is for the whole film.",
+    ),
+    (
+        "edit:Film saturation",
+        "Colour strength, 0 to 3, for the whole film.",
+        "One changes nothing, zero makes the whole film grey, and higher makes the colours stronger. It is for the whole film.",
+    ),
+    (
+        "edit:Film file",
+        "Where the edited film is saved.",
+        "A name inside the project folder. The ending (mp4, mkv, webm or mov) decides the container. Left empty it is called edited, next to the document.",
+    ),
+    (
+        "edit:Replace film",
+        "Replace the film if it is there.",
+        "When off, nothing is written if a file of that name exists, so a film is not lost by mistake.",
+    ),
+    (
+        "edit:Check film",
+        "See how long the film becomes, without making it.",
+        "Reads the files, works out where each clip lies and how long the film is, and shows it in the strip above. Nothing is written.",
+    ),
+    (
+        "edit:Render film",
+        "Make the edited film.",
+        "Joins the clips, draws the overlays, mixes the sound and writes the film, with the format, quality and size chosen in the Render window. The graphics card is used when it works.",
+    ),
+    (
+        "edit:Cancel film",
+        "Stop making the film.",
+        "Stops the encoder and throws away the half-made film.",
+    ),
+    (
+        "edit:Close",
+        "Close the film editor.",
+        "Your choices stay in the window until you close the program.",
+    ),
+    (
+        "pub:Film file",
+        "The film the thumbnail and description belong to.",
+        "Left empty it is the film you made last in the Render window. The files made here are put next to it: a thumbnail, a description and a small file that remembers the choices.",
+    ),
+    (
+        "pub:Preset",
+        "Choose what a video site asks for.",
+        "Each preset gives a size, frames a second, an encoder and the bitrates the large sites recommend, for example 1080p at 30, a tall phone film, a square post or an archive copy.",
+    ),
+    (
+        "pub:Keep preset",
+        "Remember this preset for the film.",
+        "Writes the preset into the small file beside the film. It does not change the Render window until you press Use in Render window.",
+    ),
+    (
+        "pub:Use preset",
+        "Put the preset in the Render window.",
+        "Sets the size, frames a second, format and encoder of the film part of the Render window to those of the preset. Then press Make film there.",
+    ),
+    (
+        "pub:Source",
+        "Where the thumbnail picture comes from.",
+        "A folder of rendered frames (the busiest one is picked), a picture file, or one moment of a film. Frames are the best choice for a film made from an animation.",
+    ),
+    (
+        "pub:Source path",
+        "The folder, picture or film to use.",
+        "Left empty it is the frames folder of the Render window, or the film itself. Type the path of a picture file when you chose Picture file.",
+    ),
+    (
+        "pub:Source time",
+        "Seconds into the film to take the picture from.",
+        "Used when the picture comes from a film. Pick a moment where the part is seen well.",
+    ),
+    (
+        "pub:Title",
+        "The large words on the thumbnail.",
+        "Short words read best. The text is placed inside a safe margin and gets a dark or light plate behind it when the picture is too busy to read it.",
+    ),
+    (
+        "pub:Subtitle",
+        "A smaller line under the title.",
+        "Optional. Leave empty for a thumbnail with only a title.",
+    ),
+    (
+        "pub:Text place",
+        "Where the words sit on the picture.",
+        "At the bottom, in the centre or at the top. The words stay clear of the edges.",
+    ),
+    (
+        "pub:Fit",
+        "How the picture fills the thumbnail.",
+        "Fill cuts the edges evenly so the whole thumbnail is covered. Whole picture keeps everything and adds black bars.",
+    ),
+    (
+        "pub:Width",
+        "Width of the thumbnail in pixels.",
+        "16 to 7680. The usual size for a video site is 1280.",
+    ),
+    (
+        "pub:Height",
+        "Height of the thumbnail in pixels.",
+        "16 to 7680. The usual size for a video site is 720.",
+    ),
+    (
+        "pub:Thumbnail file",
+        "Where the thumbnail is saved.",
+        "A name ending in png, jpg or jpeg. Left empty it is the film name with thumbnail.png after it.",
+    ),
+    (
+        "pub:Replace",
+        "Replace the thumbnail if it is there.",
+        "When off, nothing is written if a file of that name exists, so an earlier thumbnail is not lost.",
+    ),
+    (
+        "pub:Make thumbnail",
+        "Make the thumbnail picture.",
+        "Picks the picture, cuts it to size and writes the title on it with enough contrast to read. The result is shown below, with a warning if the text could not be made clear.",
+    ),
+    (
+        "pub:Summary",
+        "A few lines about the film.",
+        "Goes at the top of the description under the title.",
+    ),
+    (
+        "pub:Chapters",
+        "Time and title, one line each.",
+        "For example 0:00 Introduction, then 1:15 The motor. The large sites want the first at 0:00, at least three chapters and each at least ten seconds long; you get a note if the list falls short.",
+    ),
+    (
+        "pub:Parts",
+        "List the parts of the assembly.",
+        "Adds a Parts block with how many of each part is in the assembly, taken from the bill of materials.",
+    ),
+    (
+        "pub:Parameters",
+        "List the parameters of the part.",
+        "Adds a block with each parameter and its value, so viewers can see the sizes the model is built from.",
+    ),
+    (
+        "pub:Make description",
+        "Write the description text.",
+        "Makes the text for the video page from the title, summary, chapters, parts and parameters, shows it below and saves it beside the film. Nothing is uploaded.",
+    ),
+    (
+        "pub:Description text",
+        "The description, ready to copy.",
+        "Select the text and copy it into the video page. A file with the same text is saved beside the film.",
+    ),
+    (
+        "pub:Close",
+        "Close the Publish window.",
+        "Your choices stay in the window until you close the program.",
+    ),
+    (
+        "tl:Key",
+        "Choose this key to work on it.",
+        "A diamond is a key. Click it to choose it: the panel below then shows its easing, time and options, and the time of the Animate window goes to the key. The chosen key is drawn in the accent colour.",
+    ),
+    (
+        "tl:Easing",
+        "How the value moves to the next key.",
+        "Linear, slow start, slow end, both, or a jump. The choice of this key shapes the time between it and the next key. A camera path set to constant speed uses the easing of the first key for the whole run.",
+    ),
+    (
+        "tl:Remove key",
+        "Take this key away.",
+        "Removes the chosen key. When it is the last key of a row the row goes too, and so do the cuts to a camera that has no keys any more.",
+    ),
+    (
+        "tl:Key time",
+        "The time the key should have, in seconds.",
+        "Type a time from 0 to the length of the animation, then press Move key or Copy key. A key already at that time stops the move.",
+    ),
+    (
+        "tl:Move key",
+        "Move the key to the typed time.",
+        "Changes the time of the chosen key. No other key of the row may be at the new time; the number of the picture it falls near is shown after the move.",
+    ),
+    (
+        "tl:Copy key",
+        "Copy the key to the typed time.",
+        "Puts a copy of the chosen key, with its value and easing, at the typed time on the same row. A key already there is not replaced.",
+    ),
+    (
+        "tl:Copy here",
+        "Copy the key to the time of the Animate window.",
+        "Handy for holding a position: the key is copied to the time you are at in the Animate window, which you can set by clicking a lane.",
+    ),
+    (
+        "tl:Shift by",
+        "Seconds to move all keys of the row.",
+        "Type a number of seconds, with a minus for earlier. All keys of the row move together, and nothing happens if one would fall outside the animation or on another key.",
+    ),
+    (
+        "tl:Shift row",
+        "Move every key of this row by the typed time.",
+        "Moves all the keys of the chosen key's row in one step, so a whole movement can be started earlier or later without losing its shape.",
+    ),
+    (
+        "tl:Smooth",
+        "Round the path through the keys.",
+        "Off, the value moves in straight lines between keys. On, it follows a smooth curve through them, so a camera or a part glides through its keys without a sharp turn at each one.",
+    ),
+    (
+        "tl:Constant speed",
+        "Move at one speed along the whole path.",
+        "For cameras, lamps and part places: the eye or position travels the whole path at the same speed, whatever the key times between. It only starts at the first key and ends at the last.",
+    ),
+    (
+        "tl:Cut camera",
+        "Which camera the film cuts to.",
+        "The main camera is the one keyed in the Animate window. The others are named cameras. Choose one, then press Cut here.",
+    ),
+    (
+        "tl:Cut here",
+        "Cut to this camera at the time now.",
+        "Makes the film change to the chosen camera at the time of the Animate window. A cut at the same time is replaced. Before the first cut the main camera is seen.",
+    ),
+    (
+        "tl:Remove cut",
+        "Take this cut away.",
+        "The film then keeps the camera it had before the cut, until the next cut if there is one.",
+    ),
+    (
+        "tl:Rename to",
+        "The new name of the camera.",
+        "The camera named beside Rename gets this name, and the cuts that point at it follow.",
+    ),
+    (
+        "tl:Rename",
+        "Rename the camera.",
+        "Gives the camera its new name. Its keys and its cuts keep working, so nothing has to be keyed again.",
+    ),
+    (
+        "tl:New kind",
+        "What the new key points at.",
+        "A named camera taken from the 3D view, whether a part is shown, how opaque it is, or where it is placed. The part keys are for assemblies.",
+    ),
+    (
+        "tl:New name",
+        "The name of the camera or the part.",
+        "A name for a camera (new or one you have keyed before), or the name or number of the part in the assembly, for example b:1.",
+    ),
+    (
+        "tl:New value",
+        "The value of the key.",
+        "For shown or hidden type 1 or 0, for opacity a number from 0.05 to 1. A shown or hidden key jumps at the next key, whatever the easing.",
+    ),
+    (
+        "tl:New position",
+        "Where the part is put, in millimetres.",
+        "The three numbers are the place of the part in the assembly at this key. Between two keys the part moves in a straight line, or along the smooth curve if that is on.",
+    ),
+    (
+        "tl:New turn",
+        "How far the part is turned, in degrees.",
+        "Turn about the vertical axis. Between two keys the part turns the short way round.",
+    ),
+    (
+        "tl:Put key",
+        "Put the key in at the time now.",
+        "Adds the key at the time of the Animate window. A named camera takes the 3D view as it is now. A key at the same time on the same row is replaced.",
+    ),
+    (
+        "tl:Close",
+        "Close the timeline window.",
+        "The animation and its keys are kept, and you can open the window again from the Animate window.",
+    ),
+    (
+        "anim:Timeline window",
+        "Open the timeline window.",
+        "Opens a window with every track in a row, grouped as cameras, lights, parts, parameters and sculpt, where you choose a key to change its easing and time, set smooth paths and cuts between cameras, and key parts of an assembly.",
     ),
     // ---- the Animate window
     (
@@ -1860,6 +3221,151 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Closes the window and takes the colours off the part. The supports and loads stay in the part for next time.",
     ),
     (
+        "Frequencies",
+        "See how the part shakes (indicative).",
+        "Works out the natural frequencies of the part as a beam held by the stress check's supports. Choose a mode to see its shape over the part, swinging to and fro. It is an indicative result, not a certification.",
+    ),
+    (
+        "freq:Material",
+        "What the part is made of for the frequencies.",
+        "Chooses the material whose stiffness and weight set the frequencies. It is the same choice as in the Stress check window, so changing it here changes it there too.",
+    ),
+    (
+        "freq:Fix selected face",
+        "Clamp the selected face: no movement.",
+        "Adds a fixed support on the face selected in the 3D view: it neither moves nor turns. The support is shared with the Stress check window.",
+    ),
+    (
+        "freq:Pin selected face",
+        "Hold the selected face but let it turn.",
+        "Adds a pinned support on the face selected in the 3D view: it stays in place but may turn. The support is shared with the Stress check window.",
+    ),
+    (
+        "freq:Modes",
+        "How many of the lowest modes to find.",
+        "The number of natural frequencies worked out, from the lowest up. More modes take a little longer; the lowest ones matter most.",
+    ),
+    (
+        "freq:Pieces",
+        "How many pieces the part is cut into.",
+        "The part is cut into this many pieces along its axis, each with its own section. More pieces follow the shape better and give more exact higher modes.",
+    ),
+    (
+        "freq:Mode",
+        "Show this mode's shape over the part.",
+        "Chooses the mode drawn over the 3D view. The line gives its frequency, what kind of movement it mostly is and how much of the mass moves along one axis.",
+    ),
+    (
+        "freq:Show mode shape",
+        "Draw the chosen mode over the part.",
+        "Draws the edges of the part moved as in the chosen mode, blue where it keeps still and red where it moves most. Untick it to see the part alone.",
+    ),
+    (
+        "freq:Animate",
+        "Let the drawn shape swing to and fro.",
+        "Swings the drawn mode shape slowly back and forth so the movement is easy to follow. The speed on screen is not the real frequency.",
+    ),
+    (
+        "freq:Amplitude",
+        "How far the drawn shape swings.",
+        "The largest swing of the drawn shape, in per cent of the part's length. It only changes the picture: a mode shape has no real size.",
+    ),
+    (
+        "freq:Run",
+        "Work out the natural frequencies.",
+        "Sends the part, its supports and these settings to the analysis and lists the modes found. The result is indicative, not a certification.",
+    ),
+    (
+        "freq:Close",
+        "Close the frequencies window.",
+        "Closes the window and takes the mode shape off the view. The supports stay in the part's stress check setup.",
+    ),
+    (
+        "freq:Save report",
+        "Save the frequencies as a text file.",
+        "Asks where to save, then writes every mode with its frequency, period, kind and mass share, the warnings and the disclaimer to a text file.",
+    ),
+    (
+        "Tolerance Stack",
+        "Add up the tolerances of a chain of sizes.",
+        "Opens a window where you type a chain of dimensions with their tolerances. It works out the closing dimension by worst case, root sum of squares and a Monte Carlo run with a histogram. It is an indicative result, not a certification.",
+    ),
+    (
+        "stack:Name",
+        "The name of this dimension.",
+        "A short name for the dimension, shown in the shares and the report. Left empty it is called D and its number.",
+    ),
+    (
+        "stack:Nominal",
+        "The nominal size of this dimension, mm.",
+        "The size the drawing gives for this dimension, in millimetres, before any tolerance. Type a number; a comma works as the decimal mark too.",
+    ),
+    (
+        "stack:Upper",
+        "The upper deviation, mm (+0.1).",
+        "How much larger than nominal this dimension may be, in millimetres, with its sign: type 0.1 for +0.1. Left empty it is 0.",
+    ),
+    (
+        "stack:Lower",
+        "The lower deviation, mm (-0.1).",
+        "How much smaller than nominal this dimension may be, in millimetres, with its sign: type -0.1 for -0.1. Left empty it is 0.",
+    ),
+    (
+        "stack:Direction",
+        "Whether it adds to or takes from the gap.",
+        "Adds means this dimension makes the closing dimension larger as it grows; takes away means it makes it smaller. Go round the chain from one side of the gap to the other.",
+    ),
+    (
+        "stack:Distribution",
+        "How the sizes spread within the band.",
+        "Normal: most parts are near the middle and the band is three standard deviations each way. Uniform: any size in the band is as likely as any other.",
+    ),
+    (
+        "stack:Remove",
+        "Take this dimension out of the chain.",
+        "Removes the dimension from the chain. The last one cannot be removed: a chain needs one at least.",
+    ),
+    (
+        "stack:Add dimension",
+        "Add a dimension to the chain.",
+        "Adds an empty row at the end of the chain. Type its nominal size and deviations, and choose whether it adds or takes away.",
+    ),
+    (
+        "stack:Lower limit",
+        "The smallest closing size allowed, mm.",
+        "The smallest the closing dimension may be, for instance 0 for a gap that must not close. Left empty there is no lower limit.",
+    ),
+    (
+        "stack:Upper limit",
+        "The largest closing size allowed, mm.",
+        "The largest the closing dimension may be. Left empty there is no upper limit. The limits are drawn on the histogram.",
+    ),
+    (
+        "stack:Monte Carlo",
+        "How many random builds to try.",
+        "Builds the chain this many times with random sizes from each spread and counts the results in a histogram. The seed is fixed, so the same chain gives the same numbers.",
+    ),
+    (
+        "stack:Histogram",
+        "How the closing sizes of the samples spread.",
+        "Each bar counts the random builds whose closing dimension fell in its range. Bars outside the limits are red; the limits are the upright lines.",
+    ),
+    (
+        "stack:Run",
+        "Work out the stack-up.",
+        "Sends the chain to the analysis: worst case, root sum of squares, the statistics and, when chosen, the Monte Carlo run. The result is indicative, not a certification.",
+    ),
+    (
+        "stack:Close",
+        "Close the tolerance stack window.",
+        "Closes the window. The chain you typed is kept for when you open it again in this session.",
+    ),
+    (
+        "stack:Save report",
+        "Save the stack-up as a text file.",
+        "Asks where to save, then writes the chain, the results, each dimension's share, the histogram counts, the warnings and the disclaimer to a text file.",
+    ),
+    (
         "render:Ground",
         "A floor under the model.",
         "Adds a floor under the model that catches its shadow, so the model does not seem to float.",
@@ -1948,7 +3454,32 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "sheet:Save DXF",
         "Write the flat shape as a DXF file.",
-        "Asks where to save, then writes the outline on a layer called CUT and each bend line on a layer called BEND. A laser or a punch can cut from this file.",
+        "Asks where to save, then writes the outline and the holes on a layer called CUT and each bend line on a layer called BEND. A laser or a punch can cut from this file. A cut that cannot be laid flat is not in it: the window lists it under Check before cutting.",
+    ),
+    (
+        "sheet:Deduction radius",
+        "Inner bend radius of the row, in mm.",
+        "The inner radius the row is for. Leave it blank to use the radius of the sheet. A bend gets the row only when its radius is the same.",
+    ),
+    (
+        "sheet:Deduction angle",
+        "Bend angle of the row, in degrees.",
+        "The angle the row is for, above 0 and below 180. A bend gets the row only when its angle is the same.",
+    ),
+    (
+        "sheet:Deduction value",
+        "Bend deduction from the press brake table, in mm.",
+        "How much shorter the flat blank is than the two legs measured to the sharp corner. The bend allowance is twice the outside setback minus this number. It must stay below that setback.",
+    ),
+    (
+        "sheet:Set deduction",
+        "Add the row, or replace the one that matches.",
+        "Stores the row for the material and thickness of this sheet. Bends of that angle and radius then take their flat length from the row in the flat pattern, the DXF and the bend table.",
+    ),
+    (
+        "sheet:Clear deductions",
+        "Remove every row of the table.",
+        "Takes all rows out. The bends go back to the K-factor, and the flat pattern is made again.",
     ),
     (
         "sheet:Close",
@@ -2027,6 +3558,11 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Opens the list of bumps and dents whose place on the part is gone, for example when a face was removed. You can move them onto the nearest place that is left, or delete them.",
     ),
     (
+        "Voxel Remesh",
+        "Rebuild an even skin over the whole volume (Ctrl+R).",
+        "Makes a new, even skin from a grid of small cubes over the whole sculpt as it looks now. Parts that overlap or were pushed into each other melt into one volume with no walls inside, and every layer is kept. Works on a sculpt on a body; the part still drives it.",
+    ),
+    (
         "Resize frame",
         "Change the sizes of a simple frame.",
         "For a sculpt on a box, a cylinder or a sphere: type new sizes and the sculpt stretches with them. For a sculpt on a real part, change the sizes in Parameters instead.",
@@ -2080,6 +3616,11 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "sculpt:Cut in",
         "Dig in instead of building up.",
         "When ticked, the brush cuts into the surface (a negative depth) instead of pushing it out. Use it for engraving and dents.",
+    ),
+    (
+        "sculpt:Stop at surfaces",
+        "The brush stops before the surface goes through itself.",
+        "When ticked (the normal setting), a stroke that would push the skin through itself, such as a dent through the far side of a thin wall, stops where the surfaces would cross. Untick it to let strokes go through; the model can then have crossing faces that a printer cannot use.",
     ),
     (
         "sculpt:Symmetry X",
@@ -2283,6 +3824,146 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Opens a list of your files so you can pick the part or assembly, instead of typing where it is.",
     ),
     (
+        "dialog:Remove",
+        "Take this one out of the list.",
+        "Removes the sheet, view, note or other row this cross stands beside. Undo brings it back.",
+    ),
+    (
+        "spacemouse:Reset",
+        "Put every SpaceMouse setting back.",
+        "Sets the speeds, the dead zone, the one-motion choice and the reversed axes back to how they were when the program was new, and turns the SpaceMouse on.",
+    ),
+    (
+        "spacemouse:Done",
+        "Close the SpaceMouse window.",
+        "Closes the window. Every change you made in it is already in use and is kept for the next time. Pressing Escape does the same.",
+    ),
+    (
+        "messages:Status line",
+        "Show the earlier messages.",
+        "The line shows the latest thing the program said, with a mark for how serious it is: a round i for information, a tick for done, a triangle for a warning and a cross for an error. Click it to open the list of earlier messages, newest first, with the time each was said.",
+    ),
+    (
+        "messages:Close",
+        "Close this message.",
+        "Takes the message card away, or closes the list of messages. The message stays in the list until you clear it. An error card stays until you close it; a warning goes away by itself after a few seconds.",
+    ),
+    (
+        "messages:Clear",
+        "Empty the list of messages.",
+        "Removes every message from the list. It does not change your document. The status line keeps showing the latest line until the program says something new.",
+    ),
+    (
+        "messages:Problem count",
+        "Show what is wrong now.",
+        "How many errors (a cross in a ring) and warnings (a triangle) the open documents have now: features that do not build and a sketch that does not solve. Click it to open the Problems list. The count goes down by itself when a problem is put right.",
+    ),
+    (
+        "messages:Problems",
+        "What is wrong now.",
+        "Lists every problem the open documents have now, errors first, then in the order of the feature tree, with the active document first. A problem leaves the list by itself when it is put right; closing its card does not take it away.",
+    ),
+    (
+        "messages:History",
+        "Everything the program said.",
+        "Lists every message of this session, newest first, with the time (UTC). A message about problems says when they were solved. Copy puts the whole list on the clipboard; Clear empties it.",
+    ),
+    (
+        "messages:Show",
+        "Show what this is about.",
+        "Chooses the feature in the tree (in its own document), or opens the sketch's own list of problems with the first one selected. When the card is about several problems, it opens the Problems list.",
+    ),
+    (
+        "messages:Fix",
+        "Put the problem right.",
+        "Does the most likely fix: opens the feature's dialog, opens the sketch, or undoes the last change. It is only offered when it can work (Undo only while there is something to undo).",
+    ),
+    (
+        "messages:Copy",
+        "Copy the words to the clipboard.",
+        "Puts the problem's words (or, under History, every message with its time) on the clipboard, for a report or a note. Nothing in the document changes.",
+    ),
+    (
+        "messages:Suppress",
+        "Leave this feature out of the part.",
+        "Suppresses the feature: the part is built without it, so the problem is hidden rather than fixed. Undo, or Unsuppress in the tree's menu, brings it back.",
+    ),
+    (
+        "messages:Roll back here",
+        "Build the part only up to just before this feature.",
+        "Moves the end mark of the tree to just before the feature, so you see the part as it was before it and can change what comes earlier. Roll forward in the tree brings the rest back.",
+    ),
+    (
+        "messages:Ignore",
+        "Stop counting this kind of warning here.",
+        "Ignores this kind of warning in this document for the rest of the session: it no longer counts in the status bar and no longer pops up. It is still listed under Problems, in the Ignored part, where Stop ignoring brings it back. Errors cannot be ignored.",
+    ),
+    (
+        "messages:Stop ignoring",
+        "Count this kind of warning again.",
+        "Takes back Ignore: this kind of warning counts in the status bar again, is listed with the other problems and may pop up as a card.",
+    ),
+    (
+        "messages:Dismiss",
+        "Take this problem away.",
+        "Removes the report of a command that crashed from the list, once you have read or copied it. Nothing in the document changes: it was put back as it was before the command.",
+    ),
+    (
+        "messages:Copy details",
+        "Copy a report of the crash.",
+        "Puts what is needed to report the bug on the clipboard: the version of the program, the command, what it was given and what it said. Paste it into a bug report or a mail.",
+    ),
+    (
+        "settings:Pop up",
+        "Choose which problems pop up as a card.",
+        "Errors and warnings: both come up as a card at the bottom right of the view. Errors only: warnings are counted and listed but do not pop up. None: nothing pops up by itself. The status bar, its count and the Problems list are always there.",
+    ),
+    (
+        "settings:Over-constraining dimension",
+        "What a dimension that repeats or fights the others becomes.",
+        "Ask opens a small window each time. Make it a reference keeps the new dimension as a reference: it shows the size in brackets and does not drive it. Keep it driving takes out the constraints it repeats or fights, so the new one drives; Undo brings them back.",
+    ),
+    (
+        "overconstrain:Make it a reference",
+        "Add it as a reference dimension.",
+        "The new dimension is added in brackets: it shows the size and follows the geometry, but does not drive it, so the sketch stays as it is.",
+    ),
+    (
+        "overconstrain:Keep it driving",
+        "Let the new dimension drive.",
+        "The new dimension drives the sketch, and the constraints it repeats or fights are taken out. The status line names them; Undo brings them back.",
+    ),
+    (
+        "overconstrain:Cancel",
+        "Do not add the dimension.",
+        "Closes the window without adding the dimension. The sketch stays as it was.",
+    ),
+    (
+        "sketch:Problems",
+        "List what keeps the sketch from solving or closing.",
+        "Opens the sketch's problems: constraints that conflict, constraints that repeat what the others already hold, and loose ends of the outline with the gap to the nearest other end. Click a row to select it; Previous and Next step through them.",
+    ),
+    (
+        "sketch:Previous problem",
+        "Go to the problem before this one.",
+        "Selects the problem above in the list and brings it to the middle of the canvas. From the first one it goes round to the last.",
+    ),
+    (
+        "sketch:Next problem",
+        "Go to the next problem.",
+        "Selects the next problem in the list and brings it to the middle of the canvas. From the last one it goes round to the first.",
+    ),
+    (
+        "sketch:Problem row",
+        "Select it in the sketch.",
+        "Selects the curves and points this problem is about and brings them to the middle of the canvas, so you can delete a constraint or join the loose ends.",
+    ),
+    (
+        "dialog:Close window",
+        "Close this window.",
+        "Closes the window. Pressing Escape does the same. What you changed in it is kept; a window that makes something closes without making it.",
+    ),
+    (
         "cam:Add a part",
         "Put a part on the sheet.",
         "Choose a part file with a flat face. It is laid on the sheet in the first free place, and the tool's path round it is worked out at once.",
@@ -2311,6 +3992,81 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Document History",
         "Show state, revisions and who changed what.",
         "Opens a window where you set the state (Draft, In review, Released), make the document read-only, keep numbered revisions and see the list of changes with who made them and when.",
+    ),
+    (
+        "Project",
+        "Open a working folder with shared libraries.",
+        "A project is a file in a folder that names the folders of shared parts, catalogues and templates. Open one here, make a new one, or just open a document inside a project folder and the project follows.",
+    ),
+    (
+        "project:Name",
+        "The name of the new project.",
+        "The project file is called after this name, with the ending .npcproject. Use a short name without slashes.",
+    ),
+    (
+        "project:Folder",
+        "The folder the new project lives in.",
+        "Type the path of the folder. It is made if it is not there, and the project file is put in it. Paths named in the project later are counted from this folder.",
+    ),
+    (
+        "project:Make",
+        "Make the project in that folder and open it.",
+        "Writes the project file and opens the project. Nothing else is made or moved; add the library and catalogue folders afterwards.",
+    ),
+    (
+        "project:Path",
+        "The project file, or a folder that has one.",
+        "Type the path of a .npcproject file, or of a folder with one in it or above it. Documents opened from a project folder bring their project along by themselves.",
+    ),
+    (
+        "project:Open",
+        "Open this project.",
+        "Opens the project named in the field. The project that was open is closed, but your documents stay as they are.",
+    ),
+    (
+        "project:Recent",
+        "Open this recent project.",
+        "Opens a project you used before. A project whose file is gone cannot be opened; use Forget to take it off the list.",
+    ),
+    (
+        "project:Forget",
+        "Take it off the list of recent projects.",
+        "Only the entry in the list goes. The project file and its folders are not touched.",
+    ),
+    (
+        "project:Close",
+        "Close the project.",
+        "Leaves the project. Its files and your open documents stay as they are, and you can open the project again from the list of recent projects.",
+    ),
+    (
+        "project:Remove",
+        "Take this folder out of the project.",
+        "Writes the project file without this folder. The folder and the files in it are not touched.",
+    ),
+    (
+        "project:Open part",
+        "Open this part from the library.",
+        "Opens the part as a document, as Open does. Changes you save go into the library file itself.",
+    ),
+    (
+        "project:Add folder",
+        "A folder to add to this list.",
+        "Type a path from the project folder (for example parts/bolts) or an absolute path. It may be missing for now; it is then shown as Missing.",
+    ),
+    (
+        "project:Add",
+        "Add the folder to the project.",
+        "Writes the folder into the project file. The folder is not made if it is not there.",
+    ),
+    (
+        "project:Material",
+        "The material new parts start with.",
+        "Written in the project file for the people and tools that work in the project. Leave it empty for no default.",
+    ),
+    (
+        "project:Set material",
+        "Save the default material in the project.",
+        "Writes the material into the project file. An empty field clears it.",
     ),
     (
         "Record Macro",
@@ -2508,6 +4264,21 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Deletes the rule from the document. Undo brings it back.",
     ),
     (
+        "settings:Copy MCP json",
+        "Copy the settings to paste into an AI program.",
+        "Copies the MCP settings as text. Paste it into the settings file of Claude Desktop, Antigravity or another AI program that reads an mcpServers list, then restart that program. Keep this window open: the AI program connects to it.",
+    ),
+    (
+        "settings:Copy Claude Code command",
+        "Copy the line that adds this to Claude Code.",
+        "Copies one command line. Paste it into a terminal and press Enter: Claude Code then knows how to reach this window. Keep this window open while you work.",
+    ),
+    (
+        "settings:Copy MCP command",
+        "Copy only the program and its argument.",
+        "Copies the command an AI program starts to reach this window (the program and --mcp-stdio), for AI programs that ask for a command and arguments in separate boxes.",
+    ),
+    (
         "settings:Agent panel",
         "Show or hide the agent panel.",
         "Turns the panel on the right side on or off. It shows what an AI assistant connected to this program is doing. You can also close it with the cross on its tab, and open it again from View. The choice is kept for the next time.",
@@ -2518,9 +4289,84 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Changes the colours and shapes of the cube in the corner of the view and of the buttons round it. It does not change what they do. The choice is kept for the next time.",
     ),
     (
+        "settings:Look",
+        "Choose the colours of the window.",
+        "Frost has slate surfaces and Navy has navy surfaces in the dark mode and cream ones in the light mode, both with the orange accent. Rose has soft plum surfaces in the dark mode and blush ones in the light mode, with a pink accent. The 3D view follows, at once and kept for the next time; a selection is orange in every look.",
+    ),
+    (
+        "settings:Mode",
+        "Choose dark or light surfaces.",
+        "Dark has light text on dark surfaces and Light has dark text on light ones, in the look chosen above. The key for Light or dark theme switches it too. The choice is kept for the next time.",
+    ),
+    (
+        "settings:Layout",
+        "Choose how the panels are laid out.",
+        "Classic puts the ribbon on top and the panels beside the 3D view. Floating lets the 3D view fill the window, with the panels as cards over it and one top bar with the tabs and a command search. The choice is kept for the next time.",
+    ),
+    (
+        "topbar:Search commands",
+        "Find a command by its name or tip (Ctrl+K).",
+        "Type a few letters of a button, its tip or its command name. The list shows where each one is and its key. Up and Down choose, Enter runs it as its button would, Escape closes the list. Grey entries say why they cannot run now.",
+    ),
+    (
+        "topbar:Search result",
+        "Run this command.",
+        "Runs what the button of this name does, in the tab and group shown beside it. A grey entry cannot run now and says why. Enter runs the chosen entry; Up and Down choose another.",
+    ),
+    (
+        "floating:Collapse card",
+        "Fold this card to its title.",
+        "Folds the card down to a small pill with its name, so more of the model is seen. Press the pill to open the card again where it was. The window keeps this for the next time.",
+    ),
+    (
+        "floating:Open card",
+        "Open this card again.",
+        "Opens the folded card at the place and size it had. Its tab can be dragged into the side of the 3D view to dock it there, and back out to float it again.",
+    ),
+    (
         "settings:Radial menu",
         "Right-drag on a figure for a ring of commands.",
         "With this on, a right drag that starts on a face, edge or sketch object opens a ring of commands for it. Hold Shift for the ring of its body, Ctrl for the ring of empty space or the open sketch. Let go in a sector to run it, or press Esc. A right drag on empty space still moves the view.",
+    ),
+    (
+        "settings:Infer constraints",
+        "Hold lines level, on middles and on curves as you draw.",
+        "The pointer is drawn to level, upright, parallel, square and tangent lines, to middles, crossings and curves, and lines up with points you have pointed at; the click adds that constraint with the shape. Hold Shift to draw without it. Type a number for a length (Tab: the angle), Enter places it.",
+    ),
+    (
+        "plane:Distance slider",
+        "Drag to move the plane; the number follows.",
+        "Drag the knob to set the distance of the plane from the one it is measured from, in steps of half a millimetre, and watch it move in the view. The number field next to it is the same value: type there for other distances or a formula. The slider is grey while the field holds a formula.",
+    ),
+    (
+        "tree:Origin eye",
+        "Show or hide the origin planes in the view.",
+        "The eye on Origin shows or hides the XY, XZ and YZ planes and the axes together; the eye on one plane shows or hides just that plane. A part with no body yet starts with them shown, and once it has a body they start hidden.",
+    ),
+    (
+        "tree:Mesh eye",
+        "Show or hide this mesh in the view.",
+        "Hiding is only for looking: the mesh stays in the part, is still measured, and still goes out when the part is exported as a mesh. Suppress it from the menu of the row to leave it out of the part.",
+    ),
+    (
+        "tree:Sculpt eye",
+        "Show or hide this sculpt in the view.",
+        "The eye on a sculpt shows or hides its skin; the eye on Sculpts does it for every sculpt at once. Hiding is only for looking: the sculpt is not changed or deleted. A sculpt that took the place of a body hides that body's picture too.",
+    ),
+    (
+        "tree:Sketch eye",
+        "Show or hide this sketch in the view.",
+        "A sketch is drawn dashed in the view until a feature uses it, then hidden; the eye shows or hides it. One sketch can feed several features: click it in the tree (it is drawn in the selection colour) and choose Extrude, Revolve or another feature, which starts with it.",
+    ),
+    (
+        "sketch:Infer constraints",
+        "Add constraints while you draw.",
+        "When ticked, what a click lands on or lines up with is held by a constraint: a point, a middle, a crossing, a curve, a level or square line, or a point you pointed at (a dashed guide shows it). The line under the canvas says what the click adds. Hold Shift to draw one shape without. Same switch as in Settings.",
+    ),
+    (
+        "settings:Tools",
+        "Show the everyday tools or all of them.",
+        "Everyday tools keeps the ribbon to what most people use. Everything shows every tool, including the rarely used ones. Nothing is deleted either way, and you can switch back at any time.",
     ),
     (
         "settings:Change key",
@@ -2531,6 +4377,61 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "settings:Reset keys",
         "Put all the keys back.",
         "Gives every action the key the program came with. Your own choices are forgotten, so use it when the keys have become a muddle.",
+    ),
+    (
+        "Customize",
+        "Change the keys and the ribbon.",
+        "Opens a window where you give any action a key of your own and choose which buttons the ribbon shows. You can also build a Quick access group at the left of every tab. Everything can be put back as it was.",
+    ),
+    (
+        "customize:Page Keys",
+        "The keys of the actions.",
+        "Shows every action with its key. Click a key, press the new one, and the action has it. A key another action uses is refused and the window says which.",
+    ),
+    (
+        "customize:Page Ribbon",
+        "Buttons of the ribbon.",
+        "Shows every button of the ribbon. Untick one to take it off its tab, or add it to Quick access to have it at the left of every tab.",
+    ),
+    (
+        "customize:Find",
+        "Find a command by name.",
+        "Type part of a name to list the matching commands. The command search (Ctrl+K) still finds a command you have taken off the ribbon.",
+    ),
+    (
+        "customize:Tab",
+        "Choose the tab to list.",
+        "Lists only the commands of one tab, or all of them.",
+    ),
+    (
+        "customize:Show",
+        "Show or hide this button.",
+        "A ticked button is in the ribbon. Untick it to take it off its tab; tick it again to bring it back. Restore the ribbon puts everything back at once.",
+    ),
+    (
+        "customize:Quick add",
+        "Put it in Quick access.",
+        "Adds this command to the Quick access group at the left of every tab (not the Sketch tab). The group holds twelve commands.",
+    ),
+    (
+        "customize:Quick remove",
+        "Take it out of Quick access.",
+        "Removes this command from the Quick access group. It stays in its own tab.",
+    ),
+    (
+        "customize:Quick earlier",
+        "Move it one place left.",
+        "Moves this command one place earlier in the Quick access group.",
+    ),
+    (
+        "customize:Quick later",
+        "Move it one place right.",
+        "Moves this command one place later in the Quick access group.",
+    ),
+    (
+        "customize:Restore",
+        "Put the ribbon back.",
+        "Shows every hidden button again and empties Quick access. The keys are not changed: Reset all keys does that.",
     ),
     (
         "Settings",
@@ -2582,6 +4483,107 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Take this step away.",
         "Removes this step from the view. The steps after it move up and play in its place.",
     ),
+    // ---- the own catalogue (owncatalogueui.rs)
+    (
+        "Own Catalogue",
+        "Your own parts with sizes and supplier data.",
+        "Opens your own catalogue: parts you keep for use again, each with a table of sizes (variants) and the supplier's data such as vendor, article number, cost and mass. Add the open part, fill in the table, and place a variant in the assembly with its data as properties.",
+    ),
+    (
+        "owncat:Shared",
+        "Show this catalogue folder of the project.",
+        "A folder of catalogues that the project file names, shared by everyone who uses the project. Entries you add here are written into that folder.",
+    ),
+    (
+        "owncat:Project",
+        "The catalogue kept in this project.",
+        "Shows the catalogue in the catalogue folder of the open project. Everyone who works in the project folder sees the same entries.",
+    ),
+    (
+        "owncat:User",
+        "Your own catalogue, for every project.",
+        "Shows your personal catalogue, kept in the settings folder, so the same parts are at hand whatever project you work in.",
+    ),
+    (
+        "owncat:Entry",
+        "Show this entry's table.",
+        "Shows the table of this entry below: one row per variant, a column per size from the part and a column per supplier property.",
+    ),
+    (
+        "owncat:Cell",
+        "A size of this variant.",
+        "The value this variant gives the part's parameter: a number or a formula over the other parameters. Leave it empty to keep the value the part has. It is saved when you leave the box.",
+    ),
+    (
+        "owncat:Property",
+        "Supplier data for this variant.",
+        "A property this variant brings into the part when it is placed, such as vendor, article number, cost or mass. Cost is in the entry's currency and mass in kilograms. It is saved when you leave the box.",
+    ),
+    (
+        "owncat:Insert",
+        "Place this variant in the assembly.",
+        "Makes the part in this variant's sizes, with its supplier data as properties, saves it next to the assembly and places it there. Placing the same variant again uses the same file.",
+    ),
+    (
+        "owncat:Delete variant",
+        "Take this variant out of the table.",
+        "Removes the row from the entry. Parts already placed from it stay as they are in your assemblies.",
+    ),
+    (
+        "owncat:Variant name",
+        "The name of a new variant.",
+        "Type the name of a new row, such as the supplier's size or article name, then press Add variant. Fill in its sizes and data in the table afterwards.",
+    ),
+    (
+        "owncat:Add variant",
+        "Add a row to the table.",
+        "Adds a variant with the name typed beside it. Its sizes start as the part has them until you type new ones in the table.",
+    ),
+    (
+        "owncat:Property name",
+        "The name of a new property column.",
+        "Type the name of a new column of supplier data, such as Colour or Url: letters, digits and underscores, starting with a letter.",
+    ),
+    (
+        "owncat:Add property",
+        "Add a property column.",
+        "Adds a column of supplier data to the entry. Each variant can then have its own value, which goes into the part's properties when it is placed.",
+    ),
+    (
+        "owncat:Entry name",
+        "The name of a new entry.",
+        "Type the name the open part gets in the catalogue, then press Add open part.",
+    ),
+    (
+        "owncat:Add open part",
+        "Put the open part in the catalogue.",
+        "Copies the open part into the catalogue as a new entry. Its plain number parameters, or the columns of its family table, become the table's columns, and the supplier columns vendor, article number, cost and mass are added.",
+    ),
+    (
+        "owncat:CSV file",
+        "The CSV file to write or read.",
+        "The file the table is written to or read from, inside the project folder unless you give a full path. Spreadsheet programs open it.",
+    ),
+    (
+        "owncat:Export CSV",
+        "Write the table to a CSV file.",
+        "Writes the variants with their sizes and supplier data to the CSV file, one row per variant, so you can work on it in a spreadsheet.",
+    ),
+    (
+        "owncat:Import CSV",
+        "Read rows from a CSV file.",
+        "Reads variants from the CSV file: rows with a name already in the table are updated and new ones added. Commas, semicolons and decimal commas are understood, and nothing changes if a line is wrong.",
+    ),
+    (
+        "owncat:Delete entry",
+        "Delete this entry from the catalogue.",
+        "Deletes the entry's table and its copy of the part from the catalogue. Parts already placed from it stay as they are in your assemblies.",
+    ),
+    (
+        "owncat:Close",
+        "Close the Own Catalogue window.",
+        "Closes the window. Everything you changed is saved already, so nothing is lost.",
+    ),
     // ---- the parts catalogue
     (
         "Catalogue",
@@ -2592,6 +4594,11 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "catalogue:Group",
         "Show only this group of parts.",
         "Narrows the list to one group, for example nuts, gears or springs. All shows every kind again. The words in the search box still apply.",
+    ),
+    (
+        "catalogue:Kind",
+        "Show this kind of part on the right.",
+        "Chooses this kind: the right side of the window shows its size and length, or the parameters to type for a gear or a spring, with its main sizes read out and where they come from. Make a part then makes it.",
     ),
     (
         "catalogue:Make a part",
@@ -2759,6 +4766,26 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "The diameter over the tips of the teeth. ISO 606 gives a range; write 0 for the middle of it. A value outside the range is refused, with the range named.",
     ),
     (
+        "catalogue:Search",
+        "Find a part by its standard, name or size.",
+        "Narrows the list as you type: a standard such as ISO 4032, a name such as hex nut or spring, or a size such as M8. The group buttons under the box still apply, and an empty box shows every kind again.",
+    ),
+    (
+        "catalogue:Size",
+        "The size of the part, as the standard names it.",
+        "Chooses the size the part is made in, for example M8 for a bolt or a nut. Only the sizes the standard lists are offered, and the main sizes read out below follow the one chosen.",
+    ),
+    (
+        "catalogue:Length",
+        "The length of the bolt or screw.",
+        "Chooses the length under the head, in millimetres, from the lengths the standard lists for the size chosen. When the size is changed, a length that size is not made in is replaced by the nearest one it is made in.",
+    ),
+    (
+        "catalogue:Thread",
+        "How the thread is drawn on the part.",
+        "None leaves a plain shank. Marked only (cosmetic) keeps the plain shank and marks the thread on it, so drawings show it. Cut as shape (modelled) cuts the real thread into the part, which is the slowest to build and the heaviest to show.",
+    ),
+    (
         "catalogue:Results",
         "A number that follows from the parameters.",
         "Worked out from the parameters above by the formulas of the standard, and read again as you type. The made part keeps these as parameters too. Check the ones that matter before you rely on them, since the formulas are not yet checked by a person.",
@@ -2819,6 +4846,31 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Open this file again.",
         "Opens the file in a new tab, as it was when you last saved it. The list keeps the ten files you opened or saved last, newest at the top.",
     ),
+    (
+        "home:Example angle_bracket",
+        "Open a copy: an L-shaped bracket with two holes.",
+        "Opens a copy of your own, with no file yet. Click each feature in the Model tree: a sketch of the L, Extrude, and Hole from two circles. Change a number and watch it follow. See the first hour guide (FIRST-HOUR), the part about the examples.",
+    ),
+    (
+        "home:Example flange",
+        "Open a copy: a round flange with bolt holes.",
+        "Opens a copy of your own, with no file yet. A disc with a bore and one bolt hole repeated six times by Circular Pattern. Its volume in Mass Properties is one you can work out by hand. See the first hour guide (FIRST-HOUR).",
+    ),
+    (
+        "home:Example sheet_box",
+        "Open a copy: a tray bent from sheet metal.",
+        "Opens a copy of your own, with no file yet. A floor with four bent walls. Press Unfold to see the flat blank you would cut. See the first hour guide (FIRST-HOUR), the part about the examples.",
+    ),
+    (
+        "home:Example hinge",
+        "Save a copy of a two-part hinge and open it.",
+        "Asks where to put your copy, then writes the assembly and its two parts there and opens it. Drive the joint to swing the arm round the pin. A file that is already there with other contents is not replaced.",
+    ),
+    (
+        "home:Example bracket",
+        "Open a copy: a bracket that keeps its shape.",
+        "Opens a copy of your own, with no file yet. A rule keeps the height and hole size in step with the length. Press the rule button to run it; the program asks first whether its rules may run.",
+    ),
     // ---- choosing several things in the 3D view
     (
         "view:Select tangent edges",
@@ -2837,8 +4889,28 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "view:Selection filter",
-        "Choose what a click may pick.",
-        "Anything picks a face, an edge or a component as the view finds it; Faces picks only faces, also when you click on an edge; Edges picks only edges; Bodies picks whole bodies. Hold Ctrl and click to pick several.",
+        "Choose what a click or a selection box may pick.",
+        "Anything picks a face or an edge, and in an assembly the whole component. Faces and Edges pick only those, also inside a component; Bodies and Components pick whole ones. Ctrl and a click picks several. A selection box takes faces under Anything in a part, components in an assembly.",
+    ),
+    (
+        "view:Box select",
+        "Drag in the 3D view to select with a box.",
+        "While on (in the Select list), a left drag in the 3D view draws a box instead of turning the view. Left to right is a window (only what lies wholly inside), right to left a crossing (also what the sides cut). The filter says faces, edges or bodies; hidden ones count too. Ctrl adds, and Ctrl and a drag works with this off.",
+    ),
+    (
+        "view:Select other",
+        "List what is under the pointer, to pick a hidden one.",
+        "Lists every face and edge under the place you right-clicked, front to back, hidden ones too, as the filter allows. Point at a row to light it in the view, click it to select it, or hold Ctrl and click to add it.",
+    ),
+    (
+        "view:Select other item",
+        "Select this face, edge or body.",
+        "The first row is what a plain click picks; each next one lies behind it. A click selects it and closes the list; Ctrl and a click adds it to the selection or takes it out and keeps the list open.",
+    ),
+    (
+        "view:Select other close",
+        "Close the list.",
+        "Closes the Select other list and leaves the selection as it is.",
     ),
     // ---- print (F16, preview)
     (
@@ -2872,6 +4944,61 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Saves the plate as a 3MF file: one object for each body, with its name, its filament slot and colour, placed and turned as on the plate. Open it in your slicer to make the layers. How each slicer reads the filament slots is only partly checked.",
     ),
     (
+        "print:Send to Slicer",
+        "Open the plate in your slicer.",
+        "Writes the plate shown as a 3MF file and opens it in a slicer: one found on this computer, or any program you pick. The choice is remembered. The layers are made in the slicer.",
+    ),
+    (
+        "slicer:Choose",
+        "Send the file to this program.",
+        "An installed program that says it opens 3MF or STL files. It is started with the file, as a double click on the file would start it.",
+    ),
+    (
+        "slicer:Other",
+        "Use a program of your own.",
+        "For a slicer that is not in the list, such as one you downloaded as a single file. Give the path of the program; it gets the 3MF file as its only argument.",
+    ),
+    (
+        "slicer:Program",
+        "The path of the program.",
+        "The full path of the program file that is started. It must be allowed to run (executable). A ~ at the start means your home folder.",
+    ),
+    (
+        "slicer:Browse",
+        "Choose the program file.",
+        "Opens a file dialog at your home folder. It lists AppImage files; choose All files in the filter to see other programs.",
+    ),
+    (
+        "Print File",
+        "Write an STL, 3MF or STEP file at each save.",
+        "Keeps one choice in this part or assembly: when it is saved, the solids are also written next to it with the same name. Off unless you choose. A file this program did not write is left alone. If the file is not written the document is still saved and you are told.",
+    ),
+    (
+        "printfile:Replace",
+        "Let the next save write over this file.",
+        "For a file this program did not write, or that was changed since, such as one from a supplier. Its content is lost at the next save. Without the tick it stays as it is.",
+    ),
+    (
+        "printfile:Off",
+        "Write no extra file.",
+        "A save writes the document alone, as it does in every document until you choose otherwise.",
+    ),
+    (
+        "printfile:STL",
+        "Write an STL mesh.",
+        "Triangles only, in millimetres. Most slicers and printers read it.",
+    ),
+    (
+        "printfile:3MF",
+        "Write a 3MF mesh.",
+        "The solids as triangles with the unit stated. This is the shape as modelled, not the plate of the Print tab.",
+    ),
+    (
+        "printfile:STEP",
+        "Write a STEP model.",
+        "Exact faces for another CAD program, with names and colours.",
+    ),
+    (
         "print:Plate tab",
         "Show this plate.",
         "A document can have several plates, for parts that do not fit on one or that print apart. The 3D view shows one plate at a time: its bed with its number on it and only the bodies on it. Export 3MF writes the plate shown.",
@@ -2895,6 +5022,16 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "print:Export all plates",
         "Write one 3MF file for each plate.",
         "Asks for a name, then writes the name with -plate1, -plate2 and so on added, one file for each plate that has bodies. Each file holds only the bodies of its plate, at their places. One project file with several plates is not written.",
+    ),
+    (
+        "print:Plates menu",
+        "The plates: show one, add one, put a body on one.",
+        "The 3D view is small, so the plate tabs and the Body plate list are in this menu instead of across the top of the view, and the model keeps the room. It holds the same controls: the plate tabs, + to add a plate, the body and its plate, and Export all plates. A bigger window or a smaller interface puts them back.",
+    ),
+    (
+        "print:Print tools menu",
+        "The tools of the Print tab: move, turn, lay flat and more.",
+        "The 3D view is small, so the tool bar is in this menu instead of across the top of the view. Choose a tool here: its card opens under the button, and the button shows the tool in hand. The tools and their keys are the same as on the bar.",
     ),
     (
         "print:Apply plate",
@@ -3392,6 +5529,11 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Sets every number of this cavity, the side and the positions back to defaults, for every body that has it. The cavity stays on or off as it was.",
     ),
     (
+        "print:Preview slice",
+        "Show where the layers lie.",
+        "Turns on the layer preview at the layer height set below (0.2 mm to begin with): the model is cut at a layer, with a slider at the right edge of the 3D view to move up and down. It is a mock slice, not a slicer: no G-code and no toolpaths.",
+    ),
+    (
         "print:Layer preview",
         "Show where the layers fall.",
         "Cuts the plate at a layer, as a slicer shows it after slicing: what is below is solid, the layer itself is the light cut face, what is above is a faint ghost. Move the slider at the right edge of the 3D view. It is not a slicer: no toolpaths.",
@@ -3490,6 +5632,81 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "field:extrude.taper2",
         "Lean of the second side, in degrees.",
         "Used with Two distances. Leave it empty to lean the second side by the same angle as the first. A positive angle opens the walls outward as they go away from the sketch, a negative one closes them in.",
+    ),
+    (
+        "field:hole.drill_point",
+        "End a blind hole in the cone of a drill.",
+        "A twist drill leaves a cone at the bottom of a hole that does not go through. Tick this to model it. The depth stays the depth of the full diameter; the point goes on past it.",
+    ),
+    (
+        "field:hole.point_angle",
+        "The angle of the drill point, in degrees.",
+        "The included angle of the cone at the bottom of the hole. 118 degrees is the usual twist drill; 90 and 135 are also common. It must be between 0 and 180.",
+    ),
+    (
+        "field:hole.left_hand",
+        "Make the thread of the hole left-hand.",
+        "A left-hand thread winds the other way: a screw goes in when it is turned counter-clockwise. Drawings and the thread list say LH.",
+    ),
+    (
+        "field:hole.starts",
+        "How many threads wind side by side.",
+        "A thread with several starts has that many grooves side by side. Each groove climbs the pitch times the number of starts in one turn, so a screw goes in faster. Use 1 for a normal thread, up to 8.",
+    ),
+    (
+        "field:hole.placement",
+        "Where the hole goes.",
+        "A sketch's circles or points: one hole at each circle's centre or at each point. From two edges: pick a flat face and two straight edges, then type how far the centre is from each. At a work point: pick a flat face and a work point, such as one made at a corner.",
+    ),
+    (
+        "field:hole.face",
+        "The flat face the hole starts on.",
+        "Click a flat face in the 3D view, then press Add selected face. The hole is drilled square to this face, into the part. Tick Drill the other way to drill outwards instead.",
+    ),
+    (
+        "field:hole.edge1",
+        "The first edge to measure from.",
+        "Click a straight edge in the 3D view, then press Add selected edge. The distance is measured square to the edge, across the face. When the edge moves, the hole moves with it.",
+    ),
+    (
+        "field:hole.distance1",
+        "How far the centre is from the first edge.",
+        "In millimetres, square to the first edge and into the face. You can type a parameter or a formula, such as width / 2.",
+    ),
+    (
+        "field:hole.edge2",
+        "The second edge to measure from.",
+        "A straight edge that runs a different way from the first one, often the edge at the corner next to it. Click it in the 3D view, then press Add selected edge.",
+    ),
+    (
+        "field:hole.distance2",
+        "How far the centre is from the second edge.",
+        "In millimetres, square to the second edge and into the face. If the two distances put the centre off the face, the hole says so.",
+    ),
+    (
+        "field:hole.point",
+        "The work point the hole is centred on.",
+        "Choose a work point from the list. Make one first with Work Point, for example at a corner of the part. If the point is not on the face, it is moved straight onto it.",
+    ),
+    (
+        "field:hole.depth_to",
+        "What the depth is measured to.",
+        "The end of the full diameter: the drill point goes on past the depth. The tip of the drill point: the whole hole, point and all, is as deep as you typed, as many drawings give it.",
+    ),
+    (
+        "field:hole.taper",
+        "Make a conical hole, in degrees.",
+        "The angle between the wall of the hole and its axis. The hole is the diameter you typed where it starts and gets narrower as it goes in. 0 is a straight hole. It must be under 45 degrees, and a tapped hole cannot be tapered.",
+    ),
+    (
+        "field:thread.left_hand",
+        "Make the thread left-hand.",
+        "A left-hand thread winds the other way: a nut goes on when it is turned counter-clockwise. Drawings and the thread list say LH.",
+    ),
+    (
+        "field:thread.starts",
+        "How many threads wind side by side.",
+        "A thread with several starts has that many grooves side by side. Each groove climbs the pitch times the number of starts in one turn. Use 1 for a normal thread, up to 8.",
     ),
     (
         "field:shell.direction",
@@ -3637,6 +5854,11 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Raised adds material on the outside of the face. Sunk takes material away from the inside, like an engraving. The feature is named Emboss or Engrave to match.",
     ),
     (
+        "field:emboss.wrap",
+        "Roll the shapes round a cylinder.",
+        "Instead of projecting the shapes straight onto a round face, roll them round it, like a label on a can. A width in the sketch becomes the same length around the cylinder, so letters keep their size. The sketch must be on a plane parallel to the cylinder's axis, and the shapes must be less than one turn wide.",
+    ),
+    (
         "field:scale.mode",
         "How the part is scaled.",
         "The same all round keeps the shape. A factor on each axis changes it. Stretch changes one direction only. Flat faces stay flat; round faces of a part with unequal factors become free-form surfaces.",
@@ -3645,6 +5867,41 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "field:scale.about",
         "The point that stays.",
         "The point does not move when the part grows or shrinks. The origin is the corner of the drawing, the middle is the centre of the bodies, and a point is one you type.",
+    ),
+    (
+        "field:scale.limit",
+        "Stretch only beyond this level.",
+        "A coordinate along the stretch axis. The part is cut there, only the material beyond it is stretched, and the cut face keeps its size and place, so a boss can grow longer without getting fatter. Blank: the whole part. A parameter name works too.",
+    ),
+    (
+        "field:scale.limit_side",
+        "Which side of the level is stretched.",
+        "Above stretches the material at larger coordinates than the level, below the material at smaller ones. The other part stays exactly as it is.",
+    ),
+    (
+        "field:sweep.turn",
+        "Whether the profile turns along the path.",
+        "Not turned: the profile keeps its angle to the path. Twisted: it turns a set number of degrees about the path from start to end, evenly. Turned by a guide curve: it keeps pointing at a second curve beside the path.",
+    ),
+    (
+        "field:sweep.twist",
+        "Degrees the profile turns about the path.",
+        "The profile turns this far from the start to the end of the path, evenly along its length. A positive number turns counter-clockwise looking along the path. The path must be smooth. Up to 3600 degrees either way.",
+    ),
+    (
+        "field:sweep.guide_id",
+        "The curve the profile follows.",
+        "Pick a sketch or a 3D sketch with one curve beside the path. The profile turns so that it keeps pointing at it. A twist and a guide cannot be used together.",
+    ),
+    (
+        "field:sweep.guide_mode",
+        "What the guide curve does to the profile.",
+        "Turn the profile towards it: the size stays. Turn and size the profile to touch it: the profile also grows or shrinks so its rim stays on the guide, which must start on the rim. The profile may then have no holes.",
+    ),
+    (
+        "field:thread.tolerance_class",
+        "Tolerance class of a metric thread, such as 6g.",
+        "ISO 965 class: a grade and a position, lower case for a shaft (6g, 4h) and upper case for a hole (6H, 7H). The thread is cut in the middle of the class's limits. Blank is the basic size, and tapered pipe threads have no class.",
     ),
     (
         "field:face_edit:move.distance",
@@ -3943,13 +6200,23 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "Corner",
-        "Join or open the seam between two flanges.",
-        "Pick two flanges on neighbouring edges of a square corner. A closed corner lets them meet. An open corner cuts each flange back by half the seam width, so a gap is left between them, in the part and in the flat shape.",
+        "Join, open or overlap the seam of two flanges.",
+        "Pick two flanges on neighbouring edges of a square corner. Closed lets them meet, open cuts each back by half the seam width, and overlap runs the first flange's leg past the corner over the end of the second. Each shows in the part and in the flat shape.",
     ),
     (
         "Cut-out",
         "Cut a rectangular hole, also across a bend.",
         "Pick a flange and give the rectangle as it looks in the flat shape: where it starts along the flange, where it starts across the bend, and its size. A hole that covers the bend is cut through the folded metal as well.",
+    ),
+    (
+        "Sheet Cut",
+        "Cut holes from a sketch, also over bends.",
+        "Pick a sketch of closed outlines: each one becomes a hole square to the metal, cut as if in the flat shape, so it follows a bend. Draw it flat (on the plate's plane, read as the flat shape) or on the face of a flange. Over a bend an outline must be convex.",
+    ),
+    (
+        "field:sheet_cut.sketch_id",
+        "The sketch whose closed outlines are cut.",
+        "Lines, arcs, circles and curves that close make the holes. On a plane parallel to the plate the sketch is the flat shape; on a flange's face it is carried into that flange's flat shape. Each hole must lie wholly in the metal and not meet another cut.",
     ),
     (
         "Form",
@@ -3958,8 +6225,8 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "Convert to Sheet Metal",
-        "Turn a plain box into a sheet-metal tray.",
-        "Works on one solid that is a plain box. The box becomes a floor and four walls of the thickness you choose, with the same outer size. Choose which face is open, and a seam width if the corners should be open. Other shapes are not converted.",
+        "Turn a box, prism or bent profile into sheet metal.",
+        "A plain box or a straight-sided convex prism becomes a tray: a floor and a wall on each side, with the same outer size. A strip of one thickness bent at sharp corners (an L, U or Z) becomes a base and flanges, its longest flat wall the base. Curved shapes are not converted.",
     ),
     (
         "Sheet Styles",
@@ -3988,13 +6255,13 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "field:sheet_corner.kind",
-        "Closed meets; open leaves a seam.",
-        "A closed corner lets the two flanges meet without a gap. An open corner cuts both back by half the seam width. Both flanges must reach the corner, be bent at most 90 degrees the same way, and have no flange on them.",
+        "Closed meets, open leaves a seam, overlap laps.",
+        "Closed lets the flanges meet; open cuts both back by half the seam width; overlap lengthens the first flange's leg past the corner and the second's up to the seam. Both flanges must reach the corner, bend the same way and have no flange on them. Overlap needs both bent 90 degrees.",
     ),
     (
         "field:sheet_corner.gap",
         "How wide the seam is, in mm.",
-        "The width of the open seam between the two flanges. Each flange is cut back by half of it at the corner, in the part and in the flat shape. It must be above 0.",
+        "For an open corner, the width of the seam: each flange is cut back by half of it, and it must be above 0. For an overlap, the space left between the two legs, 0 or more. Both show in the part and in the flat shape.",
     ),
     (
         "field:sheet_corner.relief",
@@ -4043,13 +6310,13 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "field:sheet_convert.open_face",
-        "Which face of the box is left open.",
-        "With the top open, the bottom face becomes the floor and the walls rise. With the bottom open, the top face becomes the roof and the walls hang down. The outer size of the box stays the same.",
+        "Which face of the tray is left open.",
+        "With the top open, the bottom face becomes the floor and the walls rise. With the bottom open, the top face becomes the roof and the walls hang down. The outer size stays the same; a bent profile ignores this.",
     ),
     (
         "field:sheet_convert.corner_gap",
-        "The seam at the four corners, in mm.",
-        "Zero closes the corners so the walls meet. A number above zero rips the corners open: each wall is cut back by half of it at both ends, as an open corner does.",
+        "The seam at the square corners, in mm.",
+        "Zero closes the corners so the walls meet. A number above zero rips the square corners open: each wall is cut back by half of it there, as an open corner does. Corners that are not square, and bent profiles, get no seam.",
     ),
     (
         "styles:Smallest radius",
@@ -4120,6 +6387,192 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "params:Properties",
         "Edit the custom properties of this document.",
         "Properties are a name and a text, for example Supplier. A drawing can show one in its title block as Model followed by a dot and the name, and the parts list of an assembly shows the properties of each part.",
+    ),
+    (
+        "Document Properties",
+        "Title, part number, mass, cost and your own properties.",
+        "Lists the standard properties of the part or assembly and the ones you add. Each has a type (text, number, date, yes/no), a value and, for numbers, a unit. A drawing's title block and the parts list show them.",
+    ),
+    // ---- the Drawing Standards window
+    (
+        "Drawing Standards",
+        "Standard, styles, templates and title blocks.",
+        "Puts ISO, ANSI or DIN line widths, line types, text heights and arrowheads on the drawing, or a style set of your own. Save the sheet as a template to start other sheets from, and build a title block whose fields show the model's properties.",
+    ),
+    (
+        "dwgstd:Page",
+        "Show this page of the window.",
+        "Standard and styles sets the pens and text of the drawing, Templates keeps sheets to start from, and Title block lets you change the boxes and fields in the corner of the sheet.",
+    ),
+    (
+        "dwgstd:Standard",
+        "Put this standard on the drawing.",
+        "Sets every style of the drawing to what the standard asks for: thick and thin line widths, dashed and chain lines, text heights, the arrowhead and the decimal sign. ANSI also turns projected views to third angle.",
+    ),
+    (
+        "dwgstd:Style set",
+        "Put this style set of yours on the drawing.",
+        "A style set is a standard with your own changes, saved under a name. Choosing it gives the drawing its widths, line types, text heights and arrowheads, and the projection angle of the standard it was made from.",
+    ),
+    (
+        "dwgstd:Delete style set",
+        "Delete this style set of yours.",
+        "Removes the saved style set from your settings folder. Drawings that used it keep their styles; only the name for choosing it again goes away.",
+    ),
+    (
+        "dwgstd:Width",
+        "Pen width in millimetres.",
+        "How wide the lines of this kind are printed, in millimetres. ISO keeps thick lines twice as wide as thin ones: 0.5 and 0.25 in the usual line group. Press Apply to use it.",
+    ),
+    (
+        "dwgstd:Line type",
+        "Solid, dashed, chain, double chain or dotted.",
+        "The pattern of the lines of this kind. The lengths of the dashes and gaps follow the standard: under ISO they grow with the line width, under ANSI they are fixed millimetres. Press Apply to use it.",
+    ),
+    (
+        "dwgstd:Text height",
+        "Height of capital letters, in millimetres.",
+        "How tall the text of this kind is printed. ISO heights go 2.5, 3.5, 5, 7 and on; ANSI uses 3 for notes and 6 for titles. Press Apply to use it.",
+    ),
+    (
+        "dwgstd:Arrow length",
+        "Length of an arrowhead, in millimetres.",
+        "How long the arrowheads at the ends of dimension lines are drawn. ANSI asks for 3 mm, three times as long as wide. Press Apply to use it.",
+    ),
+    (
+        "dwgstd:Arrowhead",
+        "How dimension lines end.",
+        "A filled or open triangle, two open strokes, an oblique stroke as on building drawings, or a dot. Every dimension of the drawing uses it.",
+    ),
+    (
+        "dwgstd:Opening",
+        "Angle of the arrowhead, in degrees.",
+        "How wide the arrowhead opens: DIN uses 15 degrees, many ISO drawings 30. A wider opening gives a blunter arrow.",
+    ),
+    (
+        "dwgstd:Decimal sign",
+        "Point or comma before the decimals.",
+        "Choose a comma to write 12,5 instead of 12.5 in the dimensions, as DIN drawings do. The values themselves do not change.",
+    ),
+    (
+        "dwgstd:Apply",
+        "Use the changed styles on the drawing.",
+        "Sends every width, line type, text height and arrow you have changed to the drawing, which is drawn again. Undo takes the change back.",
+    ),
+    (
+        "dwgstd:Style set name",
+        "Name of the style set to save.",
+        "Type a name for the drawing's present standard and styles. Saved style sets are listed beside the standards and can be put on any drawing.",
+    ),
+    (
+        "dwgstd:Save style set",
+        "Save these styles under the name.",
+        "Writes the drawing's standard and styles to your settings folder under the name typed beside it, replacing one of the same name.",
+    ),
+    (
+        "dwgstd:Use template",
+        "Put this template on the sheet.",
+        "Gives the sheet the template's paper size, frame and title block, and the drawing its standard and styles. Properties such as Company are filled in where the drawing has none.",
+    ),
+    (
+        "dwgstd:New drawing",
+        "Start a new drawing from this template.",
+        "Makes a new drawing with one sheet set up as the template says: size, frame, title block, standard and styles. It opens in its own tab.",
+    ),
+    (
+        "dwgstd:Delete template",
+        "Delete this template.",
+        "Removes the template file from your settings folder. Sheets made from it keep their frame and title block.",
+    ),
+    (
+        "dwgstd:Template name",
+        "Name of the template to save.",
+        "Type a name for a template made from the sheet in front: its paper, frame, title block and the drawing's standard and styles.",
+    ),
+    (
+        "dwgstd:Save template",
+        "Save this sheet as a template.",
+        "Writes the sheet's size, frame and title block with its fields, and the drawing's standard, styles, Company and Author, to a template file you can start sheets and drawings from.",
+    ),
+    (
+        "dwgstd:Block",
+        "Show the fields of this title block.",
+        "Lists the fields of the title block so you can change them. The one marked on sheet is the block the sheet in front uses.",
+    ),
+    (
+        "dwgstd:Use block",
+        "Use this title block on the sheet.",
+        "The sheet in front gets the chosen title block in its corner, with its fields filled from the drawing and the model.",
+    ),
+    (
+        "dwgstd:Field",
+        "Pick a field to change it, or type a name.",
+        "Clicking a field puts its kind, text and place in the row below, where you can change them. A new name adds a field to the block.",
+    ),
+    (
+        "dwgstd:Field kind",
+        "Property, fixed text, or asked for per sheet.",
+        "A property field shows a value from the drawing or model each time, such as the part number or mass. Static text is printed as typed, and a prompted field is filled in for each sheet.",
+    ),
+    (
+        "dwgstd:Field text",
+        "The property to show, or the text.",
+        "For a property field choose what it shows: the drawing's title, the sheet's scale, or Model and the name of any property of the part, including your own. For other kinds type the text.",
+    ),
+    (
+        "dwgstd:Field place",
+        "Place and height of the field, in millimetres.",
+        "X and Y are measured from the bottom left corner of the title block to the start of the text. Height is the height of its capital letters.",
+    ),
+    (
+        "dwgstd:Add field",
+        "Add the field to the block, or change it.",
+        "Puts the field in the row into the title block, or changes the field of the same name. The cross on a row takes that field out.",
+    ),
+    (
+        "dwgstd:Make block",
+        "Make a new title block on this sheet.",
+        "Makes a title block under the typed name, as a copy of the one shown or empty with only its outline, and puts it on the sheet in front. Add fields to it afterwards.",
+    ),
+    (
+        "props:Value",
+        "The value: a text, a number, a date or yes/no.",
+        "Type the value. A number is in the unit beside it; 500 g in a kg field becomes 0.5. A date is written 2026-12-20. Leave it empty when the expression gives the value.",
+    ),
+    (
+        "props:Unit",
+        "The unit of the number: mm, kg, l, EUR ...",
+        "Lengths (mm, cm, m, in, ft), masses (g, kg, t, lb), areas and volumes are converted when an expression gives the value. Any other word, such as EUR, is shown after the number as it is.",
+    ),
+    (
+        "props:Expression",
+        "Work the value out from parameters and properties.",
+        "For a number, write a formula with parameters, other number properties and Mass, Volume or Area of the model, for example Mass * 4. For a text, put names in braces: {PartNumber}-{Revision}. Leave it empty to type the value.",
+    ),
+    (
+        "props:Remove",
+        "Remove this property from the document.",
+        "Takes the property out of the document. A standard one stays in the list, empty, and Material and Mass go back to what the model says.",
+    ),
+    (
+        "props:New name",
+        "The name of a new property.",
+        "Letters, digits and underscores, starting with a letter, for example Supplier or Weld_class. Expressions and title blocks use this name.",
+    ),
+    (
+        "props:New type",
+        "What kind of value the new property holds.",
+        "Text for words, Number for amounts with a unit, Date for a day, Yes/No for a check. The type decides how the value is checked and shown.",
+    ),
+    (
+        "props:Add",
+        "Add the new property to the document.",
+        "Adds the property with its type, value, unit and expression. It is saved with the document and shown at once in the list above.",
+    ),
+    (
+        "props:Apply",
+        "Save the changed values now.",
+        "Saves every row you changed and keeps the window open, so you can see what the expressions give. OK does the same and closes the window.",
     ),
     (
         "paramwin:Name",
@@ -4410,6 +6863,21 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Exploded View",
         "Draw an assembly pulled apart.",
         "Pick an assembly and one of its exploded views. The parts are drawn where the steps put them. A parts list and a balloon on every part are added unless you turn that off.",
+    ),
+    (
+        "Hatching",
+        "Choose the hatch pattern, angle and spacing of a section.",
+        "Pick a section or broken-out section. Choose lines, cross-hatch, dots or solid, turn the lines to any angle and spread them with a scale. A region number changes only that cut piece, so each part cut through can have its own.",
+    ),
+    (
+        "Section Parts",
+        "Choose which parts a section cuts and which stay whole.",
+        "For a section of an assembly. Bolts, nuts, washers and pins from the catalogue are drawn whole when the cut runs along them. You can name more parts to leave whole, such as a shaft, or cut the bolts after all.",
+    ),
+    (
+        "Edge Display",
+        "Show or hide hidden edges, tangent edges and threads.",
+        "Pick a view. Hidden edges can be left out or drawn dashed; tangent edges, where faces meet smoothly, can be left out, drawn thin, drawn like seen edges or dashed. Untick the box to leave the cosmetic threads out.",
     ),
     (
         "Symbols menu",
@@ -4782,6 +7250,96 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Tick it to shade the faces. Untick it to take the shading off.",
     ),
     (
+        "field:view:hatch.view",
+        "Pick the section to hatch.",
+        "A section view or a broken-out section. Other views cut nothing, so they have nothing to hatch.",
+    ),
+    (
+        "field:view:hatch.pattern",
+        "The hatch pattern.",
+        "Lines at 45 degrees is the usual one for metal. From the material goes back to what the part is made of. Keep the pattern leaves it as it is.",
+    ),
+    (
+        "field:view:hatch.angle",
+        "Turn the lines to this angle.",
+        "Degrees anticlockwise from the horizontal of the paper. A cross-hatch keeps its two runs crossed. Leave it blank to keep the angle.",
+    ),
+    (
+        "field:view:hatch.scale",
+        "Spread the lines further apart.",
+        "The spacing of the pattern is multiplied by this number, from 0.1 to 20. 2 doubles the gap between the lines. Leave it blank to keep it.",
+    ),
+    (
+        "field:view:hatch.region",
+        "Change only one cut piece.",
+        "The cut pieces are numbered 1, 2, 3 from the left of the view. With a number only that piece gets the pattern, angle and spacing. Leave it blank to change the whole view.",
+    ),
+    (
+        "field:view:hatch.component",
+        "Change only one component of an assembly.",
+        "Type the name it has in the assembly, such as housing:1. It gets the pattern, angle and spacing wherever it is cut in this view. Leave it blank to change the whole view.",
+    ),
+    (
+        "field:view:hatch.components",
+        "Tell components apart by their hatching.",
+        "Each its own way turns or spaces the lines so that components that touch differ, and a component keeps its lines when the drawing is updated. A hatch you chose yourself is left alone.",
+    ),
+    (
+        "field:view:parts.view",
+        "Pick the section to change.",
+        "A section view or a broken-out section of an assembly. A section of a single part is always cut.",
+    ),
+    (
+        "field:view:parts.fasteners",
+        "Cut the bolts and nuts, or draw them whole.",
+        "Drawn whole is the usual way: bolts, screws, nuts, washers and pins from the catalogue are not cut when the cut runs along them. A cut straight across one shows it cut and hatched.",
+    ),
+    (
+        "field:view:parts.whole",
+        "Name more components to leave whole.",
+        "Type the names they have in the assembly with commas between them, such as shaft:1, key:1. The name of a sub-assembly stands for everything in it.",
+    ),
+    (
+        "field:view:parts.cut",
+        "Name components to cut after all.",
+        "Type the names they have in the assembly with commas between them. They are cut and hatched even if they are bolts or stood in the other list.",
+    ),
+    (
+        "field:view:parts.reset",
+        "Start again with empty lists.",
+        "Tick it to forget every name given before. The names typed in this window are used after that.",
+    ),
+    (
+        "field:view:hatch.alternate",
+        "Hatch neighbouring pieces differently.",
+        "Every second cut piece is turned a quarter and every third and fourth drawn closer, so parts that touch can be told apart.",
+    ),
+    (
+        "field:view:hatch.reset",
+        "Forget the angle, spacing and pieces.",
+        "Tick it to start again from the plain pattern before the rest of the window is applied.",
+    ),
+    (
+        "field:view:edges.view",
+        "Pick the view to change.",
+        "Any view of the sheet. The choices apply to this view only.",
+    ),
+    (
+        "field:view:edges.hidden",
+        "How hidden edges are drawn.",
+        "Not drawn leaves them out. Dashed draws them in thin dashes. As the sheet or parent follows the view it comes from.",
+    ),
+    (
+        "field:view:edges.tangent",
+        "How tangent edges are drawn.",
+        "Tangent edges are where two faces meet smoothly, like the edge of a rounded corner. They can be left out, drawn thin, drawn like seen edges or drawn dashed.",
+    ),
+    (
+        "field:view:edges.threads",
+        "Draw the cosmetic threads.",
+        "The thin lines and three-quarter circles that show a thread in a hole or on a shaft. Untick it to leave them out of this view.",
+    ),
+    (
         "field:view:exploded.file",
         "Pick the assembly.",
         "The assembly file that has the exploded view. Type its path or use Browse.",
@@ -4820,6 +7378,91 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "field:view:exploded.balloons",
         "Add the parts list and balloons.",
         "Puts a parts list on the sheet, if there is none, and a numbered balloon on every part. Untick it to leave them out.",
+    ),
+    (
+        "Flat Pattern View",
+        "Draw a sheet-metal part flat.",
+        "Pick a sheet-metal part file. Its flat blank, the plate before it is bent, is drawn on the sheet seen from above, with its cut-outs. Add a bend table to it with Bend Table.",
+    ),
+    (
+        "Bend Table",
+        "List the bends of a flat view in a table.",
+        "Pick a flat-pattern view. A table lists each bend: tag, up or down, angle, inside radius, K-factor, bend allowance and length. The tags B1, B2 and the bend lines are drawn on the view.",
+    ),
+    (
+        "Assembly Steps",
+        "Put assembly instructions on the sheet.",
+        "Pick an assembly and one of its exploded views. Each step gets a picture, last part off first on, with only its own trail. The step's text and note are written under it.",
+    ),
+    (
+        "field:view:flat.file",
+        "Choose the sheet-metal part.",
+        "A part with a sheet base and its flanges or bends. Other parts have no flat pattern and are refused.",
+    ),
+    (
+        "field:view:flat.scale",
+        "Choose the scale.",
+        "One is full size and 0.5 is half. Blank picks a standard scale at which the blank fills at most half the frame.",
+    ),
+    (
+        "field:view:flat.display",
+        "Show or hide hidden lines.",
+        "Only what is seen draws the outline and cut-outs. Hidden lines dashed adds the edges under the plate.",
+    ),
+    (
+        "field:view:bendtable.view",
+        "Choose the flat-pattern view.",
+        "The view made with Flat Pattern View. A view of the folded part has no bend lines to list.",
+    ),
+    (
+        "field:view:bendtable.tags",
+        "Write the tags at the bends.",
+        "Writes B1, B2 and so on beside the middle of each bend line, the same tag as the table row.",
+    ),
+    (
+        "field:view:bendtable.bend_lines",
+        "Draw the bend lines.",
+        "Draws each bend line as a thin chain line across the blank. Taking the table off takes them too.",
+    ),
+    (
+        "field:view:steps.file",
+        "Choose the assembly.",
+        "The assembly file whose exploded view gives the steps.",
+    ),
+    (
+        "field:view:steps.explosion",
+        "Type the name of the exploded view.",
+        "The name it has in the assembly panel. A wrong name is refused and the names it has are listed.",
+    ),
+    (
+        "field:view:steps.orientation",
+        "Choose the direction to look from.",
+        "A corner (isometric) is the usual choice for assembly pictures.",
+    ),
+    (
+        "field:view:steps.scale",
+        "Choose the scale.",
+        "One is full size. Blank picks the largest standard scale at which every picture fits its cell.",
+    ),
+    (
+        "field:view:steps.columns",
+        "Choose how many pictures in a row.",
+        "A whole number. Blank makes the grid about square: two for four steps, three for nine.",
+    ),
+    (
+        "field:view:steps.notes",
+        "Write the text of each step.",
+        "Writes the step number, the parts it fits and its note under each picture. Untick it for pictures only.",
+    ),
+    (
+        "present:Step note",
+        "Type a note for this assembly step.",
+        "The note goes under the step's picture on a drawing made with Assembly Steps. It is kept in the assembly file.",
+    ),
+    (
+        "present:Save note",
+        "Keep the note on the step.",
+        "Writes the note into the assembly, where undo can take it back. An empty note takes it off.",
     ),
     (
         "field:view:exploded.trails",
@@ -5358,8 +8001,38 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     ),
     (
         "field:loft.smoothing",
-        "Smooth out the skin.",
-        "Lets the skin be smoother between the sketches, as smooth as the Smoothness choice below. It may then pass a little less exactly through them.",
+        "Lets the skin bend evenly between the sketches.",
+        "Off: the skin passes exactly through every sketch and may crease where they change shape fast. On: it is made as one even surface, as smooth as the Smoothness choice that then shows, and may pass a little off the middle sketches. Use it when the loft ripples or creases at the middle sketches.",
+    ),
+    (
+        "field:loft.start",
+        "How the skin leaves the first sketch.",
+        "Free: the blend takes it where it goes. Square to the sketch: the skin leaves the first sketch straight out of it, so the loft starts like a straight extrusion and then bends. Along a direction: the skin leaves the sketch running the way you choose below. Not for a straight loft or one along rails.",
+    ),
+    (
+        "field:loft.start_direction",
+        "The way the skin runs at the first sketch.",
+        "An axis of the part. It may not lie in the plane of the sketch, as the skin could not leave the sketch then. The loft turns it to point towards the next sketch.",
+    ),
+    (
+        "field:loft.start_weight",
+        "How strongly the start direction pulls.",
+        "1 is the usual pull. A bigger number (up to 4) keeps the skin running in the start direction for longer before it bends towards the next sketch; a smaller one bends it sooner.",
+    ),
+    (
+        "field:loft.end",
+        "How the skin reaches the last sketch.",
+        "Free: the blend takes it where it goes. Square to the sketch: the skin arrives straight into the last sketch. Along a direction: it arrives running the way you choose below. Not for a straight loft or one along rails.",
+    ),
+    (
+        "field:loft.end_direction",
+        "The way the skin runs at the last sketch.",
+        "An axis of the part. It may not lie in the plane of the sketch. The loft turns it to point from the sketch before towards the last one.",
+    ),
+    (
+        "field:loft.end_weight",
+        "How strongly the end direction pulls.",
+        "1 is the usual pull. A bigger number (up to 4) has the skin run in the end direction for longer before it reaches the last sketch.",
     ),
     (
         "field:mould_split.parting",
@@ -5974,6 +8647,136 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "Sculpts a free-form shape: one skin is laid over a frame (the bodies of the part, or a simple shape) and the brushes shape the skin. Has layers, a heat map, the frame sizes and a health check for export. Leaving the tab puts the brush down.",
     ),
     (
+        "tab:Look",
+        "Materials, lights, sky and camera for pictures.",
+        "Holds the choices for how realistic pictures of this document look: the materials, the lights, the sky and floor round the model, and the camera. They are kept in the file and used by Render and by animations.",
+    ),
+    (
+        "Lights",
+        "Choose how the pictures are lit.",
+        "Opens the Look window at its Lights page: a lighting preset, or your own sun, sky strength, exposure and up to four lamps. Apply keeps it in the document, and every realistic picture of it uses it.",
+    ),
+    (
+        "Environment",
+        "Choose the sky and floor round the model.",
+        "Opens the Look window at its Environment page: a sky made by the program or a .hdr picture that lights the model, how strong it is and how it is turned, the background and the floor. Apply keeps it in the document.",
+    ),
+    (
+        "Camera",
+        "Choose where the picture is taken from.",
+        "Opens the Look window at its Camera page: take the camera of a saved view or the view on the screen. Pictures and animations of this document are then taken from there when no other view is chosen.",
+    ),
+    (
+        "look:Materials page",
+        "Materials and appearances.",
+        "Shows the material and the appearance of the part in front, which the pictures show, and opens their windows to change them.",
+    ),
+    (
+        "look:Lights page",
+        "The lights of the pictures.",
+        "Shows the lighting of the pictures: a preset or your own sun, sky, exposure and lamps. Apply light keeps it in the document.",
+    ),
+    (
+        "look:Environment page",
+        "The sky, background and floor.",
+        "Shows the sky that surrounds and lights the model, the background and the floor. Apply environment keeps them in the document.",
+    ),
+    (
+        "look:Camera page",
+        "Where the pictures are taken from.",
+        "Shows the camera of the Look and lets you take it from a saved view or from the view on the screen, or take it away.",
+    ),
+    (
+        "look:Close",
+        "Close the window.",
+        "Closes the Look window. What you applied stays in the document; boxes you changed without applying are kept in the window for next time.",
+    ),
+    (
+        "look:Clear Look",
+        "Take the whole Look away.",
+        "Takes the lights, sky, background, floor and camera of the Look out of the document, so pictures look as standard again. Undo brings it back.",
+    ),
+    (
+        "look:Render",
+        "Open the Render window.",
+        "Opens the Render window to make a realistic picture with this Look. When the Look has a camera, the picture is taken from it.",
+    ),
+    (
+        "look:Material",
+        "Change what the part is made of.",
+        "Opens the Material window. The material gives the part its colour and shine in pictures, and its weight.",
+    ),
+    (
+        "look:Appearance",
+        "Change the colour and finish.",
+        "Opens the Appearance window to give the part, a body or a face a colour, gloss, metal or a picture. Realistic pictures show it.",
+    ),
+    (
+        "look:Apply light",
+        "Keep this light in the document.",
+        "Keeps the lighting shown here in the document. Render, animations and an agent's pictures then use it when they are not told another light.",
+    ),
+    (
+        "look:Sky",
+        "The sky round the model.",
+        "None keeps the plain sky. Studio, Day and Dusk are skies the program makes; a picture file is a .hdr photo of a real place. The sky lights the model and fills the background.",
+    ),
+    (
+        "look:Sky picture",
+        "The .hdr file of the sky.",
+        "Type the path of a Radiance .hdr picture, in the project folder or a full path. Other picture formats are not read.",
+    ),
+    (
+        "look:Sky strength",
+        "How bright the sky is.",
+        "Makes the sky and the light it gives brighter or darker. 1 is the sky's own brightness.",
+    ),
+    (
+        "look:Sky turn",
+        "Turn the sky round the model.",
+        "Turns the sky about the up direction, so the bright part of it lights the model from another side.",
+    ),
+    (
+        "look:Background",
+        "What is behind the model.",
+        "Sky shows the sky, White a white page, and Transparent leaves the background empty so the picture can go on top of something else.",
+    ),
+    (
+        "look:Floor",
+        "A floor under the model.",
+        "Puts a floor under the model that catches its shadow. Take it away for a model that floats.",
+    ),
+    (
+        "look:Apply environment",
+        "Keep the sky, background and floor.",
+        "Keeps the sky, its strength and turn, the background and the floor in the document. Pictures and animations use them when not told otherwise.",
+    ),
+    (
+        "look:Saved view",
+        "Choose a saved view.",
+        "Chooses one of the views saved in this document. Use saved view then copies its camera into the Look.",
+    ),
+    (
+        "look:Use saved view",
+        "Take the camera of this saved view.",
+        "Copies the camera of the chosen saved view into the Look: where the eye is, what it looks at and the field of view. Pictures are then taken from there.",
+    ),
+    (
+        "look:Use screen",
+        "Take the camera of the view on the screen.",
+        "Copies the camera of the 3D view as it is now into the Look, so pictures are taken from exactly what you see.",
+    ),
+    (
+        "look:No camera",
+        "Take the camera out of the Look.",
+        "Takes the camera away from the Look, so pictures use the standard iso view again or the view chosen in the Render window.",
+    ),
+    (
+        "look:Saved Views",
+        "Open the Saved Views window.",
+        "Opens the window where views of this document are saved, renamed and deleted. A saved view can then be the camera of the Look.",
+    ),
+    (
         "tab:Surface",
         "Work with surfaces.",
         "Holds the tools for making and changing surfaces, trimming and joining them, and turning a closed set of surfaces into a solid.",
@@ -6261,7 +9064,7 @@ pub const TIPS: &[(&str, &str, &str)] = &[
     (
         "print:Tool Measure",
         "Measure distances on the model.",
-        "Switches on the measure tool: click two points on the model and the distance appears in the status bar. Press it again, or Return, to leave the tool.",
+        "Switches on the measure tool: click corners, edges or faces of the model and the Measure window shows the distance, lengths, radii, areas and angles in the unit of the document. Press it again, or Return, to leave the tool.",
     ),
     (
         "print:Tool Check",
@@ -6393,6 +9196,963 @@ pub const TIPS: &[(&str, &str, &str)] = &[
         "update:Later",
         "Keep working; the new version starts next time.",
         "Leaves the program running as it is. The new version is already in place, so the next time you start the program it is the new one.",
+    ),
+    // ---- the small file windows (P2 design gaps)
+    (
+        "file:Replace",
+        "Write over the file that is there.",
+        "Saves into the file of that name, and what was in it before is gone. Choose this only when the old file is not needed any more.",
+    ),
+    (
+        "file:Keep",
+        "Keep the file that is there.",
+        "Nothing is written and the old file stays as it is. You can save again under another name. Esc does the same.",
+    ),
+    (
+        "close:Save",
+        "Save the document, then close it.",
+        "Writes the changes to the document's file and closes its tab. A document with no file yet opens the Save as window first.",
+    ),
+    (
+        "close:Discard",
+        "Close it and lose the changes.",
+        "Closes the document's tab without saving. What was changed since the last save is lost, and the file stays as it was then.",
+    ),
+    (
+        "close:Cancel",
+        "Keep the document open.",
+        "Nothing is saved or thrown away. The document stays open with its changes, so you can go on working. Esc does the same.",
+    ),
+    (
+        "trust:Allow the rules",
+        "Let the rules of this file run.",
+        "Rules are small programs that came with the file. They can set sizes, hide features and write properties. Allow them only for files you trust.",
+    ),
+    (
+        "trust:Not now",
+        "Keep the rules switched off.",
+        "The file stays open and works, but its rules do not run. You can allow them later in the Rules or Scripts window.",
+    ),
+    // ---- crosses that take one row out (P2 design gaps)
+    (
+        "paramwin:Remove value",
+        "Take this value out of the list.",
+        "Removes this one value from the parameter's list. Nothing changes in the part until you press OK.",
+    ),
+    (
+        "paramwin:Remove property",
+        "Take this property away.",
+        "Deletes the property from the document straight away. A title block or parts list that showed it shows nothing there. Undo brings it back.",
+    ),
+    (
+        "assembly:Remove component",
+        "Take this part out of the assembly.",
+        "Removes the component and every constraint that held it. The part's own file is not touched. Undo brings it back.",
+    ),
+    (
+        "assembly:Remove constraint",
+        "Take this constraint away.",
+        "Deletes the constraint, so the parts it held can move again in the ways it stopped. Undo brings it back.",
+    ),
+    (
+        "assembly:Pick thread",
+        "Select the screw of this thread.",
+        "Selects the screw in the view and the tree. A thread is drawn as a plain rod in a plain hole, so the two always share the ring between its two diameters. This is how it should be, not a collision.",
+    ),
+    (
+        "dialog:Held by whose",
+        "Whose plane, axis or point.",
+        "Use this instead of clicking a face. Choose the assembly itself or one of its parts here, and then which of its planes or axes in the list beside it. That way you can lock a part to the origin.",
+    ),
+    (
+        "dialog:Held by which",
+        "Which plane, axis or point.",
+        "Every part and the assembly have three planes, three axes and a point at their origin. The work planes, axes and points made in a part come after them, by name, and are followed when the part changes.",
+    ),
+    (
+        "field:constraint:insert.a",
+        "The circle at the mouth of the hole.",
+        "Click the round edge where the hole meets the face the head should rest on, then use it. The face with material round that edge decides which way the part goes in. The part with this edge stays where it is.",
+    ),
+    (
+        "field:constraint:insert.b",
+        "The circle under the head.",
+        "Click the round edge where the shank meets the underside of the head, or the end of a pin, then use it. This is the part that moves.",
+    ),
+    (
+        "field:constraint:insert.offset",
+        "How far apart the two circles are.",
+        "0 puts the head on the face. A positive number lifts the part out of the hole by that many millimetres. A number or an expression.",
+    ),
+    (
+        "field:constraint:insert.flip",
+        "Turn the part the other way round.",
+        "The way round is read from the parts, so that the shank goes into the hole. Tick this when you want the opposite.",
+    ),
+    (
+        "assembly:Pick overlap",
+        "Select the first part of this pair.",
+        "Selects the part in the view and the tree, so you can see where the two parts run into each other and move one of them.",
+    ),
+    (
+        "assembly:Remove pair",
+        "Take this pair of faces out.",
+        "Removes this extra pair of faces or edges from the constraint you are making. The first pair always stays.",
+    ),
+    (
+        "cam:Remove part",
+        "Take this part off the sheet.",
+        "Removes the part from the cutting sheet and its cuts. The part's own file is not touched. Undo brings it back.",
+    ),
+    // ---- the agent card (P2 design gaps)
+    (
+        "agent:Stop agent",
+        "Stop the AI assistant now.",
+        "Stops what the assistant is doing at once and refuses whatever it asks next. What it already changed stays, and Undo can take it back.",
+    ),
+    (
+        "agent:Allow",
+        "Let this command run, this once.",
+        "Lets the assistant run this one command. The next time it asks for the same, you are asked again.",
+    ),
+    (
+        "agent:Refuse",
+        "Do not let this command run.",
+        "The command is not run and the assistant is told you said no. Nothing in your documents changes.",
+    ),
+    (
+        "agent:Stop allowing",
+        "Ask again next time.",
+        "Takes this command off the list of things the assistant may do without asking. The next time it wants to run it, you are asked first.",
+    ),
+    (
+        "agent:level:Nothing",
+        "The assistant may change nothing.",
+        "The assistant can look at your documents but every command that would change one is refused. Pick this while you only want it to answer questions.",
+    ),
+    (
+        "agent:level:Ask every time",
+        "Ask before every change.",
+        "Each command that would change a document waits for your Allow or Refuse. Nothing is changed behind your back.",
+    ),
+    (
+        "agent:level:Ask for removals",
+        "Ask only before deleting.",
+        "Changes that add or edit run at once. Commands that remove things (a feature, a part, a file) wait for your Allow or Refuse.",
+    ),
+    (
+        "agent:level:The same",
+        "This document follows the general level.",
+        "The document in front uses the level chosen above for all documents. Pick another level here to give just this document its own.",
+    ),
+    (
+        "agent:level:This document: nothing",
+        "The assistant may change nothing here.",
+        "Only this document is locked against the assistant. Other documents keep the general level.",
+    ),
+    (
+        "agent:level:This document: ask every time",
+        "Ask before every change here.",
+        "Only this document asks for your Allow before each change. Other documents keep the general level.",
+    ),
+    (
+        "agent:level:This document: ask for removals",
+        "Ask only before deleting here.",
+        "Only this document lets the assistant add and edit freely, and asks before it removes anything. Other documents keep the general level.",
+    ),
+    // ---- the menus of the model tree and the view (P2 design gaps)
+    (
+        "tree:Show problem",
+        "Show what is wrong with this feature.",
+        "Opens the Messages window at this feature's problem, with what went wrong and what you can do about it.",
+    ),
+    (
+        "tree:Edit sketch",
+        "Open this sketch to change it.",
+        "Opens the sketch in the Sketch tab. The part is rebuilt with the new shape when you finish the sketch.",
+    ),
+    (
+        "tree:Redefine Sketch Plane",
+        "Move this sketch to another plane or face.",
+        "Opens the plane window: the plane or face you pick there carries the sketch from now on. The drawing keeps its shape, and the features made from it move with it. Only planes made before the sketch can carry it.",
+    ),
+    (
+        "tree:Edit",
+        "Change this feature's settings.",
+        "Opens the feature's window with the values it has now. Change them and press OK, and the part is rebuilt with them.",
+    ),
+    (
+        "tree:Suppress",
+        "Leave this feature out for now.",
+        "The part is rebuilt as if the feature were not there, but it stays in the tree, greyed out, so you can bring it back.",
+    ),
+    (
+        "tree:Unsuppress",
+        "Bring this feature back.",
+        "The feature that was left out is used again and the part is rebuilt with it.",
+    ),
+    (
+        "tree:Rename",
+        "Give this feature another name (F2).",
+        "Lets you type a new name for the feature in the tree. You can also select it and press F2. The name is only a label, so the part does not change.",
+    ),
+    (
+        "tree:Roll back",
+        "Show the part as it was at this step.",
+        "Moves the end mark under this feature. The features after it are left out, and a new feature goes in here.",
+    ),
+    (
+        "tree:Move up",
+        "Move this feature one step earlier.",
+        "Puts the feature before the one above it, and the part is rebuilt in the new order. Undo puts it back.",
+    ),
+    (
+        "tree:Move down",
+        "Move this feature one step later.",
+        "Puts the feature after the one below it, and the part is rebuilt in the new order. Undo puts it back.",
+    ),
+    (
+        "tree:Delete",
+        "Delete this feature.",
+        "Takes the feature out of the part, and the part is rebuilt without it. Undo brings it back.",
+    ),
+    (
+        "tree:Roll forward",
+        "Show the whole part again.",
+        "Moves the end mark back to the bottom, so every feature is used again.",
+    ),
+    (
+        "tree:Hide",
+        "Hide this body in the view.",
+        "The body is not drawn, but it is still part of the model. Show brings it back.",
+    ),
+    (
+        "tree:Show",
+        "Show this body in the view again.",
+        "The hidden body is drawn again, as before it was hidden.",
+    ),
+    (
+        "tree:Select",
+        "Select this body.",
+        "Selects the body, as a click on it in the view does, so a tool can use it.",
+    ),
+    (
+        "view:Hide selected",
+        "Hide the selected body.",
+        "The selected body is not drawn, so you can see what is behind it. Show all brings it back.",
+    ),
+    (
+        "view:Show all",
+        "Show every hidden body again.",
+        "Draws every body that was hidden again, as it was before.",
+    ),
+    (
+        "view:Clear selection",
+        "Select nothing.",
+        "Takes away the selection, so nothing is picked. The model does not change.",
+    ),
+    (
+        "view:Fit Selection",
+        "Zoom in on what is selected.",
+        "Zooms and moves the view so the selected faces, edges or bodies fill it. With nothing selected the whole model is shown.",
+    ),
+    (
+        "Saved Views",
+        "Keep views and cameras in the document.",
+        "Opens a window where you save the view on the screen under a name, make a user camera from numbers, go back to any of them, rename or delete them, and choose what Home goes to. They are saved in the file.",
+    ),
+    (
+        "views:Home",
+        "Go to the home view.",
+        "Moves the view to the home view: the one you set here, or the standard isometric view from the front, right and above. The same as the round Home button on the view cube.",
+    ),
+    (
+        "views:Fit",
+        "Show the whole model.",
+        "Zooms and moves the view so everything that is shown fills it, keeping the direction you look from.",
+    ),
+    (
+        "views:Set home",
+        "Make the view on the screen the home view.",
+        "The Home button on the view cube will go to what you see now, in this document. It is saved in the file, and Reset home puts back the standard isometric view.",
+    ),
+    (
+        "views:Reset home",
+        "Go back to the standard home view.",
+        "Takes away the home view you set, so Home goes to the standard isometric view again. The saved views are not touched.",
+    ),
+    (
+        "views:Choose",
+        "Choose this view.",
+        "Chooses the view in the list. Then you can restore it, make it the home view, delete it, or type a new name for it.",
+    ),
+    (
+        "views:Restore",
+        "Go to this view.",
+        "Moves the 3D view to the saved camera: where it looked, from which side, how far away, and perspective or orthographic. The model is not changed.",
+    ),
+    (
+        "views:Make home",
+        "Let Home go to this view.",
+        "Sets the chosen view as the home view of this document. The saved view itself stays in the list.",
+    ),
+    (
+        "views:Delete",
+        "Delete this view.",
+        "Takes the chosen view out of the document. If it was also set as the home view, Home keeps going there until you reset it. Undo brings it back.",
+    ),
+    (
+        "views:Rename field",
+        "The new name of the view.",
+        "Type the new name and press Rename. Another view cannot have the same name.",
+    ),
+    (
+        "views:Rename",
+        "Give the view the new name.",
+        "Changes the name of the chosen view. The camera it holds stays as it was. A name that another view already has is refused.",
+    ),
+    (
+        "views:Name",
+        "The name of the view to save.",
+        "Type a name such as Back or Detail and press Save view. A view with the same name is replaced.",
+    ),
+    (
+        "views:Save",
+        "Save the view on the screen.",
+        "Keeps the camera as it is now under this name: where it looks, from which side, how far away, and the projection. The view is saved in the document's file and can be restored later.",
+    ),
+    (
+        "views:Camera name",
+        "The name of the camera.",
+        "Type a name such as Inspector. A camera or a view with the same name is replaced.",
+    ),
+    (
+        "views:Eye",
+        "Where the camera is, in mm.",
+        "The three numbers X, Y and Z of the place the camera looks from. It must be somewhere other than the target.",
+    ),
+    (
+        "views:Target",
+        "What the camera looks at, in mm.",
+        "The three numbers X, Y and Z of the point in the middle of the picture. The camera turns round this point when you drag the view.",
+    ),
+    (
+        "views:Field of view",
+        "How wide the camera sees, in degrees.",
+        "From 5 to 120 degrees. A small number is like a long lens and a big one like a wide lens. It only matters for a perspective camera.",
+    ),
+    (
+        "views:Perspective",
+        "Perspective or orthographic.",
+        "Ticked, things far away look smaller. Unticked, the camera is orthographic and parallel lines stay parallel.",
+    ),
+    (
+        "views:Use screen",
+        "Fill the boxes from the view on the screen.",
+        "Copies the place of the eye, the target, the field of view and the projection of the 3D view into the boxes, so you can change a few numbers and make a camera from it.",
+    ),
+    (
+        "views:Make camera",
+        "Make a user camera from these numbers.",
+        "Keeps a camera made from the eye, the target and the field of view in the document, and lists it with the saved views as a camera. Restore it like any view.",
+    ),
+    (
+        "views:Close",
+        "Close this window.",
+        "Closes the Saved Views window. Nothing is lost: the views stay in the document.",
+    ),
+    // ---- small buttons in panels and windows (P2 design gaps)
+    (
+        "params:Rename",
+        "Give this parameter another name.",
+        "Lets you type a new name. Fields of features that use the old name are not changed, and a warning says which ones still use it.",
+    ),
+    (
+        "params:Unlink",
+        "Keep the value, drop the link.",
+        "The parameter keeps the value it has now but is no longer read from the shared file, so you can change it here.",
+    ),
+    (
+        "params:Remove",
+        "Delete this parameter.",
+        "Takes the parameter away. A formula that still uses it shows a problem until it is changed. Undo brings it back.",
+    ),
+    // ---- the file dialog (filebrowser.rs)
+    (
+        "files:Parent folder",
+        "Go up one folder.",
+        "Shows the folder that holds this one. Backspace or Alt+Up does the same when no text box has the cursor.",
+    ),
+    (
+        "files:Folder path",
+        "The folder shown now.",
+        "Type a folder here and press Enter to go there. ~ is your home folder, so ~/Documents is the Documents folder in it.",
+    ),
+    (
+        "files:Grid",
+        "Show the files as tiles.",
+        "Shows each file and folder as a tile with a picture: a preview for PNG and JPEG pictures, the file type for the rest. The dialog remembers the view for next time.",
+    ),
+    (
+        "files:List",
+        "Show the files as a list.",
+        "Shows each file and folder on a row of its own, with its size and the date it was last changed. The dialog remembers the view for next time.",
+    ),
+    (
+        "files:Show hidden",
+        "Show hidden files and folders.",
+        "Also lists the files and folders whose names start with a dot, which are hidden at first. Settings of other programs are often kept in them.",
+    ),
+    (
+        "files:New folder",
+        "Make a new folder here.",
+        "Opens a box under the files: type the name of the new folder and press Enter or Create. The folder is made in the folder shown now and picked.",
+    ),
+    (
+        "files:File type",
+        "Which files are listed.",
+        "Lists only the files of the kind that can be used here. When opening, All files lists every file instead. Folders are always listed.",
+    ),
+    (
+        "files:Create folder",
+        "Make the folder.",
+        "Makes the folder with the name typed beside it, in the folder shown now. A name that is there already, or one with a / in it, is refused with the reason.",
+    ),
+    (
+        "files:OK",
+        "Use the file named below.",
+        "Opens or saves the file named in the box at the bottom. Saving over a file that is there asks first: the button becomes Replace, and a second press writes over it.",
+    ),
+    (
+        "files:Cancel",
+        "Close the dialog without a file.",
+        "Closes the dialog and nothing is opened or written. The dialog remembers the folder it stood in for the next time. Escape does the same.",
+    ),
+    (
+        "files:Cancel folder",
+        "Do not make the folder.",
+        "Closes the box for the name of a new folder without making anything. Escape does the same.",
+    ),
+    (
+        "extrude:Join",
+        "Add the new shape to the part.",
+        "The shape you extrude becomes part of the body it touches.",
+    ),
+    (
+        "extrude:Cut",
+        "Take the new shape away from the part.",
+        "The shape you extrude is removed from the part: a pocket or a hole.",
+    ),
+    (
+        "extrude:Intersect",
+        "Keep only where both are.",
+        "Only the volume that the part and the new shape share is kept.",
+    ),
+    (
+        "extrude:New body",
+        "Make a separate body.",
+        "The shape you extrude stays a body of its own beside the part.",
+    ),
+    (
+        "extrude:One way",
+        "Extrude from the sketch one way.",
+        "The shape grows from the sketch plane along its normal by the distance.",
+    ),
+    (
+        "extrude:Flipped",
+        "Extrude the other way.",
+        "The shape grows from the sketch plane against its normal by the distance.",
+    ),
+    (
+        "extrude:Both ways",
+        "Half of the distance each way.",
+        "The shape is centred on the sketch plane: half of the distance on each side.",
+    ),
+    (
+        "extrude:Two distances",
+        "A distance of its own on each side.",
+        "The shape grows both ways from the sketch plane, with a second distance for the other side.",
+    ),
+    (
+        "params:Name",
+        "Click to put this name into the number field.",
+        "Click a number field first, for example the value of a dimension or the Distance of an Extrude, then click this name: it is written into the field. Right-click to rename or remove the parameter.",
+    ),
+    (
+        "params:Insert",
+        "Put a parameter into the field.",
+        "Opens the list of the parameters of this part. Choose one and its name is written into the field beside, at the cursor.",
+    ),
+    (
+        "params:Add",
+        "Add the new parameter.",
+        "Adds a parameter with the name and expression typed beside it. Use the name in any field or formula of the part.",
+    ),
+    (
+        "sketch:Pick plane",
+        "Sketch on this plane.",
+        "Starts a new sketch on this plane and turns the view to look straight at it.",
+    ),
+    (
+        "scripts:Allow document",
+        "Let this document's scripts run.",
+        "Allows the rules and code features of this document only. Other files with scripts still ask first.",
+    ),
+    (
+        "scripts:Allow folder",
+        "Let scripts in this folder run.",
+        "Allows the scripts of every document in the same folder as this one. Use it only for a folder of your own.",
+    ),
+    (
+        "Materials",
+        "Open the library of materials.",
+        "Lists the materials with density, stiffness, strength and look, and keeps your own. Make the part of one, or paint only its look on the part, a body or a face.",
+    ),
+    (
+        "materials:Search",
+        "Find a material by name or kind.",
+        "Type part of a name such as steel or oak, or a kind such as wood. The list below narrows as you type.",
+    ),
+    (
+        "materials:Make",
+        "Make the part of this material.",
+        "Sets the material of the part. Its density gives the mass, and the part takes the colour and pattern of the material.",
+    ),
+    (
+        "materials:Aim",
+        "Choose where the look goes.",
+        "The whole part, the body or the face you selected in the 3D view. A body or a face needs a selection first.",
+    ),
+    (
+        "materials:Paint",
+        "Paint only the look of this material.",
+        "Puts the colour, gloss and pattern of the material on the chosen place as an override. It does not change what the part is made of, so the mass stays.",
+    ),
+    (
+        "materials:Copy",
+        "Start your own material from this one.",
+        "Fills the form below with the values of the chosen material, so you only change what differs. Nothing is kept until you press Keep.",
+    ),
+    (
+        "materials:Name",
+        "The name of your own material.",
+        "Pick a name that no library material has. Keeping a material with the same name of one of yours replaces it.",
+    ),
+    (
+        "materials:Density",
+        "How heavy it is per volume.",
+        "In kilograms per cubic metre; steel is about 7850. The mass of a part is its volume times this.",
+    ),
+    (
+        "materials:Youngs",
+        "How stiff it is.",
+        "Young's modulus in gigapascals; steel is about 200. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Poisson",
+        "How much it narrows when stretched.",
+        "Poisson's ratio, from 0 to under 0.5; steel is about 0.3. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Yield",
+        "The stress where it starts to bend for good.",
+        "Yield strength in megapascals. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Tensile",
+        "The stress where it breaks.",
+        "Tensile strength in megapascals. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Expansion",
+        "How much it grows when warmed.",
+        "Linear thermal expansion in millionths per kelvin; steel is about 12. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Conductivity",
+        "How well it carries heat.",
+        "Thermal conductivity in watts per metre and kelvin; steel is about 50. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Heat",
+        "How much heat it stores.",
+        "Specific heat in joules per kilogram and kelvin; steel is about 490. Leave empty if you do not know it.",
+    ),
+    (
+        "materials:Colour",
+        "The colour of the material.",
+        "Written as # and six hexadecimal digits, for example #9aa7b6.",
+    ),
+    (
+        "materials:Roughness",
+        "From mirror to dead matte.",
+        "0 is a polished mirror and 1 is a flat matte surface. It only changes how the part is drawn.",
+    ),
+    (
+        "materials:Metal",
+        "Draw it like a bare metal.",
+        "Marks the material as metal so the highlights take its colour. It only changes how the part is drawn.",
+    ),
+    (
+        "materials:Pattern",
+        "A pattern drawn over the colour.",
+        "None, brushed lines, wood grain, a checker or noise. The pattern is made in code, no image is needed.",
+    ),
+    (
+        "materials:Pattern size",
+        "The size of one repeat, in millimetres.",
+        "Brushed uses a few millimetres and wood about forty. Leave empty for the default size.",
+    ),
+    (
+        "materials:Keep",
+        "Keep this as your own material.",
+        "Saves the material in your library file so every part can use it. It is checked first, and a problem is told in words.",
+    ),
+    (
+        "materials:Delete",
+        "Remove your own material.",
+        "Takes the chosen material out of your library file. Parts made of it keep the name and density.",
+    ),
+    (
+        "material:Use own",
+        "Use the material typed here.",
+        "Gives the part a material of your own, with the name and density you typed. The mass is worked out from the density.",
+    ),
+    (
+        "tree:Expand",
+        "Show what is inside this row.",
+        "Opens the row so the features, sketches or bodies under it are listed. Click the arrow again to fold them away.",
+    ),
+    (
+        "tree:Collapse",
+        "Fold the rows under this one away.",
+        "Hides the features, sketches or bodies under this row, so the tree is shorter. Nothing in the model changes.",
+    ),
+    (
+        "settings:Reset key",
+        "Give this action its first key again.",
+        "Puts back the key the program came with for this action. The other keys stay as you set them.",
+    ),
+    // ---- right-click menus and the component set of the radial menu (contextmenu.rs)
+    (
+        "menu:Sketch on face",
+        "Start a sketch on this face.",
+        "Opens a new 2D sketch that lies on the face you right-clicked. Draw on it, then use Extrude or Cut to add or take away material.",
+    ),
+    (
+        "menu:Extrude",
+        "Push a sketch out into a solid.",
+        "Opens the Extrude window for the selected face or sketch. Set the distance and whether it adds or cuts material, then press OK.",
+    ),
+    (
+        "menu:Fillet",
+        "Round the selected edges.",
+        "Opens the Fillet window with the selected edges or the edges of the selected face. Set the radius and press OK to round them.",
+    ),
+    (
+        "menu:Hole",
+        "Make a hole in this face.",
+        "Opens the Hole window to drill a plain, counterbored or threaded hole into the selected face.",
+    ),
+    (
+        "menu:Shell",
+        "Hollow the body out.",
+        "Opens the Shell window. The selected face is taken away and the rest of the body keeps a wall of the thickness you set.",
+    ),
+    (
+        "menu:Draft",
+        "Tilt faces for moulding.",
+        "Opens the Draft window, which tilts the selected faces by a small angle so a moulded part comes out of its mould.",
+    ),
+    (
+        "menu:Edit feature",
+        "Change the feature that made this face.",
+        "Finds the feature that made the face you right-clicked and opens its window, so you can change its sizes. A sketch opens for drawing.",
+    ),
+    (
+        "menu:Suppress feature",
+        "Turn off the feature that made this face.",
+        "Finds the feature that made the face and suppresses it: the part is built as if it were not there. Unsuppress it in the Model tree.",
+    ),
+    (
+        "menu:Rename feature",
+        "Rename the feature that made this face.",
+        "Finds the feature that made the face and opens its name for typing in the Model tree. Press Enter to keep the new name.",
+    ),
+    (
+        "menu:Show feature in tree",
+        "Find the feature that made this face.",
+        "Finds the feature that made the face and marks its row in the Model tree. The status line says its name.",
+    ),
+    (
+        "menu:Measure",
+        "Measure what is selected.",
+        "Opens the Measure tool with the selection, to read lengths, distances, angles and areas.",
+    ),
+    (
+        "menu:Appearance",
+        "Change how this looks.",
+        "Opens the Appearance window to give the selected body or face a colour or a look such as metal or plastic.",
+    ),
+    (
+        "menu:Isolate",
+        "Show only what is selected.",
+        "Hides every other body or component so only the selection is seen. Choose Isolate again, or Show all, to bring everything back.",
+    ),
+    (
+        "menu:Chamfer",
+        "Bevel the selected edges.",
+        "Opens the Chamfer window with the selected edges. Set the distance and press OK to cut them at an angle.",
+    ),
+    (
+        "menu:Select chain",
+        "Select the edges that run on smoothly.",
+        "Adds the edges that continue this edge without a sharp corner to the selection, so a fillet can go round in one step.",
+    ),
+    (
+        "menu:Move",
+        "Move or turn the body.",
+        "Opens the Move Body window to shift or rotate the selected body by the distances and angles you type.",
+    ),
+    (
+        "menu:Properties",
+        "Show the properties of the selection.",
+        "Opens the Properties panel with the name, size and other facts of what is selected.",
+    ),
+    (
+        "menu:Mass properties",
+        "Volume, mass and centre of gravity.",
+        "Works out the volume, area, mass and centre of gravity of the part and shows them in a window.",
+    ),
+    (
+        "menu:Ground",
+        "Hold the component in place.",
+        "Fixes the component where it is so the constraints move the other parts and not this one. Choose it again to let it go.",
+    ),
+    (
+        "menu:Suppress",
+        "Leave the component out for now.",
+        "Takes the component out of the assembly without deleting it. Choose it again to bring it back.",
+    ),
+    (
+        "menu:Open part",
+        "Open the part file of this component.",
+        "Opens the part the component is a copy of in a tab of its own, where you can change it. The assembly follows the change.",
+    ),
+    (
+        "menu:Mate",
+        "Put two faces together.",
+        "Starts a Mate constraint with the selected component, to hold a face of it against a face of another part.",
+    ),
+    (
+        "menu:Replace",
+        "Put another part in its place.",
+        "Opens the Replace window to swap this component for another part file, keeping its position.",
+    ),
+    (
+        "menu:Remove component",
+        "Take the component out of the assembly.",
+        "Removes this component and the constraints that hold it. Undo brings it back.",
+    ),
+    (
+        "menu:Create sketch",
+        "Start a new sketch.",
+        "Starts a new 2D sketch. Pick a plane or a flat face to draw on.",
+    ),
+    (
+        "menu:Repeat last",
+        "Give the last command again.",
+        "Runs the command you gave last once more, for example the last fillet or hole.",
+    ),
+    (
+        "settings:Radial opening",
+        "What opens the radial menu.",
+        "A right drag that starts on a body, face or edge always opens the ring. Choose whether holding the right button still, or holding the Space key over the view, opens it too.",
+    ),
+    (
+        "radial:Component:Isolate",
+        "Show only this component.",
+        "Hides every other component so only this one is seen. Choose Isolate again, or Show all, to bring everything back.",
+    ),
+    (
+        "radial:Component:Ground",
+        "Hold the component in place.",
+        "Fixes the component where it is so the constraints move the other parts and not this one. Choose it again to let it go.",
+    ),
+    (
+        "radial:Component:Hide",
+        "Hide this component.",
+        "Hides the component in the view. Show all in the right-click menu, or the Model tree, shows it again.",
+    ),
+    (
+        "radial:Component:Mate",
+        "Put two faces together.",
+        "Starts a Mate constraint with this component, to hold a face of it against a face of another part.",
+    ),
+    (
+        "radial:Component:Suppress",
+        "Leave the component out for now.",
+        "Takes the component out of the assembly without deleting it. Choose it again to bring it back.",
+    ),
+    (
+        "radial:Component:Open part",
+        "Open the part file of this component.",
+        "Opens the part the component is a copy of in a tab of its own, where you can change it.",
+    ),
+    (
+        "radial:Component:Measure",
+        "Measure this component.",
+        "Opens the Measure tool, to read lengths, distances, angles and areas on this component and others.",
+    ),
+    (
+        "radial:Component:Properties",
+        "Show the properties of this component.",
+        "Opens the Properties panel with the name, place and other facts of the component.",
+    ),
+    (
+        "Print Drawing",
+        "Print the drawing sheets to a PDF.",
+        "Opens a window where you choose the sheets, the paper, the direction, the margin and the scale, and see how big the drawing comes out. The result is a PDF to send to any printer. A real printer is not driven from here.",
+    ),
+    (
+        "printdrawing:All sheets",
+        "Print every sheet of the drawing.",
+        "Each sheet gets a page of its own, in the order of the sheets. Use Range to pick only some of them.",
+    ),
+    (
+        "printdrawing:Current sheet",
+        "Print only the sheet that is open.",
+        "Gives one page with the sheet you are looking at. The other sheets are left out.",
+    ),
+    (
+        "printdrawing:Range",
+        "Print the sheets you name.",
+        "Type the sheet numbers in the field next to it, like 1-3,5. The first sheet is number 1, and each sheet is printed once.",
+    ),
+    (
+        "printdrawing:Range text",
+        "The sheet numbers to print, like 1-3,5.",
+        "Numbers are counted from 1. A dash means from and to, a comma starts the next one. A number the drawing does not have gives a message and nothing is printed.",
+    ),
+    (
+        "printdrawing:Paper",
+        "Choose the size of the paper.",
+        "A4 to A0 are the ISO sizes; Letter, Legal, Tabloid and the ANSI sizes are the American ones. The long side is the one given in the list; Direction turns it.",
+    ),
+    (
+        "printdrawing:Orientation",
+        "Choose how the paper is turned.",
+        "Auto turns the paper to suit each sheet: wide sheets on landscape paper, tall ones on portrait. Portrait and Landscape force every page the same way.",
+    ),
+    (
+        "printdrawing:Fit",
+        "Scale each sheet to fill the page.",
+        "Makes the sheet as large as the paper allows inside the margins, without cutting anything off. Lengths are then not true size: the list below says what 100 mm becomes.",
+    ),
+    (
+        "printdrawing:True size",
+        "Print at 1:1, so lengths are true.",
+        "A length of 100 mm on the sheet is 100 mm on the paper. If the sheet is larger than the paper inside the margins, the edges are cut off and the list below says so.",
+    ),
+    (
+        "printdrawing:Custom scale",
+        "Print at a scale you type.",
+        "Choose it and type the scale next to it, like 1:2, 2:1, 50% or 0.5. The sheet is centred on the page and cut off at the margins if it does not fit.",
+    ),
+    (
+        "printdrawing:Scale text",
+        "The print scale, like 1:2 or 50%.",
+        "1:2 prints half size, 2:1 double size. A percentage or a plain number works too: 50% and 0.5 mean the same. The scale must be between 1 % and 10000 %.",
+    ),
+    (
+        "printdrawing:Margin",
+        "Room kept free round the page.",
+        "Nothing is printed inside the margin, and Fit uses what is left. Set it to what your printer cannot reach, usually 5 to 10 mm.",
+    ),
+    (
+        "printdrawing:Check bar",
+        "Add a 100 mm bar to hold a ruler against.",
+        "Draws a bar at the bottom of every page that is 100 mm long whatever the scale. Measure it on the paper: if it is not 100 mm, the printer or the print dialog is scaling the page.",
+    ),
+    (
+        "printdrawing:Path",
+        "The PDF file to write.",
+        "Type a name inside the project folder; .pdf is added if it is missing. The file is not replaced unless you tick the box under it.",
+    ),
+    (
+        "printdrawing:Replace",
+        "Replace a PDF of the same name.",
+        "Off by default so a printout is not lost by accident. With it on, a file of the same name in the project folder is written over.",
+    ),
+    (
+        "printdrawing:Print",
+        "Write the PDF with these choices.",
+        "Writes one page for each sheet chosen, with the paper, scale and margin shown above. Lines, text and fills are vector, so the file prints sharp at any size.",
+    ),
+    (
+        "Display",
+        "Floor, shadow, reflection, sky and lens.",
+        "Opens a window where you put a floor under the model, give it a shadow and a reflection, choose the sky behind it, and set the camera's field of view. Nothing here changes the model.",
+    ),
+    (
+        "display:Perspective",
+        "Far things look smaller, as in a photo.",
+        "Shows the model as a camera would, so parts farther away look smaller. Use the field of view to choose how strong the effect is.",
+    ),
+    (
+        "display:Orthographic",
+        "Parallel lines stay parallel, as in a drawing.",
+        "Shows the model without perspective, so equal sizes look equal wherever they are. This is the view for judging shapes and measuring by eye.",
+    ),
+    (
+        "display:Field of view",
+        "How wide the camera sees, 10 to 120 degrees.",
+        "A small angle is like a zoom lens: flat, with little perspective. A large angle is like a wide lens: it shows more and makes near things look much bigger. Only used in the perspective view.",
+    ),
+    (
+        "display:Floor",
+        "Put a floor under the model.",
+        "Draws a flat floor at the lowest point of the model. It is only for looking: it is not part of the model and cannot be picked. It is left out when you look from below.",
+    ),
+    (
+        "display:Shadow",
+        "Show the shadow of the model on the floor.",
+        "Throws the outline of the model onto the floor from the light's direction. This is drawn with a floor, so turning it on shows the floor too.",
+    ),
+    (
+        "display:Shadow strength",
+        "How dark the shadow is.",
+        "From 0, where the shadow is as light as the floor, to 100 percent, where it is black.",
+    ),
+    (
+        "display:Light direction",
+        "Which way the light comes from, seen from above.",
+        "The compass direction the light comes from: 0 is from the back (+Y) and 90 from the right (+X). The shadow falls the other way.",
+    ),
+    (
+        "display:Light height",
+        "How high the light stands.",
+        "The angle of the light above the floor, from 5 to 90 degrees. A low light gives long shadows, a light straight above gives short ones.",
+    ),
+    (
+        "display:Reflection",
+        "How much of the model shows in the floor.",
+        "From 0, a plain floor, to 100 percent, a mirror. The floor is drawn when this is above zero. The mirror image is the model turned over about the floor.",
+    ),
+    (
+        "display:Sky",
+        "The colours behind the model.",
+        "Window colours keeps the colours of the look you chose. The others give a studio grey, a clear day or dusk, and also colour the light when you make a realistic picture.",
+    ),
+    (
+        "display:Sky light",
+        "How strong the light of the sky is.",
+        "Used for realistic pictures made with a generated sky: 1 is the sky's own strength, 0 gives no light from it and 4 gives four times as much.",
+    ),
+    (
+        "display:Close",
+        "Close this window.",
+        "Closes the Display window. The settings stay as they are.",
     ),
 ];
 

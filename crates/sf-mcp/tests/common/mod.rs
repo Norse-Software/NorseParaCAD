@@ -34,7 +34,21 @@ impl Client {
     }
 
     /// As `start`, with these environment variables set for the program.
+    ///
+    /// Every command is listed as a tool (`--all-tools`): the tests ask for the commands by name.
+    /// The short list a client gets without it is `start_short`.
     pub fn start_env(args: &[&str], env: &[(&str, &str)]) -> Client {
+        let mut all = vec!["--all-tools"];
+        all.extend_from_slice(args);
+        Client::spawn(&all, env)
+    }
+
+    /// The server as a client gets it with no option for the tool list.
+    pub fn start_short(args: &[&str]) -> Client {
+        Client::spawn(args, &[])
+    }
+
+    fn spawn(args: &[&str], env: &[(&str, &str)]) -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_sf-mcp"))
             .args(args)
             .envs(env.iter().copied())

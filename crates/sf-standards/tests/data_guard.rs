@@ -27,16 +27,41 @@ fn the_data_compiled_into_the_program_has_the_right_shape_and_keeps_the_policy()
     assert!(problems.is_empty(), "policy: {problems:#?}");
     // and the loader the program uses agrees
     assert_eq!(data::data(), &d);
-    assert_eq!(d.tables.len(), 21, "the 21 kinds");
+    // the 21 kinds of P0, the 19 fastener, pin and washer kinds of P2 and the 9 kinds of wave 3
+    // (HEA, HEB, rolled angle, round and square bar, two roller bearings, shaft seal, metric O-ring)
+    assert_eq!(d.tables.len(), 49, "the kinds");
     let rows: usize = d.tables.iter().map(|t| t.rows.len()).sum();
-    assert!(rows > 250, "{rows} rows");
-    // every row says where it is from, and none is verified yet (all typed from memory, P0)
+    assert!(rows > 600, "{rows} rows");
+    // every row says where it is from. None is checked by a person yet; a row that says it was
+    // cross-checked was compared with the one registered second source, which is for checking
+    // only, and says which of its columns were compared
+    let check = data::source("xcheck-open-tables").unwrap();
+    assert_eq!(check.usage, "cross-check only");
+    let mut crossed = 0;
     for t in &d.tables {
         for r in &t.rows {
-            assert!(!r.provenance.source.is_empty(), "{} {}", t.id, r.size);
-            assert_eq!(r.provenance.status(), Verified::Unverified);
+            let p = &r.provenance;
+            assert!(!p.source.is_empty(), "{} {}", t.id, r.size);
+            match p.status() {
+                Verified::Unverified => assert_eq!(p.source.len(), 1, "{} {}", t.id, r.size),
+                Verified::CrossChecked => {
+                    crossed += 1;
+                    assert_eq!(p.source[1], check.id, "{} {}", t.id, r.size);
+                    assert!(
+                        p.checked.contains("agree with xcheck-open-tables"),
+                        "{} {}: {}",
+                        t.id,
+                        r.size,
+                        p.checked
+                    );
+                }
+                Verified::HumanChecked => {
+                    panic!("{} {}: no person has checked a row", t.id, r.size)
+                }
+            }
         }
     }
+    assert!(crossed > 300, "{crossed} rows cross-checked");
 }
 
 fn walk(at: &Path, out: &mut BTreeSet<String>) {
@@ -66,6 +91,12 @@ fn every_data_file_on_disk_is_compiled_in_and_is_the_same_text() {
     assert_eq!(
         fs::read_to_string(dir().join("generators.toml")).unwrap(),
         data::GENERATORS_FILE
+    );
+    // nor have the property classes
+    assert!(on_disk.remove("property_classes.toml"));
+    assert_eq!(
+        fs::read_to_string(dir().join("property_classes.toml")).unwrap(),
+        data::CLASSES_FILE
     );
     let listed: BTreeSet<String> = FILES.iter().map(|(p, _)| (*p).to_owned()).collect();
     assert_eq!(
@@ -117,11 +148,16 @@ fn provenance_is_found_for_every_size_and_names_its_standard() {
             assert_eq!(parts::provenance(k.id, &s.to_uppercase()), Some(p));
         }
     }
-    assert!(fasteners::provenance("iso4017", "M14").is_none());
+    // M45 is not in the thread table, so no kind has it
+    assert!(fasteners::provenance("iso4017", "M45").is_none());
     assert!(parts::provenance("iso15", "6299").is_none());
     assert_eq!(
         data::summary(fasteners::provenance("iso4017", "M8").unwrap()),
-        "ISO 4017 (values re-keyed)"
+        "ISO 4017 (values re-keyed), cross-checked with Independent open fastener tables"
+    );
+    assert_eq!(
+        data::summary(fasteners::provenance("iso7040", "M8").unwrap()),
+        "ISO 7040 (values re-keyed)"
     );
 }
 
@@ -525,4 +561,170 @@ fn a_generator_is_held_to_the_rules_of_a_row_and_its_parameters_to_their_shape()
     let choice = r#"{ name = "hand", unit = "", kind = "choice", default = "up", choices = ["right", "left"], what = "hand" }"#;
     bad(META, choice, "not one of its choices");
     assert!(generator_problems(META, &choice.replace("\"up\"", "\"left\"")).is_empty());
+}
+
+// ------------------------------------------------------------------ P2: classes, aliases, checks
+
+#[test]
+fn the_property_classes_compiled_in_keep_the_policy_and_every_kind_names_known_ones() {
+    let (c, problems) = data::parse_classes(data::CLASSES_FILE, data::data());
+    assert!(problems.is_empty(), "{problems:#?}");
+    assert_eq!(data::classes(), &c);
+    assert_eq!(
+        c.names(),
+        [
+            "4.6", "4.8", "5.6", "5.8", "6.8", "8.8", "9.8", "10.9", "12.9"
+        ]
+    );
+    assert_eq!(
+        data::source(&c.provenance.source[0]).unwrap().cites,
+        "ISO 898-1"
+    );
+    // the class number says the nominal tensile strength (first number times 100) and the ratio
+    // of yield to tensile strength (second number over 10), within the rounding of the standard
+    for r in &c.rows {
+        let (a, b) = r.class.split_once('.').unwrap();
+        let (a, b): (f64, f64) = (a.parse().unwrap(), b.parse().unwrap());
+        assert_eq!(r.rm_nominal, 100.0 * a, "{}", r.class);
+        let ratio = r.yield_min / r.rm_min;
+        assert!(
+            (ratio - b / 10.0).abs() < 0.11,
+            "{}: yield {} over tensile {} is {ratio}",
+            r.class,
+            r.yield_min,
+            r.rm_min
+        );
+    }
+    // 8.8 has a row up to M16 and one above
+    assert_eq!(c.find("8.8", 16.0).unwrap().proof_stress, 580.0);
+    assert_eq!(c.find("8.8", 20.0).unwrap().proof_stress, 600.0);
+    assert!(c.find("8.8", 42.0).is_none(), "ISO 898-1 ends at M39");
+    assert!(c.find("9.8", 20.0).is_none(), "9.8 is only up to M16");
+    // nuts, washers and set screws name no class; the bolts and cap screws do
+    for k in fasteners::kinds() {
+        let classes = fasteners::property_classes(k.id);
+        match k.group {
+            "Nuts" | "Washers" => assert!(classes.is_empty(), "{}", k.id),
+            _ if k.id.starts_with("iso402") => assert!(classes.is_empty(), "{}", k.id),
+            _ => assert!(!classes.is_empty(), "{}", k.id),
+        }
+    }
+}
+
+#[test]
+fn a_property_class_file_that_breaks_a_rule_is_refused() {
+    let file = |meta: &str, row: &str| {
+        format!(
+            "{meta}\nclasses = [\n  {{ class = \"8.8\", d_from = 1.5, d_to = 16.0, {row} }},\n]\n"
+        )
+    };
+    let good_meta = r#"source = ["iso898-1"]
+licence = "facts"
+verified = "unverified""#;
+    let good_row = "rm_nominal = 800.0, rm_min = 800.0, yield_min = 640.0, proof_stress = 580.0";
+    // against the registry only (no kinds that name classes)
+    let registry = data::Data {
+        sources: data::sources().to_vec(),
+        ..data::Data::default()
+    };
+    let (c, p) = data::parse_classes(&file(good_meta, good_row), &registry);
+    assert!(p.is_empty(), "{p:#?}");
+    assert_eq!(c.rows.len(), 1);
+    let (_, p) = data::parse_classes(
+        &file(&good_meta.replace("facts", "GPL-2.0-only"), good_row),
+        &registry,
+    );
+    assert!(p.iter().any(|x| x.contains("GPL-2.0-only")), "{p:#?}");
+    let (_, p) = data::parse_classes(
+        &file(
+            good_meta,
+            &good_row.replace("proof_stress = 580.0", "proof_stress = 700.0"),
+        ),
+        &registry,
+    );
+    assert!(p.iter().any(|x| x.contains("must rise")), "{p:#?}");
+    let (_, p) = data::parse_classes(
+        &file(good_meta, good_row).replace("d_to = 16.0", "d_to = 1.0"),
+        &registry,
+    );
+    assert!(p.iter().any(|x| x.contains("range of diameters")), "{p:#?}");
+    // against the program's kinds, which name 10.9 and others this one-class file lacks
+    let (_, p) = data::parse_classes(&file(good_meta, good_row), data::data());
+    assert!(
+        p.iter()
+            .any(|x| x.contains("property class `10.9` is not in")),
+        "{p:#?}"
+    );
+}
+
+/// Trade names are only ever search words, never part of a kind's name (Tux's decision 8).
+const TRADE_NAMES: [&str; 9] = [
+    "nyloc",
+    "allen",
+    "torx",
+    "pozidriv",
+    "phillips",
+    "heli-coil",
+    "seeger",
+    "loctite",
+    "circlip",
+];
+
+#[test]
+fn aliases_are_search_words_only_and_trade_names_stay_out_of_kind_names() {
+    let mut with_aliases = 0;
+    for t in &data::data().tables {
+        let name = t.name.to_lowercase();
+        for w in TRADE_NAMES {
+            assert!(!name.contains(w), "{}: the name {} has {w}", t.id, t.name);
+        }
+        for a in &t.aliases {
+            assert!(!a.trim().is_empty() && a.len() <= 40, "{}: {a:?}", t.id);
+        }
+        if !t.aliases.is_empty() {
+            with_aliases += 1;
+        }
+        // the API gives the same words
+        let api = if fasteners::kind(&t.id).is_some() {
+            fasteners::aliases(&t.id)
+        } else {
+            parts::aliases(&t.id)
+        };
+        assert_eq!(api, t.aliases.as_slice(), "{}", t.id);
+    }
+    assert!(with_aliases >= 29, "{with_aliases} kinds have aliases");
+    // an older number of the same sizes is found as an alias
+    assert!(fasteners::aliases("iso4762").iter().any(|a| a == "DIN 912"));
+    assert!(
+        fasteners::aliases("iso7093-1")
+            .iter()
+            .any(|a| a == "DIN 9021")
+    );
+}
+
+#[test]
+fn a_cross_checked_row_names_columns_of_its_table() {
+    for t in &data::data().tables {
+        for r in &t.rows {
+            let p = &r.provenance;
+            if p.status() != Verified::CrossChecked {
+                continue;
+            }
+            // "<date>, the makers' comparison: s, k agree with ..."
+            let list = p
+                .checked
+                .split_once(": ")
+                .and_then(|(_, rest)| rest.split_once(" agree with"))
+                .map(|(cols, _)| cols)
+                .unwrap_or_else(|| panic!("{} {}: {}", t.id, r.size, p.checked));
+            for c in list.split(", ") {
+                assert!(
+                    t.columns.iter().any(|x| x.name == c),
+                    "{} {}: `{c}` is not a column",
+                    t.id,
+                    r.size
+                );
+            }
+        }
+    }
 }

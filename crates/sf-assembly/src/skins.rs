@@ -23,7 +23,6 @@ use sf_sculpt::commands::store::{Entry, Store};
 use sf_sculpt::eval::evaluated;
 use sf_sculpt::{Frame, Rig};
 
-use crate::library::read_document;
 use crate::model::Occurrence;
 use crate::placement::V3;
 
@@ -103,6 +102,9 @@ pub struct SkinStats {
     pub placed_misses: u64,
 }
 
+/// What is kept for a part file: its time stamp and size, and its sculpts.
+type PartEntry = (SystemTime, u64, Option<Rc<PartSkins>>);
+
 /// What is kept for a component: the key it was made for and its display.
 type PlacedEntry = (u64, Option<Rc<ComponentDisplay>>);
 
@@ -112,7 +114,8 @@ pub type RigMaker<'a> = dyn FnMut(&Entry, &[(String, Shape)]) -> Result<Rig, Str
 /// The skins of the parts and of the components, kept until the file or the placement changes.
 #[derive(Default)]
 pub struct SkinCache {
-    parts: HashMap<PathBuf, (SystemTime, u64, Option<Rc<PartSkins>>)>,
+    /// By file and variant.
+    parts: HashMap<(PathBuf, Option<String>), PartEntry>,
     placed: HashMap<(String, i64), PlacedEntry>,
     pub stats: SkinStats,
 }
@@ -220,6 +223,12 @@ pub fn evaluate_document(
         .filter(|b| b.valid())
         .map(|b| (b.name.clone(), b.shape.clone()))
         .collect();
+    // the shapes the skins are made on: bodies that touch share one skin over their union
+    let skinned = sf_sculpt_brep::skin_bodies(bodies.clone());
+    let skin_shapes: Vec<(String, Shape)> = skinned
+        .iter()
+        .map(|b| (b.name.clone(), b.shape.clone()))
+        .collect();
     let mut out = PartSkins {
         skins: Vec::new(),
         covered: Vec::new(),
@@ -231,7 +240,7 @@ pub fn evaluate_document(
         errors: Vec::new(),
     };
     for e in &store.sculpts {
-        match rig_of(e, &bodies) {
+        match rig_of(e, &skin_shapes) {
             Err(m) => out.errors.push(format!("{}: {m}", e.name)),
             Ok(rig) => {
                 let ev = evaluated(&e.sculpt, &rig);
@@ -240,10 +249,16 @@ pub fn evaluate_document(
                     out.errors.push(format!("{}: the skin is empty", e.name));
                     continue;
                 }
-                if let Some(b) = &body
-                    && !out.covered.contains(b)
-                {
-                    out.covered.push(b.clone());
+                // the skin takes the place of its body and of every body it covers with it
+                let under = skinned
+                    .iter()
+                    .find(|x| Some(&x.name) == body.as_ref())
+                    .map(|x| x.covers.clone())
+                    .unwrap_or_default();
+                for b in body.iter().chain(&under) {
+                    if !out.covered.contains(b) {
+                        out.covered.push(b.clone());
+                    }
                 }
                 out.skins.push(PartSkin {
                     sculpt: e.name.clone(),
@@ -328,10 +343,10 @@ fn stamp_of(path: &Path) -> Option<SystemTime> {
 }
 
 impl SkinCache {
-    /// The sculpts of a part file, evaluated: once for each state of the file. `None` when the
-    /// file has none (or is not a part).
-    pub fn part(&mut self, path: &Path) -> Option<Rc<PartSkins>> {
-        let key = crate::library::normalise(path);
+    /// The sculpts of a part file (as one of its variants), evaluated: once for each state of the
+    /// file. `None` when the file has none (or is not a part).
+    pub fn part(&mut self, path: &Path, variant: Option<&str>) -> Option<Rc<PartSkins>> {
+        let key = (crate::library::normalise(path), variant.map(str::to_owned));
         let stamp = stamp_of(path)?;
         let epoch = sf_part::code_epoch();
         if let Some((t, e, v)) = self.parts.get(&key)
@@ -342,7 +357,7 @@ impl SkinCache {
             return v.clone();
         }
         self.stats.part_misses += 1;
-        let value = read_document(path)
+        let value = crate::variants::read_variant(path, variant)
             .ok()
             .and_then(|doc| evaluate_document(&doc, Some(path), &mut file_rig))
             .map(Rc::new);
@@ -363,6 +378,8 @@ impl SkinCache {
         stamp.hash(&mut h);
         sf_part::code_epoch().hash(&mut h);
         crate::library::key_for(path).hash(&mut h);
+        let variant = crate::variants::variant_of(o);
+        variant.hash(&mut h);
         o.name.hash(&mut h);
         for c in o.placement.position.iter().chain(&o.placement.rotation) {
             c.to_bits().hash(&mut h);
@@ -377,7 +394,7 @@ impl SkinCache {
             return v.clone();
         }
         self.stats.placed_misses += 1;
-        let value = self.part(path).and_then(|part| {
+        let value = self.part(path, variant.as_deref()).and_then(|part| {
             if part.skins.is_empty() {
                 return None;
             }
@@ -426,6 +443,7 @@ pub fn session_part_meshes(
         out.push(sf_part::commands::render_real::PartSkinMesh {
             name: e.name.clone(),
             body: e.sculpt.brep.as_ref().map(|b| b.body.clone()),
+            covers: rig.frame.covers(),
             mesh: sf_kernel::mesh::FaceMesh {
                 deflection: 0.0,
                 positions: m.positions,

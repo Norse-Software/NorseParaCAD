@@ -4,13 +4,17 @@
 //! egui over the viewport (like the stress colours), so the GPU picture is not touched; they are
 //! drawn over the bodies and not hidden behind them.
 //!
+//! A sketch picked (in the Model tree or here) is drawn too, in the colour of the selection, even
+//! when a feature has used it: that is how a sketch is shared, the next Extrude, Revolve or other
+//! feature starting with the sketch that is picked (several features can be built from one).
+//!
 //! What is drawn comes from the sketch's description in the scene (`FeatureRow::outline`, the same
 //! as `sketch.info`), and the 3D points of it are kept per scene, so a frame costs only the
 //! projection of the points.
 
 use std::collections::HashMap;
 
-use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Ui, pos2};
+use eframe::egui::{self, Pos2, Rect, Stroke, Ui, pos2};
 use sf_bridge::FeatureRow;
 use sf_viewport::OrbitCamera;
 
@@ -23,6 +27,9 @@ pub const DASH_OFF: f32 = 4.0;
 pub const HIT_PX: f32 = 6.0;
 /// How many short lines a full turn of a circle is cut into.
 const PER_TURN: usize = 72;
+
+/// The keys of the tips this has (the eye of a sketch in the Model tree).
+pub const TIP_KEYS: [&str; 3] = ["tree:Sketch eye", "tree:Origin eye", "tree:Sculpt eye"];
 
 /// One dash that was painted, in screen pixels (for tests and for picking).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,15 +54,28 @@ pub struct Sketch3d {
     /// there is no entry).
     pub(crate) work_toggles: HashMap<i64, bool>,
     /// The work feature a dialog is making now, drawn as a preview.
+    /// The origin planes were drawn over the view, the part having no body (for tests).
+    pub origin_shown: bool,
+    /// What the eyes of the Model tree turned the three origin planes (XY, XZ, YZ) to; a plane
+    /// with no entry is shown while the part has no body and hidden once it has one.
+    pub origin_toggles: [Option<bool>; 3],
     pub work_preview: Option<FeatureRow>,
     /// The work geometry painted in the last frame.
     pub work_painted: Vec<crate::workview::Painted>,
+    /// The cosmetic threads painted in the last frame.
+    pub thread_painted: Vec<crate::threadview::Painted>,
 }
 
 impl Sketch3d {
     /// Whether the sketch is drawn: what the eye says, else when no later feature uses it.
     pub fn visible(&self, f: &FeatureRow) -> bool {
         self.toggles.get(&f.id).copied().unwrap_or(!f.consumed)
+    }
+
+    /// Whether the sketch is drawn now: visible, or picked (a used sketch picked to be shared by
+    /// another feature is shown so the person sees what the next feature is built from).
+    pub fn drawn(&self, f: &FeatureRow, picked: Option<i64>) -> bool {
+        is_sketch(&f.kind) && !f.suppressed && (self.visible(f) || picked == Some(f.id))
     }
 
     /// The eye of the tree.
@@ -72,6 +92,20 @@ impl Sketch3d {
                 let d = distance_to_segment(at, w[0], w[1]);
                 if d <= HIT_PX && best.is_none_or(|(b, _)| d < b) {
                     best = Some((d, *id));
+                }
+            }
+        }
+        best.map(|(_, id)| id)
+    }
+
+    /// The work plane whose drawn edge passes within `HIT_PX` of a place on the screen.
+    pub fn hit_work_plane(&self, at: Pos2) -> Option<i64> {
+        let mut best: Option<(f32, i64)> = None;
+        for p in self.work_painted.iter().filter(|p| p.kind == "plane") {
+            for w in p.at.windows(2) {
+                let d = distance_to_segment(at, w[0], w[1]);
+                if d <= HIT_PX && best.is_none_or(|(b, _)| d < b) {
+                    best = Some((d, p.feature));
                 }
             }
         }
@@ -133,9 +167,10 @@ impl Sketch3d {
         self.lines.clear();
         self.for_scene(scene);
         let painter = ui.painter_at(view);
+        let t = crate::theme::tokens_of(ui);
         let (w, h) = (f64::from(view.width()), f64::from(view.height()));
         for f in features {
-            if !is_sketch(&f.kind) || f.suppressed || !self.visible(f) {
+            if !self.drawn(f, picked) {
                 continue;
             }
             if self.curves(f).is_none() {
@@ -143,9 +178,9 @@ impl Sketch3d {
             }
             let curves = &self.cache[&f.id];
             let colour = if picked == Some(f.id) {
-                Color32::from_rgb(255, 150, 40)
+                t.view_selected
             } else {
-                Color32::from_rgb(70, 150, 240)
+                t.view_hover
             };
             let stroke = Stroke::new(1.6, colour);
             for curve in curves {
@@ -303,11 +338,22 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 
 /// The eye in front of a sketch in the Model tree: on when the sketch is drawn in the view.
 pub fn eye(ui: &mut Ui, sketch: &str, on: bool) -> egui::Response {
-    eye_for(ui, "sketch", sketch, on)
+    let (resp, name) = eye_parts(ui, "sketch", sketch, on);
+    crate::tips::on(resp, TIP_KEYS[0], &name, None)
 }
 
 /// The same eye for any kind of thing drawn in the view (`what` is its word in the name).
 pub fn eye_for(ui: &mut Ui, what: &str, sketch: &str, on: bool) -> egui::Response {
+    let (resp, name) = eye_parts(ui, what, sketch, on);
+    resp.on_hover_text(name)
+}
+
+pub(crate) fn eye_parts(
+    ui: &mut Ui,
+    what: &str,
+    sketch: &str,
+    on: bool,
+) -> (egui::Response, String) {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(18.0, 16.0), egui::Sense::click());
     let name = format!("{} {what} {sketch}", if on { "Hide" } else { "Show" });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
@@ -331,7 +377,15 @@ pub fn eye_for(ui: &mut Ui, what: &str, sketch: &str, on: bool) -> egui::Respons
             Stroke::new(1.4, ink),
         );
     }
-    resp.on_hover_text(name)
+    (resp, name)
+}
+
+/// What the status line says when a sketch that a feature has used already is picked: it can be
+/// used again.
+pub fn shared_words(name: &str) -> String {
+    format!(
+        "Selected sketch {name}, already used by a feature: Extrude, Revolve and the other features can use it again (one sketch, shared)"
+    )
 }
 
 impl crate::shell::Shell {
@@ -347,6 +401,7 @@ impl crate::shell::Shell {
             doc.sketch3d.painted.clear();
             doc.sketch3d.lines.clear();
             doc.sketch3d.work_painted.clear();
+            doc.sketch3d.thread_painted.clear();
             return;
         }
         let cam = doc.camera;
@@ -361,25 +416,51 @@ impl crate::shell::Shell {
         let mut s = std::mem::take(&mut doc.sketch3d);
         s.paint(ui, view, &cam, &doc.features, scene, picked);
         s.paint_work(ui, view, &cam, &doc.features, size);
+        s.paint_threads(ui, view, &cam, &doc.features);
         doc.sketch3d = s;
     }
 
+    /// A work plane was picked (in the Model tree or in the 3D view): the face that was selected
+    /// lets go, so Start 2D Sketch draws on the plane, and the status line says so.
+    pub fn work_plane_picked(&mut self, i: usize, id: i64) {
+        let Some(doc) = self.docs.get_mut(i) else {
+            return;
+        };
+        let Some(f) = doc
+            .features
+            .iter()
+            .find(|f| f.id == id && f.kind == "workplane")
+        else {
+            return;
+        };
+        let name = f.name.clone();
+        doc.select(None);
+        self.status = format!("Selected {name}: Start 2D Sketch draws on it");
+    }
+
     /// A click in the 3D view on a dashed sketch picks that sketch (the Extrude window then
-    /// starts with it). False when the click was not on one.
+    /// starts with it); one on the edge of a work plane picks the plane. False when the click
+    /// was not on one.
     pub fn pick_sketch3d(&mut self, i: usize, at: Option<Pos2>) -> bool {
         let Some(id) = at.and_then(|p| self.docs.get(i)?.sketch3d.hit(p)) else {
-            return false;
+            let plane = at.and_then(|p| self.docs.get(i)?.sketch3d.hit_work_plane(p));
+            let Some(id) = plane else {
+                return false;
+            };
+            self.docs[i].selected_feature = Some(id);
+            self.work_plane_picked(i, id);
+            return true;
         };
         let doc = &mut self.docs[i];
         doc.select(None);
         doc.selected_feature = Some(id);
-        let name = doc
-            .features
-            .iter()
-            .find(|f| f.id == id)
-            .map_or("?", |f| f.name.as_str())
-            .to_owned();
-        self.status = format!("Selected sketch {name}");
+        let f = doc.features.iter().find(|f| f.id == id);
+        let name = f.map_or("?", |f| f.name.as_str()).to_owned();
+        self.status = if f.is_some_and(|f| f.consumed) {
+            shared_words(&name)
+        } else {
+            format!("Selected sketch {name}")
+        };
         true
     }
 }

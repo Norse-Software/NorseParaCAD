@@ -141,6 +141,7 @@ pub mod raw {
         type Shape;
         type ShapeList;
         type StepModel;
+        type StepOut;
 
         fn init(parallel_booleans: bool, parallel_mesh: bool, verbose: bool);
 
@@ -326,6 +327,15 @@ pub mod raw {
             pitch: f64,
             length: f64,
         ) -> Result<UniquePtr<Shape>>;
+        fn thread_ridge_tapered(
+            r_in: f64,
+            r_out: f64,
+            w_in: f64,
+            w_out: f64,
+            pitch: f64,
+            length: f64,
+            taper: f64,
+        ) -> Result<UniquePtr<Shape>>;
         fn coil_solid(
             kind: i32,
             a: f64,
@@ -416,10 +426,19 @@ pub mod raw {
         fn unify(a: &Shape) -> UniquePtr<Shape>;
         fn heal(a: &Shape) -> UniquePtr<Shape>;
         fn check(a: &Shape, what: &str) -> Result<UniquePtr<Shape>>;
+        /// The volume alone (much less work than `measure`).
+        fn solid_volume(a: &Shape) -> Result<f64>;
         fn is_valid_shape(a: &Shape) -> bool;
         fn fillet(a: &Shape, edges: &[i32], radius: f64) -> Result<UniquePtr<Shape>>;
         fn chamfer(a: &Shape, edges: &[i32], dist: f64) -> Result<UniquePtr<Shape>>;
         fn shell(a: &Shape, faces: &[i32], thickness: f64) -> Result<UniquePtr<Shape>>;
+        /// The whole body offset as a solid (negative: inwards), some faces by their own amount.
+        fn offset_solid(
+            a: &Shape,
+            offset: f64,
+            special: &[i32],
+            special_offsets: &[f64],
+        ) -> Result<UniquePtr<Shape>>;
         fn shell_signed(
             a: &Shape,
             faces: &[i32],
@@ -464,6 +483,8 @@ pub mod raw {
         fn pieces(a: &Shape) -> UniquePtr<ShapeList>;
 
         fn measure(a: &Shape) -> Result<Props>;
+        /// Ten numbers per solid: volume, centre, then Ixx Iyy Izz Ixy Ixz Iyz about it.
+        fn solid_moments(a: &Shape) -> Result<Vec<f64>>;
         fn bounding_box(a: &Shape) -> Result<BBox>;
         fn face_area(a: &Shape) -> Result<f64>;
         fn edge_length(a: &Shape) -> Result<f64>;
@@ -501,12 +522,34 @@ pub mod raw {
             translation: &[f64],
         ) -> Result<UniquePtr<Shape>>;
 
+        fn step_out_new() -> Result<UniquePtr<StepOut>>;
+        fn step_out_part(
+            out: Pin<&mut StepOut>,
+            shape: &Shape,
+            name: &str,
+            colour: &str,
+        ) -> Result<usize>;
+        fn step_out_assembly(out: Pin<&mut StepOut>, name: &str) -> Result<usize>;
+        fn step_out_component(
+            out: Pin<&mut StepOut>,
+            assembly: usize,
+            product: usize,
+            matrix: &[f64],
+            translation: &[f64],
+            name: &str,
+        ) -> Result<()>;
+        fn step_out_write(out: &StepOut, path: &str, inch: bool) -> Result<()>;
+
         fn write_brep(a: &Shape) -> Result<String>;
         fn read_brep(text: &str) -> Result<UniquePtr<Shape>>;
 
         fn face_uv_bounds(face: &Shape) -> Result<Vec<f64>>;
         fn face_eval(face: &Shape, u: f64, v: f64) -> Result<Vec<f64>>;
         fn face_project(face: &Shape, x: f64, y: f64, z: f64) -> Result<Vec<f64>>;
+        fn face_eval_many(face: &Shape, uv: &[f64]) -> Result<Vec<f64>>;
+        fn face_project_many(face: &Shape, xyz: &[f64]) -> Result<Vec<f64>>;
+        fn face_contains_many(face: &Shape, xyz: &[f64]) -> Result<Vec<u8>>;
+        fn face_inside_uv_many(face: &Shape, uv: &[f64]) -> Result<Vec<u8>>;
         fn face_uv_nodes(a: &Shape, index: usize) -> Result<Vec<f64>>;
         fn face_uv_triangles(a: &Shape, index: usize) -> Result<Vec<u32>>;
 
@@ -536,6 +579,13 @@ pub mod raw {
         fn offset_faces(body: &Shape, faces: &[i32], by: &[f64]) -> Result<UniquePtr<Shape>>;
         fn replace_face_by(body: &Shape, face: i32, target: &Shape) -> Result<UniquePtr<Shape>>;
         fn face_section(face: &Shape, tool: &Shape) -> Result<UniquePtr<Shape>>;
+        // a flat face rolled onto a cylinder (cpp/wrap.cpp)
+        fn wrap_on_cylinder(
+            face: &Shape,
+            frame: &[f64],
+            radius: f64,
+            reverse: bool,
+        ) -> Result<UniquePtr<Shape>>;
         fn bend_body(
             body: &Shape,
             frame: &[f64],
@@ -557,6 +607,16 @@ pub mod raw {
             rail1: &Shape,
             rail2: &Shape,
             solid: bool,
+        ) -> Result<UniquePtr<Shape>>;
+        /// The worst place where a sweep would fold through itself: `x` the reach of the
+        /// profile towards the inside of the bend, `y` the bend's radius (0: no such place).
+        fn sweep_fold(profile: &Shape, path: &Shape, twist: f64) -> Result<Vec3>;
+        fn guided_sweep(
+            profile: &Shape,
+            path: &Shape,
+            guide: &Shape,
+            mode: i32,
+            twist: f64,
         ) -> Result<UniquePtr<Shape>>;
         fn scale_axes(
             a: &Shape,

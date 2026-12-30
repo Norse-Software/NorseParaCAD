@@ -1373,7 +1373,7 @@ part PartKind { id: "iso15", name: "Deep groove ball bearing", standard: "ISO 15
   6312 designation Some("ISO 15 6312") lengths []
   ask " 6312 " Some(Row { size: "6312", values: [("d", 60.0), ("D", 130.0), ("B", 31.0)] })
   sizes ["6000", "6001", "6002", "6003", "6004", "6005", "6006", "6007", "6008", "6009", "6010", "6011", "6012", "6200", "6201", "6202", "6203", "6204", "6205", "6206", "6207", "6208", "6209", "6210", "6211", "6212", "6300", "6301", "6302", "6303", "6304", "6305", "6306", "6307", "6308", "6309", "6310", "6311", "6312"]
-part PartKind { id: "din471", name: "Retaining ring for shafts (circlip)", standard: "DIN 471", group: "Rings", lengths: None } has_length=false free=false
+part PartKind { id: "din471", name: "Retaining ring for shafts", standard: "DIN 471", group: "Rings", lengths: None } has_length=false free=false
   Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 9.3), ("b", 1.8), ("d2", 9.6)] }
   10 designation Some("DIN 471 10x1") lengths []
   ask " 10 " Some(Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 9.3), ("b", 1.8), ("d2", 9.6)] })
@@ -1399,7 +1399,7 @@ part PartKind { id: "din471", name: "Retaining ring for shafts (circlip)", stand
   40 designation Some("DIN 471 40x1.75") lengths []
   ask " 40 " Some(Row { size: "40", values: [("d1", 40.0), ("s", 1.75), ("d3", 36.5), ("b", 4.4), ("d2", 37.5)] })
   sizes ["10", "12", "15", "20", "25", "30", "35", "40"]
-part PartKind { id: "din472", name: "Retaining ring for bores (circlip)", standard: "DIN 472", group: "Rings", lengths: None } has_length=false free=false
+part PartKind { id: "din472", name: "Retaining ring for bores", standard: "DIN 472", group: "Rings", lengths: None } has_length=false free=false
   Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 10.8), ("b", 1.4), ("d2", 10.4)] }
   10 designation Some("DIN 472 10x1") lengths []
   ask " 10 " Some(Row { size: "10", values: [("d1", 10.0), ("s", 1.0), ("d3", 10.8), ("b", 1.4), ("d2", 10.4)] })

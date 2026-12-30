@@ -258,7 +258,15 @@ fn the_wireframe_works_while_sculpting_from_the_ribbon_and_the_key_and_follows_a
         .filter(|c| {
             let m = [0, 1, 2].map(|k| (c[0][k] + c[1][k] + c[2][k]) / 3.0);
             let (x, y) = px(&h, &only, m);
-            only.at(x.round() as i64, y.round() as i64) < 45.0
+            let (x, y) = (x.round() as i64, y.round() as i64);
+            // (the darkest of the middle and its four neighbours: a face a few pixels across,
+            // in a view made lower by the Sculpt tab's brush bar, has a wire next to its middle;
+            // a shaded face is light all over)
+            [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .map(|(dx, dy)| only.at(x + dx, y + dy))
+                .fold(f64::MAX, f64::min)
+                < 45.0
         })
         .count();
     assert!(

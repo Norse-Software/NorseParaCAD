@@ -456,3 +456,29 @@ fn welding_only_the_listed_points_leaves_the_tangent_points_alone() {
     assert_eq!(s.weld_points(&m.anchors, since), 1);
     assert_eq!(s.points.len(), before - 1);
 }
+
+#[test]
+fn a_slot_just_drawn_repeats_none_of_its_own_constraints() {
+    // A rail ends on a cap, so the tangent holds at that shared end; written as "the line is
+    // the radius away from the centre" its row was a copy of the cap's own "this end is on my
+    // radius" row, and `redundant` named every tangent of a fresh slot (the sketch canvas then
+    // drew it red, as over-constrained). Bent slots, whose caps meet their rails arc to arc,
+    // are not covered here yet.
+    let o = SolveOptions::default();
+    for kind in [
+        SlotKind::CentreToCentre,
+        SlotKind::Overall,
+        SlotKind::CentrePoint,
+    ] {
+        let mut s = sketch();
+        s.add_slot_of(kind, [10.0, 10.0], [40.0, 10.0], 10.0)
+            .unwrap();
+        solve(&mut s);
+        assert_eq!(s.redundant(&o), Vec::<u64>::new(), "{kind:?}");
+        // and at an angle, not on the axes
+        let mut s = sketch();
+        s.add_slot_of(kind, [3.0, -7.0], [31.0, 12.0], 6.0).unwrap();
+        solve(&mut s);
+        assert_eq!(s.redundant(&o), Vec::<u64>::new(), "{kind:?} at an angle");
+    }
+}

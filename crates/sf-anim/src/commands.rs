@@ -2,7 +2,9 @@
 //! these, so an agent can do the same. Call [`register`] beside the other modules.
 //!
 //! `anim.create`, `anim.delete`, `anim.list`, `anim.get`, `anim.set_timing`, `anim.key_set`,
-//! `anim.key_remove`, `anim.key_move`, `anim.track_remove`, `anim.evaluate`, `anim.apply`, `anim.render`.
+//! `anim.key_remove`, `anim.key_move`, `anim.track_remove`, `anim.evaluate`, `anim.apply`, `anim.render`,
+//! `anim.key_copy`, `anim.key_easing`, `anim.keys_shift`, `anim.keys_remove`, `anim.track_set`,
+//! `anim.cut_set`, `anim.cut_remove`, `anim.camera_rename`, `anim.timeline`.
 //!
 //! The animations live in the document (see `store`), so a command changes them as part of its
 //! own undo step and a save writes them. Playing an animation does not touch the model itself:
@@ -10,7 +12,8 @@
 //! `anim.render` calls `view.render_realistic`, through the registry the session runs on.
 
 use crate::model::{
-    Animation, CameraPath, CameraValue, Easing, Key, KeyValue, PointValue, SunValue, Target,
+    Animation, CameraPath, CameraValue, Easing, Key, KeyValue, PlaceValue, PointValue, SunValue,
+    Target,
 };
 use crate::store::{self, Store, invalid, load};
 use schemars::JsonSchema;
@@ -74,7 +77,7 @@ pub struct CameraInput {
 
 fn key_value(target: &Target, v: &Value) -> Result<KeyValue, CommandError> {
     let value = match target {
-        Target::Camera => {
+        Target::Camera | Target::NamedCamera { .. } => {
             let c: CameraInput = serde_json::from_value(v.clone()).map_err(|e| {
                 invalid(format!(
                     "The value of a camera key must be {{\"eye\": [x, y, z], \"target\": [x, y, z], \"up\": [..], \"fov_deg\": 35}}: {e}"
@@ -96,6 +99,13 @@ fn key_value(target: &Target, v: &Value) -> Result<KeyValue, CommandError> {
             serde_json::from_value::<PointValue>(v.clone()).map_err(|e| {
                 invalid(format!(
                     "The value of a lamp key must be {{\"position\": [x, y, z], \"strength\": 1}}: {e}"
+                ))
+            })?,
+        ),
+        Target::ComponentPlace { .. } => KeyValue::Place(
+            serde_json::from_value::<PlaceValue>(v.clone()).map_err(|e| {
+                invalid(format!(
+                    "The value of a component place key must be {{\"position\": [x, y, z], \"axis\": [0, 0, 1], \"angle_deg\": 0}}: {e}"
                 ))
             })?,
         ),
@@ -136,6 +146,9 @@ fn value_json(v: &KeyValue) -> Value {
             "intensity": s.intensity,
         }),
         KeyValue::Point(p) => json!({"position": p.position, "strength": p.strength}),
+        KeyValue::Place(p) => {
+            json!({"position": p.position, "axis": p.axis, "angle_deg": p.angle_deg})
+        }
     }
 }
 
@@ -221,17 +234,23 @@ fn values_json(values: &[(Target, KeyValue)]) -> Vec<Value> {
         .collect()
 }
 
-fn camera_of(values: &[(Target, KeyValue)]) -> Option<CameraValue> {
-    values.iter().find_map(|(t, v)| match (t, v) {
-        (Target::Camera, KeyValue::Camera(c)) => Some(*c),
-        _ => None,
-    })
+/// The camera of the pictures at `t` (the cuts choose among the cameras) and which one it is.
+fn camera_fields(a: &Animation, t: f64, v: &mut Value) {
+    if let Some((target, c)) = a.camera_at(t) {
+        v["camera"] = camera_json(&c);
+        v["active_camera"] = match target {
+            Target::NamedCamera { name } => json!(name),
+            _ => Value::Null,
+        };
+    }
 }
 
 fn animation_json(a: &Animation) -> Value {
     json!({
         "name": a.name, "fps": a.fps, "duration": a.duration, "frames": a.frame_count(),
         "tracks": serde_json::to_value(&a.tracks).unwrap_or(Value::Null),
+        "cuts": serde_json::to_value(&a.cuts).unwrap_or(Value::Null),
+        "cameras": a.camera_names(),
     })
 }
 
@@ -264,7 +283,39 @@ fn check_target(
     target: &Target,
 ) -> Result<(), CommandError> {
     match target {
-        Target::Camera | Target::LightSun | Target::Exposure | Target::LightPoint { .. } => Ok(()),
+        Target::Camera
+        | Target::NamedCamera { .. }
+        | Target::LightSun
+        | Target::Exposure
+        | Target::LightPoint { .. } => Ok(()),
+        Target::ComponentVisible { name }
+        | Target::ComponentOpacity { name }
+        | Target::ComponentPlace { name } => {
+            let v = call(s, reg, "assembly.visibility", json!({"doc": doc})).map_err(|e| {
+                if e.code == "not_an_assembly" {
+                    invalid(format!(
+                        "Only a component of an assembly can be animated, and this document is not an assembly: {}",
+                        e.message
+                    ))
+                } else {
+                    e
+                }
+            })?;
+            let comps = v["components"].as_array().cloned().unwrap_or_default();
+            let hit = comps.iter().any(|c| {
+                c["name"].as_str() == Some(name.as_str())
+                    || c["id"].as_u64().map(|i| i.to_string()).as_deref() == Some(name.as_str())
+            });
+            if hit {
+                Ok(())
+            } else {
+                let known: Vec<String> = comps
+                    .iter()
+                    .filter_map(|c| c["name"].as_str().map(str::to_owned))
+                    .collect();
+                Err(unknown_target("component", name, &known))
+            }
+        }
         Target::Parameter { name } => {
             let v = call(s, reg, "param.list", json!({"doc": doc}))?;
             let known = names_of(&v, "parameters");
@@ -326,19 +377,16 @@ fn check_target(
 // ------------------------------------------------------------------ applying a state
 
 /// Put the document into the state `values` describe. Parameters first (the model rebuilds),
-/// then joints, then sculpt weights. `last` remembers the numbers set already, so a value that
-/// did not change since the previous frame is not set again.
+/// then joints, component places, component visibility and opacity, sculpt weights and last the
+/// exploded views. `last` remembers the values set already, so a value that did not change since
+/// the previous frame is not set again.
 fn apply_values(
     s: &mut Session,
     reg: &CommandRegistry,
     doc: &str,
     values: &[(Target, KeyValue)],
-    last: &mut HashMap<String, f64>,
+    last: &mut HashMap<String, String>,
 ) -> Result<Vec<Value>, CommandError> {
-    let number = |t: &Target, v: &KeyValue| match (t, v) {
-        (_, KeyValue::Number(x)) => Some(*x),
-        _ => None,
-    };
     let mut explode = Vec::new();
     if values
         .iter()
@@ -351,64 +399,95 @@ fn apply_values(
             }
         }
     }
-    for stage in 0..4 {
+    let stage_of = |t: &Target| match t {
+        Target::Parameter { .. } => Some(0),
+        Target::Joint { .. } => Some(1),
+        Target::ComponentPlace { .. } => Some(2),
+        Target::ComponentVisible { .. } | Target::ComponentOpacity { .. } => Some(3),
+        Target::SculptLayerWeight { .. } => Some(4),
+        Target::Explode { .. } => Some(5),
+        Target::Camera
+        | Target::NamedCamera { .. }
+        | Target::LightSun
+        | Target::LightPoint { .. }
+        | Target::Exposure => None,
+    };
+    for stage in 0..6 {
         for (t, v) in values {
-            let Some(x) = number(t, v) else { continue };
+            if stage_of(t) != Some(stage) {
+                continue;
+            }
             let key = serde_json::to_string(t).unwrap_or_default();
-            let wanted = matches!(
-                (stage, t),
-                (0, Target::Parameter { .. })
-                    | (1, Target::Joint { .. })
-                    | (2, Target::SculptLayerWeight { .. })
-                    | (3, Target::Explode { .. })
-            );
-            if !wanted {
+            let said = value_json(v).to_string();
+            // an exploded view is drawn from what is returned, so it is always returned
+            if stage < 5 && last.get(&key) == Some(&said) {
                 continue;
             }
-            if stage < 3 && last.get(&key) == Some(&x) {
-                continue;
-            }
-            match t {
-                Target::Parameter { name } => {
+            let number = match v {
+                KeyValue::Number(x) => *x,
+                _ => 0.0,
+            };
+            match (t, v) {
+                (Target::Parameter { name }, _) => {
                     call(
                         s,
                         reg,
                         "param.set",
-                        json!({"doc": doc, "name": name, "expression": x}),
+                        json!({"doc": doc, "name": name, "expression": number}),
                     )?;
                 }
-                Target::Joint { name } => {
+                (Target::Joint { name }, _) => {
                     call(
                         s,
                         reg,
                         "assembly.drive_joint",
-                        json!({"doc": doc, "joint": name, "value": x}),
+                        json!({"doc": doc, "joint": name, "value": number}),
                     )?;
                 }
-                Target::SculptLayerWeight { sculpt, layer } => {
-                    let mut args = json!({"doc": doc, "layer": layer, "weight": x});
+                (Target::ComponentPlace { name }, KeyValue::Place(p)) => {
+                    let mut args = json!({"doc": doc, "occurrence": name, "position": p.position});
+                    if crate::model::length(p.axis) > 1e-12 {
+                        args["rotate"] = json!({"axis": p.axis, "angle_deg": p.angle_deg});
+                    }
+                    call(s, reg, "assembly.move", args)?;
+                }
+                (Target::ComponentVisible { name }, _) => {
+                    call(
+                        s,
+                        reg,
+                        "assembly.hide",
+                        json!({"doc": doc, "components": [name], "hidden": number < 0.5}),
+                    )?;
+                }
+                (Target::ComponentOpacity { name }, _) => {
+                    call(
+                        s,
+                        reg,
+                        "assembly.transparency",
+                        json!({"doc": doc, "components": [name], "opacity": number}),
+                    )?;
+                }
+                (Target::SculptLayerWeight { sculpt, layer }, _) => {
+                    let mut args = json!({"doc": doc, "layer": layer, "weight": number});
                     if let Some(sc) = sculpt {
                         args["sculpt"] = json!(sc);
                     }
                     call(s, reg, "sculpt.layer_set_weight", args)?;
                 }
-                Target::Explode { name } => {
+                (Target::Explode { name }, _) => {
                     // an exploded view is a way of showing the assembly, not a state of it:
                     // the positions are returned for whoever draws the picture
                     let p = call(
                         s,
                         reg,
                         "explode.positions",
-                        json!({"doc": doc, "explosion": name, "t": x}),
+                        json!({"doc": doc, "explosion": name, "t": number}),
                     )?;
-                    explode.push(json!({"explosion": name, "t": x, "positions": p}));
+                    explode.push(json!({"explosion": name, "t": number, "positions": p}));
                 }
-                Target::Camera
-                | Target::LightSun
-                | Target::LightPoint { .. }
-                | Target::Exposure => {}
+                _ => {}
             }
-            last.insert(key, x);
+            last.insert(key, said);
         }
     }
     Ok(explode)
@@ -522,13 +601,17 @@ pub struct KeySetInput {
     /// What the track animates: `{"kind": "camera"}`, `{"kind": "parameter", "name": "width"}`,
     /// `{"kind": "joint", "name": "Hinge"}`, `{"kind": "explode", "name": "View1"}` or
     /// `{"kind": "sculpt_layer_weight", "sculpt": "vase", "layer": "dents"}`,
-    /// `{"kind": "light_sun"}`, `{"kind": "light_point", "index": 0}` or `{"kind": "exposure"}`.
+    /// `{"kind": "light_sun"}`, `{"kind": "light_point", "index": 0}`, `{"kind": "exposure"}`,
+    /// `{"kind": "named_camera", "name": "Crane"}`, or for a component of an assembly
+    /// `{"kind": "component_visible", "name": "b:1"}`, `{"kind": "component_opacity", ...}`,
+    /// `{"kind": "component_place", ...}`.
     target: Target,
     /// Seconds from the start, from 0 to the animation's duration.
     time: f64,
     /// A number (the camera: `{"eye": [..], "target": [..], "up": [..], "fov_deg": 35}`; the
     /// sun: `{"azimuth_deg", "elevation_deg", "intensity"}`; a lamp: `{"position": [x, y, z],
-    /// "strength"}`).
+    /// "strength"}`; a component place: `{"position": [x, y, z], "axis": [0, 0, 1],
+    /// "angle_deg": 0}`; shown: 1 or 0; opacity: 0.05 to 1).
     value: Value,
     /// How the value moves from this key to the next: `linear` (default), `ease_in`,
     /// `ease_out`, `ease_in_out` or `step`.
@@ -621,11 +704,249 @@ pub struct TrackRemoveInput {
 
 fn track_remove(s: &mut Session, i: TrackRemoveInput) -> CommandResult {
     store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
-        a.remove_track(&i.target).map_err(model_error)?;
+        let cuts = a.remove_track(&i.target).map_err(model_error)?;
         Ok(Output::new(
-            json!({"animation": a.name, "removed": target_json(&i.target), "tracks": a.tracks.len()}),
+            json!({"animation": a.name, "removed": target_json(&i.target), "tracks": a.tracks.len(),
+                   "cuts_removed": cuts}),
         ))
     })
+}
+
+// ------------------------------------------------------------------ editing keys, tracks, cuts
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeyCopyInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    /// The track the key is on.
+    target: Target,
+    /// The time of the key, in seconds.
+    from: f64,
+    /// The time of the copy, from 0 to the duration.
+    to: f64,
+    /// Another track to put the copy on (it must take the same kind of value, e.g. one camera to
+    /// another); the same track when left out.
+    to_target: Option<Target>,
+    /// Replace a key that already sits at `to` (refused otherwise).
+    #[serde(default)]
+    replace: bool,
+}
+
+fn key_copy(s: &mut Session, i: KeyCopyInput) -> CommandResult {
+    let reg = registry(s)?;
+    let id = s.resolve(i.doc.as_deref())?;
+    if let Some(t) = &i.to_target {
+        check_target(s, &reg, &id, t)?;
+    }
+    store::edit(s, Some(&id), i.animation.as_deref(), |a| {
+        let replaced = a
+            .copy_key(&i.target, i.from, i.to_target.as_ref(), i.to, i.replace)
+            .map_err(model_error)?;
+        let dest = i.to_target.as_ref().unwrap_or(&i.target);
+        Ok(Output::new(json!({
+            "animation": a.name, "target": target_json(dest), "time": i.to,
+            "replaced": replaced, "keys_on_track": a.track(dest).map_or(0, |t| t.keys.len()),
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeyEasingInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    target: Target,
+    /// The time of the key, in seconds.
+    time: f64,
+    /// `linear`, `ease_in`, `ease_out`, `ease_in_out` or `step`: the shape of the stretch from
+    /// this key to the next.
+    easing: Easing,
+}
+
+fn key_easing(s: &mut Session, i: KeyEasingInput) -> CommandResult {
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        a.set_easing(&i.target, i.time, i.easing)
+            .map_err(model_error)?;
+        Ok(Output::new(json!({
+            "animation": a.name, "target": target_json(&i.target), "time": i.time,
+            "easing": i.easing,
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeyRef {
+    /// The track.
+    target: Target,
+    /// The time of the key, in seconds.
+    time: f64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeysShiftInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    /// The keys, each by track and time.
+    keys: Vec<KeyRef>,
+    /// Seconds to move them by (negative is earlier).
+    by: f64,
+}
+
+fn keys_of(keys: Vec<KeyRef>) -> Result<Vec<(Target, f64)>, CommandError> {
+    if keys.is_empty() {
+        return Err(invalid(
+            "`keys` is empty: give at least one {target, time}.",
+        ));
+    }
+    Ok(keys.into_iter().map(|k| (k.target, k.time)).collect())
+}
+
+fn keys_shift(s: &mut Session, i: KeysShiftInput) -> CommandResult {
+    let keys = keys_of(i.keys)?;
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        a.shift_keys(&keys, i.by).map_err(|e| {
+            let c = model_error(e);
+            if keys.iter().any(|(_, t)| t + i.by > a.duration) {
+                c.with_hint("Make the animation longer first with anim.set_timing.")
+            } else {
+                c
+            }
+        })?;
+        Ok(Output::new(json!({
+            "animation": a.name, "moved": keys.len(), "by": i.by,
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeysRemoveInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    /// The keys, each by track and time.
+    keys: Vec<KeyRef>,
+}
+
+fn keys_remove(s: &mut Session, i: KeysRemoveInput) -> CommandResult {
+    let keys = keys_of(i.keys)?;
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        let cuts_before = a.cuts.len();
+        let gone = a.remove_keys(&keys).map_err(model_error)?;
+        Ok(Output::new(json!({
+            "animation": a.name, "removed": keys.len(), "tracks_removed": gone,
+            "cuts_removed": cuts_before - a.cuts.len(), "tracks": a.tracks.len(),
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TrackSetInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    target: Target,
+    /// A smooth curve through the keys (true) or straight lines from key to key (false).
+    smooth: Option<bool>,
+    /// One speed along the whole path from the first key to the last (cameras, lamps and
+    /// component places only).
+    constant_speed: Option<bool>,
+}
+
+fn track_set(s: &mut Session, i: TrackSetInput) -> CommandResult {
+    if i.smooth.is_none() && i.constant_speed.is_none() {
+        return Err(invalid("Give `smooth` or `constant_speed` (or both)."));
+    }
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        let o = a
+            .set_track_options(&i.target, i.smooth, i.constant_speed)
+            .map_err(model_error)?;
+        Ok(Output::new(json!({
+            "animation": a.name, "target": target_json(&i.target),
+            "smooth": o.smooth, "constant_speed": o.constant_speed,
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CutSetInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    /// From this time on (seconds) the pictures are taken from `camera`.
+    time: f64,
+    /// A named camera (one with a `named_camera` track); the main camera when left out.
+    camera: Option<String>,
+}
+
+fn cut_set(s: &mut Session, i: CutSetInput) -> CommandResult {
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        let replaced = a
+            .set_cut(i.time, i.camera.as_deref())
+            .map_err(|e| {
+                let c = model_error(e);
+                if i.camera.is_some() {
+                    c.with_hint("Make the camera first: anim.key_set with {\"kind\": \"named_camera\", \"name\": ...}.")
+                } else {
+                    c
+                }
+            })?;
+        Ok(Output::new(json!({
+            "animation": a.name, "time": i.time, "camera": i.camera, "replaced": replaced,
+            "cuts": serde_json::to_value(&a.cuts).unwrap_or(Value::Null),
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CutRemoveInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    /// The time of the cut, in seconds.
+    time: f64,
+}
+
+fn cut_remove(s: &mut Session, i: CutRemoveInput) -> CommandResult {
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        a.remove_cut(i.time).map_err(model_error)?;
+        Ok(Output::new(json!({
+            "animation": a.name, "cuts": serde_json::to_value(&a.cuts).unwrap_or(Value::Null),
+        })))
+    })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CameraRenameInput {
+    doc: Option<String>,
+    animation: Option<String>,
+    /// The name now.
+    from: String,
+    /// The new name (not one another camera has).
+    to: String,
+}
+
+fn camera_rename(s: &mut Session, i: CameraRenameInput) -> CommandResult {
+    store::edit(s, i.doc.as_deref(), i.animation.as_deref(), |a| {
+        a.rename_camera(&i.from, &i.to).map_err(model_error)?;
+        Ok(Output::new(json!({
+            "animation": a.name, "from": i.from, "to": i.to.trim(), "cameras": a.camera_names(),
+        })))
+    })
+}
+
+fn timeline(s: &mut Session, i: NamedInput) -> CommandResult {
+    let (_, a) = load(s, i.doc.as_deref(), i.animation.as_deref())?;
+    let t = crate::timeline::Timeline::of(&a);
+    Ok(Output::new(serde_json::to_value(&t).map_err(|e| {
+        CommandError::new(
+            "internal_error",
+            format!("The timeline cannot be written: {e}"),
+        )
+    })?))
 }
 
 // ------------------------------------------------------------------ evaluate, apply
@@ -655,9 +976,7 @@ fn evaluate(s: &mut Session, i: TimeInput) -> CommandResult {
     check_time(&a, i.time)?;
     let values = a.evaluate(i.time);
     let mut v = json!({"animation": a.name, "time": i.time, "values": values_json(&values)});
-    if let Some(c) = camera_of(&values) {
-        v["camera"] = camera_json(&c);
-    }
+    camera_fields(&a, i.time, &mut v);
     if let Some(l) = lighting_of(&values, None)? {
         v["lighting"] = l;
     }
@@ -677,9 +996,7 @@ fn apply(s: &mut Session, i: TimeInput) -> CommandResult {
         "animation": a.name, "time": i.time, "values": values_json(&values),
         "explode": explode,
     });
-    if let Some(c) = camera_of(&values) {
-        v["camera"] = camera_json(&c);
-    }
+    camera_fields(&a, i.time, &mut v);
     if let Some(l) = lighting_of(&values, None)? {
         v["lighting"] = l;
     }
@@ -806,8 +1123,8 @@ fn render(s: &mut Session, i: RenderInput) -> CommandResult {
             let t = a.frame_time(*n);
             let values = a.evaluate(t);
             let exploded = apply_values(s, &reg, &id, &values, &mut last)?;
-            let view = match camera_of(&values) {
-                Some(c) => {
+            let view = match a.camera_at(t) {
+                Some((_, c)) => {
                     // the renderer takes a camera, not the way the eye got there: the orbit
                     // has already been worked out in the sampled eye
                     let mut v = camera_json(&c);
@@ -839,8 +1156,12 @@ fn render(s: &mut Session, i: RenderInput) -> CommandResult {
                 args["explode"] = json!({"view": e["explosion"], "t": e["t"]});
             }
             let r = call(s, &reg, "view.render_realistic", args)?;
+            let active = match a.active_camera(t) {
+                Some(Target::NamedCamera { name }) => json!(name),
+                _ => Value::Null,
+            };
             shots.push(json!({
-                "frame": n, "time": t, "file": r["path"],
+                "frame": n, "time": t, "file": r["path"], "active_camera": active,
                 "camera": r["camera"], "seconds": r["stats"]["seconds"],
             }));
         }
@@ -908,7 +1229,7 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "anim.key_set",
         CommandKind::Write,
-        "Put a keyframe on a track (the track is made when it is not there). The target says what moves: the `camera` (value {eye, target, up, fov_deg or ortho_height}; the eye goes in a straight line to the next key or, with \"path\": \"orbit\", swings round the target; `up` is kept a unit vector), a document `parameter` by name (a number; the part or assembly rebuilds), an assembly `joint` by name (degrees or millimetres), an `explode` view by name (0 to 1) or a `sculpt_layer_weight` (0 to 1). The target must exist. A key at the same time replaces the old one. `time` must be from 0 to the duration (lengthen it with anim.set_timing first). `easing` shapes the stretch to the next key: linear, ease_in, ease_out, ease_in_out or step. Before the first key and after the last the value holds. Example: {\"target\": {\"kind\": \"parameter\", \"name\": \"width\"}, \"time\": 2, \"value\": 80, \"easing\": \"ease_in_out\"}.",
+        "Put a keyframe on a track (the track is made when it is not there). The target says what moves: the `camera` (value {eye, target, up, fov_deg or ortho_height}; the eye goes in a straight line to the next key or, with \"path\": \"orbit\", swings round the target; `up` is kept a unit vector), a document `parameter` by name (a number; the part or assembly rebuilds), an assembly `joint` by name (degrees or millimetres), an `explode` view by name (0 to 1), a `sculpt_layer_weight` (0 to 1), the `light_sun`, a `light_point` lamp or the `exposure`, a `named_camera` (a further camera with a name, the same value as the camera; anim.cut_set chooses which camera the pictures use), or a component of an assembly by name: `component_visible` (1 shown, 0 hidden; it always jumps at the next key), `component_opacity` (0.05 to 1) or `component_place` ({position, axis, angle_deg} as assembly.move; the turn goes the shortest way). The target must exist (a named camera is made by its first key). A key at the same time replaces the old one. `time` must be from 0 to the duration (lengthen it with anim.set_timing first). `easing` shapes the stretch to the next key: linear, ease_in, ease_out, ease_in_out or step. Before the first key and after the last the value holds. Example: {\"target\": {\"kind\": \"parameter\", \"name\": \"width\"}, \"time\": 2, \"value\": 80, \"easing\": \"ease_in_out\"}.",
         key_set,
     );
     r.add(
@@ -933,6 +1254,70 @@ pub fn register(r: &mut CommandRegistry) {
         track_remove,
     );
     r.mark_destructive("anim.track_remove");
+    r.add(
+        MODULE,
+        "anim.key_copy",
+        CommandKind::Write,
+        "Copy a key (value and easing) to another time, on the same track or with `to_target` on another track that takes the same kind of value (one camera to another, one parameter to another). A key already at `to` is replaced only with `replace`. One undo step. Example: {\"target\": {\"kind\": \"camera\"}, \"from\": 0, \"to\": 4, \"to_target\": {\"kind\": \"named_camera\", \"name\": \"Crane\"}}.",
+        key_copy,
+    );
+    r.add(
+        MODULE,
+        "anim.key_easing",
+        CommandKind::Write,
+        "Change the easing of a key: the shape of the stretch from it to the next key (linear, ease_in u^2, ease_out 1-(1-u)^2, ease_in_out, step). Example: {\"target\": {\"kind\": \"camera\"}, \"time\": 0, \"easing\": \"ease_in_out\"}.",
+        key_easing,
+    );
+    r.add(
+        MODULE,
+        "anim.keys_shift",
+        CommandKind::Write,
+        "Move several keys (on any tracks) by the same number of seconds, as when a selection is dragged on the timeline. All or nothing: every key must exist, stay from 0 to the duration and not land on a key that is not moved. One undo step. Example: {\"keys\": [{\"target\": {\"kind\": \"camera\"}, \"time\": 1}, {\"target\": {\"kind\": \"light_sun\"}, \"time\": 1}], \"by\": 0.5}.",
+        keys_shift,
+    );
+    r.add(
+        MODULE,
+        "anim.keys_remove",
+        CommandKind::Write,
+        "Delete several keys at once (all must exist, or nothing changes). A track left without keys goes, and cuts to a camera whose track goes go with it. One undo step. Example: {\"keys\": [{\"target\": {\"kind\": \"parameter\", \"name\": \"w\"}, \"time\": 2}]}.",
+        keys_remove,
+    );
+    r.mark_destructive("anim.keys_remove");
+    r.add(
+        MODULE,
+        "anim.track_set",
+        CommandKind::Write,
+        "Change how a track runs between its keys. `smooth`: a Catmull-Rom curve through the keys (cubic Hermite with the slope at a key = (next - previous) / their time apart; at the ends the line to the one neighbour) instead of straight lines; it applies to the eye, target and field of view of a camera, a lamp's position and strength, a component's position, a sun and numbers; the camera's up and a component's turn keep the eased mix, an orbiting eye keeps its orbit; a value a curve carries past its limit is held at the limit. `constant_speed` (cameras, lamps, component places): from the first key to the last the eye or position moves at one speed along the whole path, the first key's easing shapes the whole run. Example: {\"target\": {\"kind\": \"camera\"}, \"smooth\": true, \"constant_speed\": true}.",
+        track_set,
+    );
+    r.add(
+        MODULE,
+        "anim.cut_set",
+        CommandKind::Write,
+        "Cut to a camera: from `time` on the pictures are taken from the named camera `camera` (made with anim.key_set and {\"kind\": \"named_camera\", \"name\": ...}) or, without `camera`, from the main camera. Before the first cut it is the main camera or, without one, the first named camera. A cut at the same time is replaced. Example: {\"time\": 2.5, \"camera\": \"Crane\"}.",
+        cut_set,
+    );
+    r.add(
+        MODULE,
+        "anim.cut_remove",
+        CommandKind::Write,
+        "Take away the cut at a time. Example: {\"time\": 2.5}.",
+        cut_remove,
+    );
+    r.add(
+        MODULE,
+        "anim.camera_rename",
+        CommandKind::Write,
+        "Give a named camera another name; its cuts follow. Example: {\"from\": \"Camera 2\", \"to\": \"Crane\"}.",
+        camera_rename,
+    );
+    r.add(
+        MODULE,
+        "anim.timeline",
+        CommandKind::Read,
+        "What a timeline shows: `rows` (one per track, sorted by `group`: camera, light, part, parameter, sculpt; each with `target`, `label`, `options` {smooth, constant_speed} and `keys` [{time, frame, easing, summary}]), `groups` ([group, title]), `cuts` [{time, camera}] and `camera_spans` [{from, to, camera, label}] (which camera is seen when), with fps, duration and frames. Example: {\"animation\": \"intro\"}.",
+        timeline,
+    );
     r.add(
         MODULE,
         "anim.evaluate",

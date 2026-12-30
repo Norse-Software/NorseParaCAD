@@ -24,6 +24,7 @@ fn near(a: f64, b: f64) -> bool {
 }
 
 /// A window on a session with a part in front: a box w x d x h, the parameters 20, 10, 5.
+/// Its folder is a new one for each test.
 fn window() -> Harness<'static, App> {
     let n = N.fetch_add(1, Ordering::SeqCst);
     let project = std::env::temp_dir().join(format!("sf-family-gui-{}-{n}", std::process::id()));
@@ -200,6 +201,10 @@ fn the_table_is_made_with_the_pointer_and_a_row_activated_gives_its_size() {
     settle(&mut h, "the error", |a| {
         a.shell.family.as_ref().is_some_and(|f| f.error.is_some())
     });
+    // (the window is centred: in the first frame with the error line Cancel is drawn a line lower
+    // than where it comes to rest in the next, and a click aimed there misses. When the answer
+    // is slow, that first frame is the one `settle` returns on.)
+    h.run_steps(2);
     assert!(h.state().shell.family.is_some());
     button(&mut h, "Cancel");
     assert!(h.state().shell.family.is_none());
@@ -357,5 +362,225 @@ fn a_part_without_a_family_table_keeps_the_typed_variant_field() {
             "Variant (blank: as the file has it)"
         )
         .is_none()
+    );
+}
+
+fn tick(h: &mut Harness<'static, App>, label: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
+        .click();
+    h.run_steps(3);
+}
+
+/// Open one of the lists by its name and choose from it.
+fn choose(h: &mut Harness<'static, App>, list: &str, item: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
+        .click();
+    h.run_steps(3);
+    h.get_by_label(item).click();
+    h.run_steps(3);
+}
+
+fn activate(h: &mut Harness<'static, App>, row: usize, name: &'static str) {
+    button(h, &format!("Activate row {row}"));
+    settle(h, name, |a| {
+        a.shell
+            .family
+            .as_ref()
+            .is_some_and(|f| f.pending.is_none() && f.active.as_deref() == Some(name))
+    });
+    h.run_steps(2);
+}
+
+fn mass(h: &Harness<'static, App>) -> f64 {
+    call(h, "part.measure", json!({}))["bodies"][0]["mass_g"]
+        .as_f64()
+        .unwrap()
+}
+
+/// A hole of diameter 4 through the middle of the box (20 x 10 x 5).
+fn drill(h: &Harness<'static, App>) {
+    let sk = call(h, "sketch.new", json!({"plane": "XY"}))["sketch"].clone();
+    call(
+        h,
+        "sketch.add_circle",
+        json!({"sketch": sk, "center": [10, 5], "radius": 1}),
+    );
+    call(
+        h,
+        "feature.add_hole",
+        json!({"sketch_id": sk, "diameter": 4, "name": "Bore"}),
+    );
+}
+
+#[test]
+fn a_variant_without_the_hole_and_of_another_material_is_made_with_the_pointer() {
+    use std::f64::consts::PI;
+    let mut h = window();
+    drill(&h);
+    let hole = PI * 4.0 * 5.0;
+    assert!(near(volume(&h, None), 1000.0 - hole));
+    h.state_mut().shell.run_command("Parameters");
+    h.run_steps(4);
+    button(&mut h, "Part Family");
+    settle(&mut h, "the table read", |a| {
+        a.shell.family.as_ref().is_some_and(|f| f.loaded)
+    });
+    h.run_steps(2);
+    button(&mut h, "Add row");
+    choose(&mut h, "Add feature", "Add feature Bore");
+    button(&mut h, "Add material");
+    // a row added after the columns starts as the part is now: the hole is on
+    button(&mut h, "Add row");
+    let f = h.state().shell.family.clone().unwrap();
+    assert_eq!(f.ticks, [[true], [true]]);
+    assert_eq!(f.materials[1].0, "Generic");
+    type_into(&mut h, "Row 1 name", "plain");
+    type_into(&mut h, "Row 2 name", "bored");
+    tick(&mut h, "Row 1 Bore");
+    choose(&mut h, "Row 1 material", "Brass");
+    choose(&mut h, "Row 2 material", "Copper");
+    activate(&mut h, 1, "plain");
+    let density = |n: &str| sf_core::materials::material(n).unwrap().density;
+    assert!(near(volume(&h, None), 1000.0));
+    assert!(near(mass(&h), density("Brass")));
+    activate(&mut h, 2, "bored");
+    assert!(near(volume(&h, None), 1000.0 - hole));
+    assert!(near(mass(&h), (1.0 - hole / 1000.0) * density("Copper")));
+    button(&mut h, "OK");
+    settle(&mut h, "closed", |a| a.shell.family.is_none());
+
+    // opened again the ticks and materials are there; the feature is deleted meanwhile by an
+    // agent, and the window says so at the column and for the variant that needs it
+    call(&h, "feature.remove", json!({"feature": "Bore"}));
+    button(&mut h, "Part Family");
+    settle(&mut h, "read", |a| {
+        a.shell.family.as_ref().is_some_and(|f| f.loaded)
+    });
+    h.run_steps(2);
+    let f = h.state().shell.family.clone().unwrap();
+    assert_eq!(f.ticks, [[false], [true]]);
+    assert_eq!(f.materials[0].0, "Brass");
+    assert!(h.query_by_label("Bore (deleted)").is_some());
+    assert!(
+        f.problems.iter().any(|p| p.starts_with("bored:")),
+        "{:?}",
+        f.problems
+    );
+    // its column taken out, the table can be kept again
+    button(&mut h, "Remove column Bore");
+    button(&mut h, "Remove column Material");
+    button(&mut h, "OK");
+    settle(&mut h, "refused: nothing to differ in", |a| {
+        a.shell.family.as_ref().is_some_and(|f| f.error.is_some())
+    });
+    h.run_steps(2);
+    button(&mut h, "Add material");
+    button(&mut h, "OK");
+    settle(&mut h, "closed", |a| a.shell.family.is_none());
+    let l = call(&h, "part.family_list", json!({}));
+    assert_eq!(l["family"]["features"], json!([]));
+    assert_eq!(l["family"]["rows"][0]["material"], "Copper");
+}
+
+#[test]
+fn the_variants_of_an_assembly_are_made_with_the_pointer() {
+    let mut h = window();
+    let part = h.state().shell.docs[0].id.clone().unwrap();
+    call(
+        &h,
+        "document.save",
+        json!({"doc": part, "path": "block.sforge", "overwrite": true}),
+    );
+    let id = call(&h, "assembly.new", json!({}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    settle(&mut h, "the assembly", |a| {
+        a.shell
+            .docs
+            .iter()
+            .any(|d| d.id.as_deref() == Some(id.as_str()))
+    });
+    let at = h
+        .state()
+        .shell
+        .docs
+        .iter()
+        .position(|d| d.id.as_deref() == Some(id.as_str()))
+        .unwrap();
+    h.state_mut().shell.show_document(at);
+    h.run_steps(3);
+    for y in [0, 50] {
+        call(
+            &h,
+            "assembly.place",
+            json!({"path": "block.sforge", "position": [0, y, 0]}),
+        );
+    }
+    settle(&mut h, "the bodies", |a| {
+        a.shell.docs[a.shell.active].bodies.len() == 2
+    });
+    h.state_mut().shell.run_command("Parameters");
+    h.run_steps(4);
+    button(&mut h, "Assembly Variants");
+    settle(&mut h, "the table read", |a| {
+        a.shell.family.as_ref().is_some_and(|f| f.loaded)
+    });
+    h.run_steps(2);
+    // an assembly's table has components only
+    assert!(h.query_by_label("Add material").is_none());
+    choose(&mut h, "Add component", "Add component block:2");
+    button(&mut h, "Add row");
+    button(&mut h, "Add row");
+    type_into(&mut h, "Row 1 name", "one");
+    type_into(&mut h, "Row 2 name", "two");
+    tick(&mut h, "Row 1 block:2");
+    activate(&mut h, 1, "one");
+    settle(&mut h, "one block is drawn", |a| {
+        a.shell.docs[a.shell.active].bodies.len() == 1
+    });
+    activate(&mut h, 2, "two");
+    settle(&mut h, "both are drawn", |a| {
+        a.shell.docs[a.shell.active].bodies.len() == 2
+    });
+    button(&mut h, "OK");
+    settle(&mut h, "closed", |a| a.shell.family.is_none());
+    let l = call(&h, "assembly.family_list", json!({}));
+    assert_eq!(l["variants"], json!(["one", "two"]));
+    assert_eq!(l["active"], "two");
+}
+
+#[test]
+fn taking_out_a_row_or_a_column_leaves_the_others_as_they_were() {
+    use sf_gui::partfamily::{FamilyForm, Switch};
+    let switch = |id: i64, name: &str| Switch {
+        id,
+        name: name.to_owned(),
+        deleted: false,
+    };
+    let mut f = FamilyForm {
+        rows: ["a", "b", "c"].map(|n| (n.to_owned(), Vec::new())).to_vec(),
+        available: vec![(switch(3, "Bore"), true), (switch(7, "Slot"), false)],
+        part_material: ("Brass".to_owned(), Some(8.5)),
+        ..Default::default()
+    };
+    // a new column starts as each feature is in the part now
+    f.add_switch(&switch(3, "Bore"));
+    f.add_switch(&switch(7, "Slot"));
+    f.add_switch(&switch(7, "Slot"));
+    assert_eq!(f.ticks, [[true, false], [true, false], [true, false]]);
+    f.add_material();
+    f.ticks[1] = vec![false, true];
+    f.materials[2] = ("Copper".to_owned(), None);
+    f.remove_row(0);
+    f.remove_switch(0);
+    let a = f.args(None);
+    assert_eq!(a["features"], json!([7]));
+    assert_eq!(
+        a["rows"],
+        json!([
+            {"name": "b", "values": {}, "features": {"7": true}, "material": "Brass", "density": 8.5},
+            {"name": "c", "values": {}, "features": {"7": false}, "material": "Copper"}
+        ])
     );
 }

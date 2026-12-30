@@ -1,15 +1,14 @@
-//! What the person does in the view besides turning it: measure between two points of the model,
+//! What the person does in the view besides turning it: show what is measured (`measureui`),
 //! and cut the model open to look inside.
 
-use eframe::egui::{
-    self, Align2, Color32, FontId, Pos2, Rect, Stroke, WidgetInfo, WidgetType, pos2,
-};
+use eframe::egui::{self, Align2, FontId, Pos2, Rect, Stroke, WidgetInfo, WidgetType, pos2};
 use sf_viewport::Section;
 
 use crate::shell::Shell;
 
 impl Shell {
-    /// The measurement in the view: the points, the line between them and what it comes to.
+    /// The measurement in the view: the picks, the line between them and what it comes to, in
+    /// the document's unit (`crate::measureui`), in the colours of the look.
     pub fn measure_overlay(&self, ui: &egui::Ui, view: Rect, i: usize) {
         let doc = &self.docs[i];
         if doc.measure.is_empty() {
@@ -21,30 +20,33 @@ impl Shell {
                 .project(p, w, h)
                 .map(|(x, y, _)| pos2(view.left() + x as f32, view.top() + y as f32))
         };
+        let t = crate::theme::tokens_of(ui);
         let painter = ui.painter_at(view);
-        let ink = Color32::from_rgb(255, 214, 80);
+        let (ink, on_ink) = (t.accent, t.text_on_accent);
         let pts: Vec<Pos2> = doc.measure.iter().filter_map(|p| to(*p)).collect();
-        if let [a, b] = pts[..] {
-            painter.line_segment([a, b], Stroke::new(2.0, ink));
+        for w in pts.windows(2) {
+            painter.line_segment([w[0], w[1]], Stroke::new(2.0, ink));
         }
         for p in &pts {
             painter.circle_filled(*p, 4.0, ink);
-            painter.circle_stroke(*p, 6.0, Stroke::new(1.0, Color32::BLACK));
+            painter.circle_stroke(*p, 6.0, Stroke::new(1.0, on_ink));
         }
-        if let (Some((len, _)), [a, b]) = (doc.measurement(), &pts[..]) {
-            let mid = pos2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0 - 12.0);
-            let text = format!("{len:.2} mm");
-            let galley =
-                painter.layout_no_wrap(text.clone(), FontId::proportional(13.0), Color32::BLACK);
+        let text = crate::measureui::headline_text_in(&doc.measured, doc.system()).or_else(|| {
+            // points set without picks (a script, a test): their distance
+            doc.measurement().map(|(len, _)| doc.system().length(len))
+        });
+        let at = match &pts[..] {
+            [a, b] => Some(pos2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0 - 12.0)),
+            [a] => Some(pos2(a.x, a.y - 16.0)),
+            [.., a] => Some(pos2(a.x, a.y - 16.0)),
+            [] => None,
+        };
+        if let (Some(text), Some(mid)) = (text, at) {
+            let font = FontId::proportional(13.0);
+            let galley = painter.layout_no_wrap(text.clone(), font.clone(), on_ink);
             let r = Rect::from_center_size(mid, galley.size() + egui::vec2(10.0, 4.0));
             painter.rect_filled(r, 3.0, ink);
-            painter.text(
-                mid,
-                Align2::CENTER_CENTER,
-                text,
-                FontId::proportional(13.0),
-                Color32::BLACK,
-            );
+            painter.text(mid, Align2::CENTER_CENTER, text, font, on_ink);
         }
     }
 
@@ -57,65 +59,76 @@ impl Shell {
         let mut open = true;
         let bounds = self.docs.get(i).and_then(|d| d.bounds);
         let mut new: Option<Option<Section>> = None;
-        let win = self.centred(egui::Window::new("Section"));
-        win.open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                let Some((lo, hi)) = bounds else {
-                    ui.label("There is nothing to cut yet.");
-                    return;
-                };
-                let cur = self.docs[i].section;
-                let mut on = cur.is_some();
-                let mut s = cur
-                    .or_else(|| self.docs[i].default_section())
-                    .unwrap_or(Section {
-                        axis: 0,
-                        position: 0.0,
-                        keep_below: true,
+        // (tall: with four planes it may use the whole window, not just the view)
+        let win = self
+            .centred_tall(egui::Window::new("Section"))
+            .resizable(false);
+        let head = crate::dialogshell::Head::new("Section")
+            .purpose(crate::dialogshell::purpose_of("Section"))
+            .closable();
+        let shown = crate::dialogshell::show(ctx, egui::Id::new("Section"), win, &head, |ui| {
+            let Some((lo, hi)) = bounds else {
+                ui.label("There is nothing to cut yet.");
+                return;
+            };
+            let cur = self.docs[i].section;
+            let mut on = cur.is_some();
+            let mut s = cur
+                .or_else(|| self.docs[i].default_section())
+                .unwrap_or(Section {
+                    axis: 0,
+                    position: 0.0,
+                    keep_below: true,
+                });
+            let before = (on, s);
+            let c = crate::theme::paint::checkbox(ui, &mut on, "Cut the model open");
+            c.widget_info(|| {
+                WidgetInfo::selected(WidgetType::Checkbox, true, on, "Cut the model open")
+            });
+            ui.horizontal(|ui| {
+                for (axis, name) in ["X", "Y", "Z"].iter().enumerate() {
+                    let r = ui.radio_value(&mut s.axis, axis, *name);
+                    r.widget_info(|| {
+                        WidgetInfo::selected(
+                            WidgetType::RadioButton,
+                            true,
+                            s.axis == axis,
+                            format!("Cut across {name}"),
+                        )
                     });
-                let before = (on, s);
-                let c = ui.checkbox(&mut on, "Cut the model open");
-                c.widget_info(|| {
-                    WidgetInfo::selected(WidgetType::Checkbox, true, on, "Cut the model open")
-                });
-                ui.horizontal(|ui| {
-                    for (axis, name) in ["X", "Y", "Z"].iter().enumerate() {
-                        let r = ui.radio_value(&mut s.axis, axis, *name);
-                        r.widget_info(|| {
-                            WidgetInfo::selected(
-                                WidgetType::RadioButton,
-                                true,
-                                s.axis == axis,
-                                format!("Cut across {name}"),
-                            )
-                        });
-                    }
-                });
-                if s.axis != before.1.axis {
-                    // another axis: through the middle of what is shown
-                    s.position = (lo[s.axis] + hi[s.axis]) / 2.0;
-                }
-                let r = ui.add(
-                    egui::Slider::new(&mut s.position, lo[s.axis]..=hi[s.axis])
-                        .text("at")
-                        .fixed_decimals(1),
-                );
-                r.widget_info(|| WidgetInfo::labeled(WidgetType::Slider, true, "Cut position"));
-                let k = ui.checkbox(&mut s.keep_below, "Keep the smaller side");
-                k.widget_info(|| {
-                    WidgetInfo::selected(
-                        WidgetType::Checkbox,
-                        true,
-                        s.keep_below,
-                        "Keep the smaller side",
-                    )
-                });
-                if (on, s) != before {
-                    new = Some(on.then_some(s));
                 }
             });
+            if s.axis != before.1.axis {
+                // another axis: through the middle of what is shown
+                s.position = (lo[s.axis] + hi[s.axis]) / 2.0;
+            }
+            let r = crate::theme::paint::slider(
+                ui,
+                egui::Slider::new(&mut s.position, lo[s.axis]..=hi[s.axis])
+                    .text("at")
+                    .fixed_decimals(1),
+            );
+            r.widget_info(|| WidgetInfo::labeled(WidgetType::Slider, true, "Cut position"));
+            let k = crate::theme::paint::checkbox(ui, &mut s.keep_below, "Keep the smaller side");
+            k.widget_info(|| {
+                WidgetInfo::selected(
+                    WidgetType::Checkbox,
+                    true,
+                    s.keep_below,
+                    "Keep the smaller side",
+                )
+            });
+            // in an assembly the cut can be kept in the file (`compvis.rs`)
+            self.keep_cut_ui(ui);
+            // more planes, the caps and what is left whole (`sectionstyleui`)
+            self.section_more_ui(ui);
+            if (on, s) != before {
+                new = Some(on.then_some(s));
+            }
+        });
+        if shown.closed {
+            open = false;
+        }
         if let Some(sec) = new {
             self.docs[i].section = sec;
             self.docs[i].dirty = true;

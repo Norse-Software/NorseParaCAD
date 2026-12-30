@@ -90,6 +90,7 @@ fn px(cam: &OrbitCamera, rect: Rect, p: V3) -> Option<Pos2> {
 /// stalk along the normal.
 pub fn paint_brush(ui: &egui::Ui, rect: Rect, cam: &OrbitCamera, hit: &SculptPick, radius: f64) {
     let painter = ui.painter_at(rect);
+    let ring_colour = crate::theme::tokens_of(ui).view_selected;
     // the ring follows the surface a little: it is drawn in the plane of the hit
     let ring: Vec<Pos2> = circle_points(hit.point, hit.normal, radius, 64)
         .into_iter()
@@ -102,7 +103,7 @@ pub fn paint_brush(ui: &egui::Ui, rect: Rect, cam: &OrbitCamera, hit: &SculptPic
         ));
         painter.add(egui::Shape::closed_line(
             ring,
-            Stroke::new(1.5, Color32::from_rgb(255, 210, 90)),
+            Stroke::new(1.5, ring_colour),
         ));
     }
     if let (Some(a), Some(b)) = (
@@ -113,7 +114,7 @@ pub fn paint_brush(ui: &egui::Ui, rect: Rect, cam: &OrbitCamera, hit: &SculptPic
             [0, 1, 2].map(|k| hit.point[k] + hit.normal[k] * radius * 0.5),
         ),
     ) {
-        painter.line_segment([a, b], Stroke::new(1.5, Color32::from_rgb(255, 210, 90)));
+        painter.line_segment([a, b], Stroke::new(1.5, ring_colour));
     }
 }
 
@@ -127,6 +128,20 @@ pub fn paint_skin(
     skin: &SculptView,
     colour: &dyn Fn(usize) -> Option<Color32>,
 ) -> usize {
+    let (mesh, painted) = skin_mesh(rect, cam, skin, colour);
+    if !mesh.is_empty() {
+        ui.painter_at(rect).add(egui::Shape::mesh(mesh));
+    }
+    painted
+}
+
+/// The mesh [`paint_skin`] paints, and how many triangles it holds.
+pub fn skin_mesh(
+    rect: Rect,
+    cam: &OrbitCamera,
+    skin: &SculptView,
+    colour: &dyn Fn(usize) -> Option<Color32>,
+) -> (egui::Mesh, usize) {
     let eye = cam.camera(1.0, 2.0).eye;
     let mut mesh = egui::Mesh::default();
     let screen: Vec<Option<Pos2>> = skin
@@ -136,7 +151,7 @@ pub fn paint_skin(
         .collect();
     let mut index = vec![u32::MAX; skin.positions.len()];
     let mut painted = 0;
-    for t in &skin.triangles {
+    for t in skin.triangles.iter() {
         let ids = t.map(|i| i as usize);
         let (Some(a), Some(b), Some(c)) = (
             skin.positions.get(ids[0]),
@@ -173,10 +188,7 @@ pub fn paint_skin(
             mesh.indices.push(index[i]);
         }
     }
-    if !mesh.is_empty() {
-        ui.painter_at(rect).add(egui::Shape::mesh(mesh));
-    }
-    painted
+    (mesh, painted)
 }
 
 /// The heat of one triangle: the lowest of its three corners' heats, or None when a corner has
@@ -202,6 +214,20 @@ pub fn paint_skin_flat(
     skin: &SculptView,
     colour: &dyn Fn([usize; 3]) -> Option<Color32>,
 ) -> usize {
+    let (mesh, painted) = skin_mesh_flat(rect, cam, skin, colour);
+    if !mesh.is_empty() {
+        ui.painter_at(rect).add(egui::Shape::mesh(mesh));
+    }
+    painted
+}
+
+/// The mesh [`paint_skin_flat`] paints, and how many triangles it holds.
+pub fn skin_mesh_flat(
+    rect: Rect,
+    cam: &OrbitCamera,
+    skin: &SculptView,
+    colour: &dyn Fn([usize; 3]) -> Option<Color32>,
+) -> (egui::Mesh, usize) {
     let eye = cam.camera(1.0, 2.0).eye;
     let screen: Vec<Option<Pos2>> = skin
         .positions
@@ -210,7 +236,7 @@ pub fn paint_skin_flat(
         .collect();
     let mut mesh = egui::Mesh::default();
     let mut painted = 0;
-    for t in &skin.triangles {
+    for t in skin.triangles.iter() {
         let ids = t.map(|i| i as usize);
         let (Some(a), Some(b), Some(c)) = (
             skin.positions.get(ids[0]),
@@ -240,10 +266,68 @@ pub fn paint_skin_flat(
         }
         mesh.indices.extend([base, base + 1, base + 2]);
     }
-    if !mesh.is_empty() {
-        ui.painter_at(rect).add(egui::Shape::mesh(mesh));
+    (mesh, painted)
+}
+
+/// A heat map or mask painted over the view, kept for the next frame: what it was painted for
+/// (the kind, the skin's revision and name, the layer or the top of the colour scale, the
+/// camera and the view's rectangle) and the mesh.
+pub struct KeptOverlay {
+    kind: &'static str,
+    revision: u64,
+    name: String,
+    detail: String,
+    cam: OrbitCamera,
+    rect: Rect,
+    mesh: std::sync::Arc<egui::Mesh>,
+    painted: usize,
+}
+
+/// Paint an overlay over the view: the one kept from the last frame when it was painted for the
+/// same, else `make` (and keep that). Returns how many triangles it holds.
+#[allow(clippy::too_many_arguments)]
+fn paint_kept(
+    kept: &mut Vec<KeptOverlay>,
+    ui: &egui::Ui,
+    rect: Rect,
+    cam: &OrbitCamera,
+    skin: &SculptView,
+    kind: &'static str,
+    detail: String,
+    make: impl FnOnce() -> (egui::Mesh, usize),
+) -> usize {
+    let same = |k: &KeptOverlay| {
+        k.kind == kind
+            && k.revision == skin.revision
+            && k.name == skin.name
+            && k.detail == detail
+            && k.cam == *cam
+            && k.rect == rect
+    };
+    let at = match kept.iter().position(same) {
+        Some(at) => at,
+        None => {
+            let (mesh, painted) = make();
+            kept.retain(|k| k.kind != kind);
+            kept.push(KeptOverlay {
+                kind,
+                revision: skin.revision,
+                name: skin.name.clone(),
+                detail,
+                cam: *cam,
+                rect,
+                mesh: std::sync::Arc::new(mesh),
+                painted,
+            });
+            kept.len() - 1
+        }
+    };
+    let k = &kept[at];
+    if !k.mesh.is_empty() {
+        ui.painter_at(rect)
+            .add(egui::Shape::Mesh(std::sync::Arc::clone(&k.mesh)));
     }
-    painted
+    k.painted
 }
 
 /// The legend of the heat map: a bar from cold to hot with the ratios at its ends.
@@ -254,12 +338,12 @@ pub fn paint_legend(ui: &egui::Ui, rect: Rect, top: f64, hottest: f64, limit: f6
         Pos2::new(rect.min.x + 12.0, rect.max.y - 54.0),
         egui::vec2(w, 12.0),
     );
-    painter.rect_filled(
-        bar.expand2(egui::vec2(8.0, 22.0))
-            .translate(egui::vec2(0.0, -8.0)),
-        4.0,
-        Color32::from_black_alpha(150),
-    );
+    // (a second line under the bar: the two figures below it do not fit side by side)
+    let mut plate = bar
+        .expand2(egui::vec2(8.0, 22.0))
+        .translate(egui::vec2(0.0, -8.0));
+    plate.max.y += 15.0;
+    painter.rect_filled(plate, 4.0, Color32::from_black_alpha(150));
     let steps = 30;
     for i in 0..steps {
         let t = f64::from(i) / f64::from(steps - 1);
@@ -291,7 +375,7 @@ pub fn paint_legend(ui: &egui::Ui, rect: Rect, top: f64, hottest: f64, limit: f6
         white,
     );
     painter.text(
-        Pos2::new(bar.min.x, bar.max.y + 3.0),
+        Pos2::new(bar.min.x, bar.max.y + 18.0),
         egui::Align2::LEFT_TOP,
         format!("most {hottest:.2}x, limit {limit:.2}"),
         font,
@@ -366,69 +450,448 @@ pub fn creased(
     triangles: &[[u32; 3]],
     crease_degrees: f64,
 ) -> (Vec<f64>, Vec<f64>, Vec<u32>) {
-    // the face normal of each triangle, not unit (its length is twice the area)
-    let face: Vec<V3> = triangles
-        .iter()
-        .map(|t| {
-            let [a, b, c] = t.map(|i| wide(positions[i as usize]));
-            cross(sub(b, a), sub(c, a))
-        })
-        .collect();
-    let mut at_vertex: Vec<Vec<usize>> = vec![Vec::new(); positions.len()];
-    for (k, t) in triangles.iter().enumerate() {
-        for &i in t {
-            at_vertex[i as usize].push(k);
-        }
-    }
-    let limit = crease_degrees.to_radians().cos();
+    let normals = corner_normals(positions, triangles, crease_degrees);
     let mut out_p = Vec::with_capacity(triangles.len() * 9);
     let mut out_n = Vec::with_capacity(triangles.len() * 9);
-    let mut out_i = Vec::with_capacity(triangles.len() * 3);
-    for (k, t) in triangles.iter().enumerate() {
-        let own = unit(face[k]);
-        for &i in t {
-            let mut sum = [0.0; 3];
-            for &j in &at_vertex[i as usize] {
-                // a triangle with no area has no direction to share
-                if dot(unit(face[j]), own) >= limit {
-                    for c in 0..3 {
-                        sum[c] += face[j][c];
-                    }
-                }
-            }
-            let n = unit(sum);
-            out_p.extend(positions[i as usize].map(f64::from));
-            out_n.extend(n);
-            out_i.push((out_i.len()) as u32);
+    for (c, n) in normals.iter().enumerate() {
+        let i = triangles[c / 3][c % 3];
+        out_p.extend(positions[i as usize].map(f64::from));
+        out_n.extend(*n);
+    }
+    let out_i = (0..normals.len() as u32).collect();
+    (out_p, out_n, out_i)
+}
+
+/// As [`creased`], with the corners that have the same point and the same normal (to the bit)
+/// made one vertex: inside a smooth area every corner at a point gets the same normal, so a
+/// point is one vertex there and only a crease splits it. Every triangle is drawn with the
+/// same position and normal at each corner as `creased` gives it, with about a sixth of the
+/// vertices.
+pub fn creased_indexed(
+    positions: &[[f32; 3]],
+    triangles: &[[u32; 3]],
+    crease_degrees: f64,
+) -> (Vec<f64>, Vec<f64>, Vec<u32>) {
+    let normals = corner_normals(positions, triangles, crease_degrees);
+    index_corners(positions, triangles, &normals)
+}
+
+/// The vertices of [`creased_indexed`] from the normal of every corner.
+fn index_corners(
+    positions: &[[f32; 3]],
+    triangles: &[[u32; 3]],
+    normals: &[V3],
+) -> (Vec<f64>, Vec<f64>, Vec<u32>) {
+    const NONE: u32 = u32::MAX;
+    // the vertices made for each point: the last one, and from each the one made before it
+    let mut last = vec![NONE; positions.len()];
+    let mut before: Vec<u32> = Vec::new();
+    let mut made: Vec<(u32, [u64; 3])> = Vec::new();
+    let mut out_p = Vec::new();
+    let mut out_n = Vec::new();
+    let mut out_i = Vec::with_capacity(normals.len());
+    for (c, n) in normals.iter().enumerate() {
+        let i = triangles[c / 3][c % 3];
+        let bits = n.map(f64::to_bits);
+        let mut v = last[i as usize];
+        while v != NONE && made[v as usize].1 != bits {
+            v = before[v as usize];
         }
+        if v == NONE {
+            v = made.len() as u32;
+            made.push((i, bits));
+            before.push(last[i as usize]);
+            last[i as usize] = v;
+            out_p.extend(positions[i as usize].map(f64::from));
+            out_n.extend(*n);
+        }
+        out_i.push(v);
     }
     (out_p, out_n, out_i)
 }
 
+/// What the crease pass works with: the face normal of each triangle (not unit, its length is
+/// twice the area) and its unit, and the triangles at each point in two flat lists (the
+/// triangles of point `i` are `at[start[i]..start[i + 1]]`, in the order of the triangles, a
+/// triangle once for each of its corners there).
+struct CreaseParts {
+    face: Vec<V3>,
+    units: Vec<V3>,
+    start: Vec<u32>,
+    at: Vec<u32>,
+}
+
+impl CreaseParts {
+    fn new(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> CreaseParts {
+        let face: Vec<V3> = triangles.iter().map(|t| face_of(positions, *t)).collect();
+        let units: Vec<V3> = face.iter().map(|f| unit(*f)).collect();
+        let mut start = vec![0u32; positions.len() + 1];
+        for t in triangles {
+            for &i in t {
+                start[i as usize + 1] += 1;
+            }
+        }
+        for i in 0..positions.len() {
+            start[i + 1] += start[i];
+        }
+        let mut fill = start.clone();
+        let mut at = vec![0u32; triangles.len() * 3];
+        for (k, t) in triangles.iter().enumerate() {
+            for &i in t {
+                at[fill[i as usize] as usize] = k as u32;
+                fill[i as usize] += 1;
+            }
+        }
+        CreaseParts {
+            face,
+            units,
+            start,
+            at,
+        }
+    }
+
+    fn at(&self, i: usize) -> &[u32] {
+        &self.at[self.start[i] as usize..self.start[i + 1] as usize]
+    }
+
+    /// The normal of the corner of triangle `k` at point `i` (see [`creased`]).
+    fn corner(&self, k: usize, i: usize, limit: f64) -> V3 {
+        let own = self.units[k];
+        let mut sum = [0.0; 3];
+        for &j in self.at(i) {
+            // a triangle with no area has no direction to share
+            if dot(self.units[j as usize], own) >= limit {
+                for c in 0..3 {
+                    sum[c] += self.face[j as usize][c];
+                }
+            }
+        }
+        unit(sum)
+    }
+}
+
+fn face_of(positions: &[[f32; 3]], t: [u32; 3]) -> V3 {
+    let [a, b, c] = t.map(|i| wide(positions[i as usize]));
+    cross(sub(b, a), sub(c, a))
+}
+
+/// The normal of every corner of every triangle (corner `3 k + m` is corner `m` of triangle
+/// `k`), as [`creased`] describes it.
+fn corner_normals(positions: &[[f32; 3]], triangles: &[[u32; 3]], crease_degrees: f64) -> Vec<V3> {
+    let parts = CreaseParts::new(positions, triangles);
+    let limit = crease_degrees.to_radians().cos();
+    let mut out = Vec::with_capacity(triangles.len() * 3);
+    for (k, t) in triangles.iter().enumerate() {
+        for &i in t {
+            out.push(parts.corner(k, i as usize, limit));
+        }
+    }
+    out
+}
+
+/// The crease pass of one skin ([`creased_indexed`]) kept for the next view of the same skin:
+/// after a brush stroke only the triangles around the points that moved, and the corners at
+/// their corners, are worked out again. When the corners at a point still split into the same
+/// vertices (inside a smooth area: one vertex a point), the vertices keep their numbers and
+/// only their positions and normals change; otherwise the pass is made in full. Either way the
+/// result is what `creased_indexed` gives, to the bit.
+pub struct KeptCrease {
+    positions: Vec<[f32; 3]>,
+    triangles: std::sync::Arc<Vec<[u32; 3]>>,
+    crease_degrees: f64,
+    parts: CreaseParts,
+    normals: Vec<V3>,
+    /// Positions, normals (three numbers a vertex) and the vertex of each corner.
+    pub out: (Vec<f64>, Vec<f64>, Vec<u32>),
+}
+
+impl KeptCrease {
+    pub fn new(
+        positions: &[[f32; 3]],
+        triangles: &std::sync::Arc<Vec<[u32; 3]>>,
+        crease_degrees: f64,
+    ) -> KeptCrease {
+        let parts = CreaseParts::new(positions, triangles);
+        let limit = crease_degrees.to_radians().cos();
+        let mut normals = Vec::with_capacity(triangles.len() * 3);
+        for (k, t) in triangles.iter().enumerate() {
+            for &i in t {
+                normals.push(parts.corner(k, i as usize, limit));
+            }
+        }
+        let out = index_corners(positions, triangles, &normals);
+        KeptCrease {
+            positions: positions.to_vec(),
+            triangles: std::sync::Arc::clone(triangles),
+            crease_degrees,
+            parts,
+            normals,
+            out,
+        }
+    }
+
+    /// Take the skin at new positions over the same triangles. False when it is not the same
+    /// skin (other triangles or another number of points) or another angle: then make a new one.
+    pub fn follow(
+        &mut self,
+        positions: &[[f32; 3]],
+        triangles: &std::sync::Arc<Vec<[u32; 3]>>,
+        crease_degrees: f64,
+    ) -> bool {
+        if positions.len() != self.positions.len()
+            || crease_degrees.to_bits() != self.crease_degrees.to_bits()
+            || !(std::sync::Arc::ptr_eq(triangles, &self.triangles)
+                || **triangles == *self.triangles)
+        {
+            return false;
+        }
+        let bits = |p: [f32; 3]| p.map(f32::to_bits);
+        let moved: Vec<usize> = (0..positions.len())
+            .filter(|&i| bits(positions[i]) != bits(self.positions[i]))
+            .collect();
+        if moved.is_empty() {
+            return true;
+        }
+        if moved.len() > positions.len() / 4 {
+            *self = KeptCrease::new(positions, triangles, crease_degrees);
+            return true;
+        }
+        let tris = &self.triangles;
+        // the triangles that moved, and the points at their corners
+        let mut dirty: Vec<u32> = moved
+            .iter()
+            .flat_map(|&i| self.parts.at(i).iter().copied())
+            .collect();
+        dirty.sort_unstable();
+        dirty.dedup();
+        for &k in &dirty {
+            let f = face_of(positions, tris[k as usize]);
+            self.parts.face[k as usize] = f;
+            self.parts.units[k as usize] = unit(f);
+        }
+        let mut points: Vec<u32> = dirty.iter().flat_map(|&k| tris[k as usize]).collect();
+        points.sort_unstable();
+        points.dedup();
+        // the corners at those points, worked out again; the vertices they make must split the
+        // same way as before
+        let limit = crease_degrees.to_radians().cos();
+        let mut same = true;
+        let mut corners: Vec<(usize, V3)> = Vec::new();
+        for &p in &points {
+            let p = p as usize;
+            let start = corners.len();
+            let mut last = u32::MAX;
+            for &k in self.parts.at(p) {
+                if k == last {
+                    continue;
+                }
+                last = k;
+                for (m, &corner) in tris[k as usize].iter().enumerate() {
+                    if corner as usize == p {
+                        let c = 3 * k as usize + m;
+                        corners.push((c, self.parts.corner(k as usize, p, limit)));
+                    }
+                }
+            }
+            // two corners share a vertex now exactly when they did
+            let here = &corners[start..];
+            for (x, &(c1, n1)) in here.iter().enumerate() {
+                for &(c2, n2) in &here[x + 1..] {
+                    let was = self.out.2[c1] == self.out.2[c2];
+                    let is = n1.map(f64::to_bits) == n2.map(f64::to_bits);
+                    if was != is {
+                        same = false;
+                    }
+                }
+            }
+            if !same {
+                break;
+            }
+        }
+        self.positions.copy_from_slice(positions);
+        if !same {
+            *self = KeptCrease::new(positions, triangles, crease_degrees);
+            return true;
+        }
+        for &(c, n) in &corners {
+            self.normals[c] = n;
+            let v = self.out.2[c] as usize;
+            let p = tris[c / 3][c % 3] as usize;
+            self.out.0[3 * v..3 * v + 3].copy_from_slice(&positions[p].map(f64::from));
+            self.out.1[3 * v..3 * v + 3].copy_from_slice(&n);
+        }
+        true
+    }
+}
+
+/// The crease passes of the skins of one document, kept from one scene to the next (see
+/// [`KeptCrease`]), by the name of the sculpt.
+#[derive(Default)]
+pub struct SkinCache {
+    kept: Vec<(String, KeptCrease)>,
+    /// The bodies made for the skins at the last scene (number, sculpt), and the meshes of
+    /// those bodies given back when the scene was replaced: the next skin body is written into
+    /// them instead of new lists (a skin of 500k triangles is lists of 18 MB).
+    made: Vec<(u32, String)>,
+    spare: Vec<(String, sf_kernel::mesh::FaceMesh)>,
+}
+
+impl SkinCache {
+    /// Take back the meshes of the skin bodies of a scene that is being replaced.
+    pub fn recycle(&mut self, bodies: &mut [sf_viewport::Body]) {
+        self.spare.clear();
+        for (id, name) in std::mem::take(&mut self.made) {
+            if let Some(b) = bodies.iter_mut().find(|b| b.id == id)
+                && b.faces.len() == 1
+                && let Some(Some(mesh)) = b.faces.pop()
+            {
+                self.spare.push((name, mesh));
+            }
+        }
+    }
+
+    /// The mesh of the body of skin `v`: its crease pass, in a mesh given back if there is one
+    /// of the size.
+    fn mesh(&mut self, v: &SculptView) -> sf_kernel::mesh::FaceMesh {
+        let spare = self
+            .spare
+            .iter()
+            .position(|(n, _)| n == &v.name)
+            .map(|at| self.spare.swap_remove(at).1);
+        let out = &self.creased(v).out;
+        match spare {
+            Some(mut m)
+                if m.positions.len() == out.0.len()
+                    && m.normals.len() == out.1.len()
+                    && m.indices.len() == out.2.len() =>
+            {
+                m.deflection = 0.0;
+                m.positions.copy_from_slice(&out.0);
+                m.normals.copy_from_slice(&out.1);
+                m.indices.copy_from_slice(&out.2);
+                m
+            }
+            _ => sf_kernel::mesh::FaceMesh {
+                deflection: 0.0,
+                positions: out.0.clone(),
+                normals: out.1.clone(),
+                indices: out.2.clone(),
+            },
+        }
+    }
+
+    /// The crease pass of the skin of view `v` (made in full, or followed from the last one).
+    fn creased(&mut self, v: &SculptView) -> &KeptCrease {
+        let at = match self.kept.iter().position(|(n, _)| n == &v.name) {
+            Some(at) => {
+                let k = &mut self.kept[at].1;
+                if !k.follow(&v.positions, &v.triangles, CREASE_DEGREES) {
+                    *k = KeptCrease::new(&v.positions, &v.triangles, CREASE_DEGREES);
+                }
+                at
+            }
+            None => {
+                self.kept.push((
+                    v.name.clone(),
+                    KeptCrease::new(&v.positions, &v.triangles, CREASE_DEGREES),
+                ));
+                self.kept.len() - 1
+            }
+        };
+        let k = &self.kept[at].1;
+        // a pass followed through the strokes is the pass made in full (checked on small skins)
+        #[cfg(debug_assertions)]
+        if v.positions.len() <= 50_000 {
+            let full = creased_indexed(&v.positions, &v.triangles, CREASE_DEGREES);
+            let bits = |x: &[f64]| x.iter().map(|c| c.to_bits()).collect::<Vec<_>>();
+            assert!(
+                bits(&k.out.0) == bits(&full.0)
+                    && bits(&k.out.1) == bits(&full.1)
+                    && k.out.2 == full.2,
+                "the kept crease pass of `{}` is not the pass made in full",
+                v.name
+            );
+        }
+        k
+    }
+
+    /// Forget the skins of sculpts that are gone.
+    fn keep_only(&mut self, sculpts: &[SculptView]) {
+        self.kept
+            .retain(|(n, _)| sculpts.iter().any(|v| &v.name == n));
+    }
+}
+
 /// The skin of a sculpt as a body the view can draw.
-fn skin_body(id: u32, name: &str, colour: [u8; 3], v: &SculptView) -> sf_viewport::Body {
-    let (positions, normals, indices) = creased(&v.positions, &v.triangles, CREASE_DEGREES);
+fn skin_body(
+    id: u32,
+    name: &str,
+    colour: [u8; 3],
+    v: &SculptView,
+    cache: &mut SkinCache,
+) -> sf_viewport::Body {
+    let mesh = cache.mesh(v);
+    cache.made.push((id, v.name.clone()));
     sf_viewport::Body {
         id,
         name: name.to_owned(),
         colour,
         revision: v.revision,
-        faces: vec![Some(sf_kernel::mesh::FaceMesh {
-            deflection: 0.0,
-            positions,
-            normals,
-            indices,
-        })],
+        faces: vec![Some(mesh)],
         edges: Vec::new(),
         surface: None,
         face_surfaces: Default::default(),
     }
 }
 
+/// The revision of a body that a skin covers and that is drawn empty (high bits, so it does not
+/// meet the revisions of real meshes, which are hashes).
+const HIDDEN_REVISION: u64 = 0xC0DE_0000_0000_0000;
+
+/// The numbers of the bodies that are drawn as the skin of a sculpt (after `show_skins`): the
+/// body a skin took the place of, or the skin's own body.
+pub fn skin_ids(bodies: &[sf_viewport::Body], sculpts: &[SculptView]) -> Vec<u32> {
+    sculpts
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| v.error.is_none() && !v.positions.is_empty())
+        .filter_map(|(k, v)| {
+            let own = SKIN_ID + k as u32;
+            v.body
+                .as_ref()
+                .and_then(|n| bodies.iter().find(|b| &b.name == n))
+                .or_else(|| (v.frame == "body" && bodies.len() == 1).then(|| &bodies[0]))
+                .map(|b| b.id)
+                .or_else(|| bodies.iter().any(|b| b.id == own).then_some(own))
+        })
+        .collect()
+}
+
 /// Put the sculpts into the bodies of a scene: the skin takes the place of the body it hangs
 /// on (the same number, name and colour, so the tree and the selection keep working), and the
 /// skin of a box, cylinder or sphere frame is a body of its own.
-pub fn show_skins(bodies: &mut Vec<sf_viewport::Body>, sculpts: &[SculptView]) {
+///
+/// A skin that is a body of its own is drawn in the look of the part (`given`), as a solid body
+/// is, and otherwise in the colour a body at its place in the list would have: the first is the
+/// gold the Render window uses too.
+pub fn show_skins(
+    bodies: &mut Vec<sf_viewport::Body>,
+    sculpts: &[SculptView],
+    given: Option<[u8; 3]>,
+) {
+    show_skins_kept(bodies, sculpts, given, &mut SkinCache::default());
+}
+
+/// As [`show_skins`], with the crease passes of the skins kept in `cache` from the last scene,
+/// so that a scene after a brush stroke works out only what the stroke moved.
+pub fn show_skins_kept(
+    bodies: &mut Vec<sf_viewport::Body>,
+    sculpts: &[SculptView],
+    given: Option<[u8; 3]>,
+    cache: &mut SkinCache,
+) {
+    cache.keep_only(sculpts);
+    cache.made.clear();
     for (k, v) in sculpts.iter().enumerate() {
         if v.error.is_some() || v.positions.is_empty() {
             continue;
@@ -441,19 +904,33 @@ pub fn show_skins(bodies: &mut Vec<sf_viewport::Body>, sculpts: &[SculptView]) {
         match target {
             Some(i) => {
                 let old = &bodies[i];
-                let skin = skin_body(old.id, &old.name, old.colour, v);
+                let skin = skin_body(old.id, &old.name, old.colour, v, cache);
                 bodies[i] = sf_viewport::Body {
                     surface: old.surface.clone(),
                     ..skin
                 };
+                // the other bodies under the same skin (a wing that pokes into the body): the
+                // skin is their union, so their own faces and edges would show inside it and
+                // through it. They keep their number and name for the tree and the selection.
+                for (j, b) in bodies.iter_mut().enumerate() {
+                    if j != i && v.covers.contains(&b.name) {
+                        b.faces.clear();
+                        b.edges.clear();
+                        b.face_surfaces.clear();
+                        // the same empty mesh is the same revision: upload once
+                        b.revision = HIDDEN_REVISION | u64::from(b.id);
+                    }
+                }
             }
             None => {
-                let colour = sf_bridge::PALETTE[(k + 1) % sf_bridge::PALETTE.len()];
+                let colour =
+                    given.unwrap_or(sf_bridge::PALETTE[bodies.len() % sf_bridge::PALETTE.len()]);
                 bodies.push(skin_body(
                     SKIN_ID + k as u32,
                     &format!("Sculpt {}", v.name),
                     colour,
                     v,
+                    cache,
                 ));
             }
         }
@@ -468,14 +945,127 @@ use serde_json::{Value, json};
 use crate::sculptui::{Brush, Where};
 use crate::shell::Shell;
 
-/// The `sculpt.stroke` (or `sculpt.mask_set`) command for one touch of a brush. `at` is the
-/// place on the skin, `from` the place of the touch before it (a grab pulls from there to `at`).
+/// How far apart (millimetres) the touches of a drag are laid on the skin. Draw and Inflate lay
+/// them a tenth of the radius apart, so the skin follows the pointer smoothly (BUG-58: a third
+/// of the radius changed the picture only every 13 mm with a brush of 44 mm); while the session
+/// is `behind` (a stroke command waits for its turn) they go back to a third, since finer touches
+/// would only pile up and the picture would come later. The other brushes keep a third.
+pub fn spacing(brush: Brush, radius: f64, behind: bool) -> f64 {
+    let share = if matches!(brush, Brush::Draw | Brush::Inflate) && !behind {
+        0.1
+    } else {
+        0.3
+    };
+    (radius * share).max(0.2)
+}
+
+/// The share of the depth a touch of a drag after the first gives with Draw and Inflate when the
+/// touches are laid `spacing` apart: touches laid closer give less each, so a drag builds up as
+/// much per millimetre as touches a third of the radius apart with the whole depth. The first
+/// touch of a drag (a click) gives the whole depth.
+pub fn drag_depth_share(brush: Brush, radius: f64, spacing: f64) -> f64 {
+    if matches!(brush, Brush::Draw | Brush::Inflate) {
+        spacing / (radius * 0.3).max(0.2)
+    } else {
+        1.0
+    }
+}
+
+/// Where the pointer at `(px, py)` (pixels from the top left of a view of `width` x `height`)
+/// is in the plane of the view through `anchor`: the plane square to the line of sight that
+/// holds `anchor`. A grab moves what it holds by the way this point goes, so the clay follows
+/// the pointer 1:1 on the screen (BUG-58/54). `None` when the ray runs along the plane.
+pub fn view_plane_point(
+    cam: &OrbitCamera,
+    width: f64,
+    height: f64,
+    px: f64,
+    py: f64,
+    anchor: V3,
+) -> Option<V3> {
+    let (o, d) = cam.ray(px, py, width, height);
+    let (_, _, forward) = cam.camera(1.0, 2.0).basis();
+    let across = dot(d, forward);
+    if across.abs() < 1e-12 {
+        return None;
+    }
+    let t = dot(sub(anchor, o), forward) / across;
+    Some([0, 1, 2].map(|k| o[k] + d[k] * t))
+}
+
+/// The `sculpt.stroke` command for one step of a grab: the area round `centre` (a place on the
+/// frame, in its parameters: the anchor the drag began on, so a lump pulled out earlier is held
+/// by its own anchors) moves by `drag` (millimetres, in the plane of the view). All the steps of
+/// one drag hold the same centre, so they add up to the whole way the pointer went.
+pub fn grab_touch(
+    layer: &str,
+    centre: V3,
+    drag: V3,
+    set: &crate::sculptui::BrushSettings,
+) -> (&'static str, Value) {
+    let mut a = json!({
+        "layer": layer, "radius": set.radius, "centre": centre, "drag": drag,
+        "brush": {
+            "kind": Brush::Grab.word(), "falloff": set.falloff.word(), "strength": set.strength,
+            "collide": set.collide,
+        },
+    });
+    symmetry_into(&mut a, set);
+    ("sculpt.stroke", a)
+}
+
+/// The symmetry of the brush settings put into the arguments of a stroke.
+fn symmetry_into(a: &mut Value, set: &crate::sculptui::BrushSettings) {
+    if set.mirror.iter().any(|m| *m) || set.radial > 1 {
+        let axes: Vec<&str> = ["x", "y", "z"]
+            .iter()
+            .zip(set.mirror)
+            .filter(|(_, on)| *on)
+            .map(|(n, _)| *n)
+            .collect();
+        let mut sym = json!({"mirror": axes});
+        if set.radial > 1 {
+            sym["radial"] = json!(set.radial);
+        }
+        a["symmetry"] = sym;
+    }
+}
+
+/// Two queued steps of the same grab (the same layer, centre, radius, brush and symmetry) are
+/// one step by the sum of their drags: a grab step moves the anchors by its drag times a weight
+/// that depends on the centre alone, so the sum moves them the same. `true`: `new` was added to
+/// `back`.
+pub fn join_grab(back: &mut Value, new: &Value) -> bool {
+    let grab = |v: &Value| v["brush"]["kind"] == json!("grab") && v["centre"].is_array();
+    if !grab(back) || !grab(new) {
+        return false;
+    }
+    for k in ["layer", "centre", "radius", "brush", "symmetry"] {
+        if back.get(k) != new.get(k) {
+            return false;
+        }
+    }
+    let (Some(a), Some(b)) = (back["drag"].as_array(), new["drag"].as_array()) else {
+        return false;
+    };
+    if a.len() != 3 || b.len() != 3 {
+        return false;
+    }
+    let sum: Vec<f64> = (0..3)
+        .map(|k| a[k].as_f64().unwrap_or(0.0) + b[k].as_f64().unwrap_or(0.0))
+        .collect();
+    back["drag"] = json!(sum);
+    true
+}
+
+/// The `sculpt.stroke` (or `sculpt.mask_set`) command for one touch of a brush at `at`, the
+/// place on the skin. A grab is not made of touches (see [`grab_touch`]): `None` for it.
 pub fn touch(
     brush: Brush,
     layer: &str,
     at: V3,
-    from: Option<V3>,
-    normal: V3,
+    _from: Option<V3>,
+    _normal: V3,
     set: &crate::sculptui::BrushSettings,
 ) -> Option<(&'static str, Value)> {
     if brush == Brush::Mask {
@@ -491,6 +1081,7 @@ pub fn touch(
         "layer": layer, "radius": set.radius,
         "brush": {
             "kind": brush.word(), "falloff": set.falloff.word(), "strength": set.strength,
+            "collide": set.collide,
         },
     });
     match brush {
@@ -498,33 +1089,12 @@ pub fn touch(
             a["at_point"] = json!(at);
             a["depth"] = json!(if set.cut_in { -set.depth } else { set.depth });
         }
-        Brush::Grab => {
-            // a grab pulls the area from the last touch towards this one
-            let from = from?;
-            // along the surface: the part of the way that goes through it is left out
-            let d = [0, 1, 2].map(|k| at[k] - from[k]);
-            let n = unit(normal);
-            let through = dot(d, n);
-            a["at_point"] = json!(from);
-            a["drag"] = json!([0, 1, 2].map(|k| d[k] - through * n[k]));
-        }
+        Brush::Grab => return None,
         _ => {
             a["at_point"] = json!(at);
         }
     }
-    if set.mirror.iter().any(|m| *m) || set.radial > 1 {
-        let axes: Vec<&str> = ["x", "y", "z"]
-            .iter()
-            .zip(set.mirror)
-            .filter(|(_, on)| *on)
-            .map(|(n, _)| *n)
-            .collect();
-        let mut sym = json!({"mirror": axes});
-        if set.radial > 1 {
-            sym["radial"] = json!(set.radial);
-        }
-        a["symmetry"] = sym;
-    }
+    symmetry_into(&mut a, set);
     Some(("sculpt.stroke", a))
 }
 
@@ -534,6 +1104,21 @@ impl Shell {
         self.sculpt.brush.is_some()
             && i == self.active
             && self.docs.get(i).is_some_and(|d| !d.sculpts.is_empty())
+    }
+
+    /// The brush bar is over the view of document `i`: its Sculpt tab is in front and it has a
+    /// sculpt (with a brush in the hand or not).
+    pub fn sculpt_bar_shown(&self, i: usize) -> bool {
+        i == self.active
+            && self.on_sculpt_tab()
+            && self.docs.get(i).is_some_and(|d| !d.sculpts.is_empty())
+    }
+
+    /// The automatic framing of the camera waits while a brush of the Sculpt tab is in the
+    /// hand: a stroke that makes the skin grow out of the box the camera was framed round must
+    /// not move the view under the brush. The camera moves only when the person moves it.
+    pub fn sculpt_holds_camera(&self, i: usize) -> bool {
+        self.sculpt_active(i) && self.on_sculpt_tab()
     }
 
     fn sculpt_pick(
@@ -561,6 +1146,23 @@ impl Shell {
                 .and_then(|s| s.pick(o, d))?;
         }
         Some(hit)
+    }
+
+    /// A left click in the Sculpt tab with no brush in the hand, on the skin of a sculpt: it does
+    /// not select a face of the frame under the skin (that side is hidden and nothing in the tab
+    /// uses it); the status line says how to sculpt instead. `true`: the click was taken.
+    pub fn sculpt_click_without_brush(&mut self, i: usize, rect: R2, p: egui::Pos2) -> bool {
+        if self.sculpt.brush.is_some()
+            || i != self.active
+            || !self.on_sculpt_tab()
+            || self.docs.get(i).is_none_or(|d| d.sculpts.is_empty())
+            || !rect.contains(p)
+            || self.sculpt_pick(i, rect, p).is_none()
+        {
+            return false;
+        }
+        self.status = crate::sculptui::BRUSH_HINT.into();
+        true
     }
 
     /// The pointer over the 3D view with a brush: the circle on the skin, and a drag that lays
@@ -602,18 +1204,21 @@ impl Shell {
                         json!({"label": format!("{} stroke", brush.label())}),
                         Where::Brush,
                     );
-                    let first = self.sculpt.sampler.start(h.point);
                     self.sculpt.last_dab = None;
-                    // a grab keeps to the plane across the average direction of the surface
-                    // under the brush where the drag began
-                    self.sculpt.grab_normal = self.docs[i]
-                        .sculpts
-                        .iter()
-                        .find(|s| s.name == h.sculpt)
-                        .map(|s| average_normal(s, h.point, f64::from(self.sculpt.radius)))
-                        .unwrap_or(h.normal);
-                    for p in first {
-                        self.sculpt_touch(brush, &layer, p, h.normal);
+                    if brush == Brush::Grab {
+                        // a grab holds the anchor under the pointer and moves the area round it
+                        // the way the pointer goes in the plane of the view through that place
+                        let p = pointer.unwrap_or(rect.center());
+                        let cam = self.docs[i].camera;
+                        let (w, hh) = (f64::from(rect.width()), f64::from(rect.height()));
+                        let (x, y) = (f64::from(p.x - rect.min.x), f64::from(p.y - rect.min.y));
+                        self.sculpt.grab = view_plane_point(&cam, w, hh, x, y, h.point)
+                            .map(|q| (h.param, h.point, q));
+                    } else {
+                        let first = self.sculpt.sampler.start(h.point);
+                        for p in first {
+                            self.sculpt_touch(brush, &layer, p, h.normal, 1.0);
+                        }
                     }
                 }
                 (None, _) => self.status = format!("{}: that is not on the sculpt", brush.label()),
@@ -623,10 +1228,31 @@ impl Shell {
             }
         } else if self.sculpt.stroking {
             if down {
-                if let (Some(h), Some(layer)) = (hit, self.sculpt.layer.clone()) {
-                    let spacing = (f64::from(self.sculpt.radius) * 0.3).max(0.2);
-                    for p in self.sculpt.sampler.push(h.point, spacing) {
-                        self.sculpt_touch(brush, &layer, p, h.normal);
+                if brush == Brush::Grab {
+                    // the pointer need not be over the skin (nor the view) while it pulls
+                    if let (Some(p), Some(layer), Some((centre, anchor, last))) =
+                        (pointer, self.sculpt.layer.clone(), self.sculpt.grab)
+                    {
+                        let cam = self.docs[i].camera;
+                        let (w, hh) = (f64::from(rect.width()), f64::from(rect.height()));
+                        let (x, y) = (f64::from(p.x - rect.min.x), f64::from(p.y - rect.min.y));
+                        if let Some(q) = view_plane_point(&cam, w, hh, x, y, anchor) {
+                            let drag = sub(q, last);
+                            if dot(drag, drag) > 1e-12 {
+                                self.sculpt.grab = Some((centre, anchor, q));
+                                let (_, args) =
+                                    grab_touch(&layer, centre, drag, &self.sculpt.settings());
+                                self.sculpt.dabs += 1;
+                                self.sculpt_stroke(args);
+                            }
+                        }
+                    }
+                } else if let (Some(h), Some(layer)) = (hit, self.sculpt.layer.clone()) {
+                    let radius = f64::from(self.sculpt.radius);
+                    let apart = spacing(brush, radius, self.sculpt.pending() > 0);
+                    let share = drag_depth_share(brush, radius, apart);
+                    for p in self.sculpt.sampler.push(h.point, apart) {
+                        self.sculpt_touch(brush, &layer, p, h.normal, share);
                     }
                 }
             } else {
@@ -635,15 +1261,15 @@ impl Shell {
         }
     }
 
-    fn sculpt_touch(&mut self, brush: Brush, layer: &str, at: V3, normal: V3) {
+    /// One touch at `at`; a touch after the first of a drag gives `share` of the depth.
+    fn sculpt_touch(&mut self, brush: Brush, layer: &str, at: V3, normal: V3, share: f64) {
         let from = self.sculpt.last_dab;
         self.sculpt.last_dab = Some(at);
-        let set = self.sculpt.settings();
-        let normal = if brush == Brush::Grab {
-            self.sculpt.grab_normal
-        } else {
-            normal
-        };
+        let mut set = self.sculpt.settings();
+        if from.is_some() {
+            // the touches after the first of a drag lie closer and give less each
+            set.depth *= share;
+        }
         if let Some((name, args)) = touch(brush, layer, at, from, normal, &set) {
             if name == "sculpt.stroke" {
                 // touches that wait for the session are joined into one `sculpt.strokes`
@@ -665,6 +1291,7 @@ impl Shell {
         if self.sculpt.stroking {
             self.sculpt.stroking = false;
             self.sculpt.sampler.stop();
+            self.sculpt.grab = None;
             self.sculpt_send("session.end_group", json!({}), Where::Brush);
         }
     }
@@ -677,12 +1304,14 @@ impl Shell {
         let cam = self.docs[i].camera;
         self.sculpt.painted_heat = 0;
         self.sculpt.painted_overhang = 0;
-        let name = self.sculpt.current.clone();
+        let on_tab = self.on_sculpt_tab();
+        // the view is looked at where it is (a copy of it every frame was a copy of the whole
+        // mesh); only the counts of what was painted are written, into the sculpt state
+        let name = &self.sculpt.current;
         let Some(view) = self.docs[i]
             .sculpts
             .iter()
             .find(|s| Some(&s.name) == name.as_ref())
-            .cloned()
         else {
             return;
         };
@@ -690,11 +1319,22 @@ impl Shell {
             let limit = f64::from(self.sculpt.threshold);
             let hottest = f64::from(view.heat.iter().copied().fold(1.0, f32::max));
             let top = hottest.max(limit + 0.5).max(2.0);
-            let heat = view.heat.clone();
-            self.sculpt.painted_heat = paint_skin_flat(ui, rect, &cam, &view, &|ids| {
-                let [r, g, b] = heat_colour(triangle_heat(&heat, ids)?, top);
-                Some(Color32::from_rgba_unmultiplied(r, g, b, 170))
-            });
+            let heat = &view.heat;
+            self.sculpt.painted_heat = paint_kept(
+                &mut self.sculpt.overlays,
+                ui,
+                rect,
+                &cam,
+                view,
+                "heat",
+                format!("{:x}", top.to_bits()),
+                || {
+                    skin_mesh_flat(rect, &cam, view, &|ids| {
+                        let [r, g, b] = heat_colour(triangle_heat(heat, ids)?, top);
+                        Some(Color32::from_rgba_unmultiplied(r, g, b, 170))
+                    })
+                },
+            );
             paint_legend(ui, rect, top, hottest, limit);
             let legend = ui.interact(
                 Rect::from_min_size(
@@ -714,32 +1354,46 @@ impl Shell {
                 )
             });
         }
-        // the mask of the layer strokes go on: the protected places are painted dark
+        // the mask of the layer strokes go on: the protected places are painted dark (in the
+        // Sculpt tab only: it is for the brushes, and in the other tabs it looked like a mark
+        // on the part)
         self.sculpt.painted_mask = 0;
-        if let Some(layer) = self.sculpt.layer.clone()
-            && let Some(m) = view.masks.iter().find(|m| m.layer == layer)
+        if on_tab
+            && let Some(layer) = &self.sculpt.layer
+            && let Some(m) = view.masks.iter().find(|m| &m.layer == layer)
         {
-            let values = m.values.clone();
-            self.sculpt.painted_mask = paint_skin(ui, rect, &cam, &view, &|k| {
-                let v = f64::from(*values.get(k)?);
-                Some(Color32::from_rgba_unmultiplied(
-                    20,
-                    20,
-                    30,
-                    ((1.0 - v) * 200.0) as u8,
-                ))
-            });
+            let values = &m.values;
+            self.sculpt.painted_mask = paint_kept(
+                &mut self.sculpt.overlays,
+                ui,
+                rect,
+                &cam,
+                view,
+                "mask",
+                layer.clone(),
+                || {
+                    skin_mesh(rect, &cam, view, &|k| {
+                        let v = f64::from(*values.get(k)?);
+                        Some(Color32::from_rgba_unmultiplied(
+                            20,
+                            20,
+                            30,
+                            ((1.0 - v) * 200.0) as u8,
+                        ))
+                    })
+                },
+            );
         }
         // thin walls and overhangs: the triangles `sculpt.health` listed, for this picture
         self.sculpt.painted_thin = 0;
         if self.sculpt.show_thin {
-            let tris = self.sculpt.health_triangles("thin_triangles", &view);
-            self.sculpt.painted_thin = paint_triangles(ui, rect, &cam, &view, &tris, THIN_COLOUR);
+            let tris = self.sculpt.health_triangles("thin_triangles", view);
+            self.sculpt.painted_thin = paint_triangles(ui, rect, &cam, view, &tris, THIN_COLOUR);
         }
         if self.sculpt.show_overhangs {
-            let tris = self.sculpt.health_triangles("overhang_triangles", &view);
+            let tris = self.sculpt.health_triangles("overhang_triangles", view);
             self.sculpt.painted_overhang =
-                paint_triangles(ui, rect, &cam, &view, &tris, OVERHANG_COLOUR);
+                paint_triangles(ui, rect, &cam, view, &tris, OVERHANG_COLOUR);
         }
         if self.sculpt.brush.is_some()
             && let Some(h) = &self.sculpt.hover
@@ -758,7 +1412,7 @@ pub const OVERHANG_COLOUR: Color32 = Color32::from_rgba_premultiplied(128, 56, 1
 pub fn overhang_triangles(v: &SculptView, max_angle: f64) -> Vec<usize> {
     let mesh = sf_sculpt::export::Mesh {
         points: v.positions.iter().map(|p| p.map(f64::from)).collect(),
-        triangles: v.triangles.clone(),
+        triangles: v.triangles.to_vec(),
     };
     let opt = sf_sculpt::export::OverhangOptions {
         max_angle_deg: max_angle,

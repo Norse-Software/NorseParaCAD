@@ -4,12 +4,10 @@
 //! document. Each does what the commands `param.set_values`, `param.link`, `param.import_csv`,
 //! `param.refresh_links` and `part.property_set` do for an agent.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
-
-const RED: Color32 = Color32::from_rgb(220, 80, 70);
 
 /// Which window is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +18,20 @@ pub enum Kind {
     Properties,
 }
 
+/// The tip keys of the crosses that take a value or a property out (for `tests/tips.rs`).
+pub const TIP_KEYS: [&str; 2] = ["paramwin:Remove value", "paramwin:Remove property"];
+
 impl Kind {
+    /// The tip key of the button that opens the window (its short tip is the window's purpose).
+    pub fn tip_key(self) -> &'static str {
+        match self {
+            Kind::Multi => "params:Multi-value",
+            Kind::Link => "params:Link",
+            Kind::Csv => "params:Import CSV",
+            Kind::Properties => "params:Properties",
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Kind::Multi => "Multi-value parameter",
@@ -163,11 +174,16 @@ impl Shell {
         let mut ok = false;
         let mut cancel = false;
         let mut remove_key: Option<String> = None;
-        egui::Window::new(kind.title())
-            .id(egui::Id::new(("param_win", kind.title())))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+        let head = crate::dialogshell::Head::new(kind.title())
+            .purpose(crate::dialogshell::purpose_of(kind.tip_key()))
+            .closable();
+        let shown = crate::dialogshell::show(
+            ctx,
+            egui::Id::new(("param_win", kind.title())),
+            self.centred(egui::Window::new(kind.title()))
+                .resizable(false),
+            &head,
+            |ui| {
                 ui.set_min_width(360.0);
                 let w = &mut self.param_win;
                 match kind {
@@ -183,15 +199,15 @@ impl Shell {
                                     WidgetInfo::labeled(WidgetType::TextEdit, true, label.clone())
                                 });
                                 crate::tips::on(e, "paramwin:Value", &label, None);
-                                let x = ui.small_button("x");
-                                x.widget_info(|| {
-                                    WidgetInfo::labeled(
-                                        WidgetType::Button,
-                                        true,
-                                        format!("Remove value {}", i + 1),
-                                    )
-                                });
-                                if x.clicked() {
+                                let name = format!("Remove value {}", i + 1);
+                                if crate::dialogshell::remove_button_for(
+                                    ui,
+                                    &name,
+                                    TIP_KEYS[0],
+                                    None,
+                                )
+                                .clicked()
+                                {
                                     gone = Some(i);
                                 }
                             });
@@ -231,9 +247,6 @@ impl Shell {
                         });
                     }
                     Kind::Link => {
-                        ui.label(
-                            RichText::new("Read parameters from a shared parameter file.").weak(),
-                        );
                         text_row(ui, "Parameter file", &mut w.path, "paramwin:File");
                         text_row(
                             ui,
@@ -264,15 +277,15 @@ impl Shell {
                                 for (k, v) in &w.properties {
                                     ui.label(RichText::new(k.as_str()).weak());
                                     ui.label(v.as_str());
-                                    let x = ui.small_button("x");
-                                    x.widget_info(|| {
-                                        WidgetInfo::labeled(
-                                            WidgetType::Button,
-                                            true,
-                                            format!("Remove property {k}"),
-                                        )
-                                    });
-                                    if x.clicked() {
+                                    let name = format!("Remove property {k}");
+                                    if crate::dialogshell::remove_button_for(
+                                        ui,
+                                        &name,
+                                        TIP_KEYS[1],
+                                        None,
+                                    )
+                                    .clicked()
+                                    {
                                         remove_key = Some(k.clone());
                                     }
                                     ui.end_row();
@@ -288,16 +301,16 @@ impl Shell {
                     }
                 }
                 if let Some(e) = &w.error {
-                    ui.label(RichText::new(e).color(RED));
+                    ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                 }
-                ui.horizontal(|ui| {
+                // the primary (OK, or Set for a property) at the right, then Cancel or Close
+                crate::dialogshell::footer(ui, Some(crate::dialogshell::ESC_HINT), |ui| {
                     let ok_label = if kind == Kind::Properties {
                         "Set"
                     } else {
                         "OK"
                     };
-                    let b = ui.button(ok_label);
-                    b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, ok_label));
+                    let b = crate::dialogshell::primary_button(ui, ok_label, true);
                     if crate::tips::on(b, &format!("paramwin:{ok_label}"), ok_label, None).clicked()
                     {
                         ok = true;
@@ -307,13 +320,20 @@ impl Shell {
                     } else {
                         "Cancel"
                     };
-                    let b = ui.button(close);
-                    b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, close));
+                    let b = crate::dialogshell::secondary_button(ui, close, true);
                     if crate::tips::on(b, &format!("paramwin:{close}"), close, None).clicked() {
                         cancel = true;
                     }
                 });
-            });
+            },
+        );
+        if shown.closed
+            || (shown.inner.is_some()
+                && !ok
+                && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)))
+        {
+            cancel = true;
+        }
         let w = &mut self.param_win;
         if cancel {
             w.kind = None;

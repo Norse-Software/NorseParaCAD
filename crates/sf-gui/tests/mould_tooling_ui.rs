@@ -137,7 +137,9 @@ fn tab(name: &str) -> usize {
 fn button(h: &mut Harness<'static, App>, tab_name: &str, label: &str) {
     h.state_mut().shell.ribbon_tab = tab(tab_name);
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }

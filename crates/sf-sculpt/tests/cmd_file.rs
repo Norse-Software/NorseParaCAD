@@ -8,7 +8,7 @@ use cmd_common::{Rig, close, num, scratch};
 use serde_json::{Value, json};
 use sf_core::model::{DocKind, Document};
 
-const COMMANDS: [&str; 22] = [
+const COMMANDS: [&str; 23] = [
     "sculpt.create",
     "sculpt.strokes",
     "sculpt.delete",
@@ -27,6 +27,7 @@ const COMMANDS: [&str; 22] = [
     "sculpt.rebake",
     "sculpt.retarget",
     "sculpt.remesh",
+    "sculpt.voxel_remesh",
     "sculpt.mesh",
     "sculpt.health",
     "sculpt.mask_set",

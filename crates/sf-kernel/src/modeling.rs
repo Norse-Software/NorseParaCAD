@@ -4,6 +4,7 @@
 
 use crate::error::{KernelError, fail};
 use crate::ffi;
+use crate::sanity;
 use crate::shape::{BBox, Shape};
 
 type R = Result<Shape, KernelError>;
@@ -295,7 +296,9 @@ pub fn extrude_tapered(profile: &Shape, dir: [f64; 3], distance: f64, taper_deg:
 /// in the path are mitered. Falls back to a plain pipe when the shaped sweep
 /// does not give a solid.
 pub fn sweep(profile: &Shape, path: &Shape) -> R {
-    Ok(wrap(ffi::sweep(profile.raw(), path.raw())?))
+    crate::sweeps::refuse_fold(profile, path, 0.0)?;
+    let made = wrap(ffi::sweep(profile.raw(), path.raw())?);
+    crate::sweeps::swept(profile, made)
 }
 
 /// Skin a surface through two or more profiles. `solid` closes the ends;
@@ -306,11 +309,12 @@ pub fn loft(profiles: &[&Shape], solid: bool, ruled: bool) -> R {
         return fail("loft needs at least two profiles");
     }
     let list = list_of(profiles);
-    Ok(wrap(ffi::loft(
+    let made = wrap(ffi::loft(
         list.as_ref().expect("list exists"),
         solid,
         ruled,
-    )?))
+    )?);
+    crate::sweeps::lofted(made, solid)
 }
 
 /// A polyline as a wire; closed joins the last point back to the first.
@@ -587,7 +591,9 @@ pub fn fillet(shape: &Shape, edges: &[usize], radius: f64) -> R {
     if edges.is_empty() {
         return fail("no edges selected for fillet");
     }
-    Ok(wrap(ffi::fillet(shape.raw(), &indices(edges)?, radius)?))
+    let size = format!("radius {radius:.3}");
+    let made = ffi::fillet(shape.raw(), &indices(edges)?, radius).map(wrap)?;
+    blended(shape, edges, made, "fillet", &size)
 }
 
 /// Cut the edges (by index in `shape.edges()`) with an equal-distance chamfer.
@@ -598,7 +604,9 @@ pub fn chamfer(shape: &Shape, edges: &[usize], distance: f64) -> R {
     if edges.is_empty() {
         return fail("no edges selected for chamfer");
     }
-    Ok(wrap(ffi::chamfer(shape.raw(), &indices(edges)?, distance)?))
+    let size = format!("distance {distance:.3}");
+    let made = ffi::chamfer(shape.raw(), &indices(edges)?, distance).map(wrap)?;
+    blended(shape, edges, made, "chamfer", &size)
 }
 
 /// How a chamfer with unequal sides is given.
@@ -638,14 +646,13 @@ pub fn chamfer_sides(shape: &Shape, edges: &[usize], sides: ChamferSides, flip: 
             (1, distance, angle_deg.to_radians())
         }
     };
-    Ok(wrap(ffi::chamfer_by(
-        shape.raw(),
-        &indices(edges)?,
-        mode,
-        a,
-        b,
-        flip,
-    )?))
+    let size = if mode == 0 {
+        format!("distances {a:.3} and {b:.3}")
+    } else {
+        format!("distance {a:.3} at this angle")
+    };
+    let made = ffi::chamfer_by(shape.raw(), &indices(edges)?, mode, a, b, flip).map(wrap)?;
+    blended(shape, edges, made, "chamfer", &size)
 }
 
 /// Round edges with a radius that grows in a straight line along each edge, from `start` to
@@ -657,12 +664,22 @@ pub fn fillet_variable(shape: &Shape, edges: &[usize], start: f64, end: f64) -> 
     if edges.is_empty() {
         return fail("no edges selected for fillet");
     }
-    Ok(wrap(ffi::fillet_variable(
-        shape.raw(),
-        &indices(edges)?,
-        start,
-        end,
-    )?))
+    let size = format!("radii {start:.3} and {end:.3}");
+    let made = ffi::fillet_variable(shape.raw(), &indices(edges)?, start, end).map(wrap)?;
+    blended(shape, edges, made, "fillet", &size)
+}
+
+/// A blend the builder calls done is only taken when a body is left and it changed.
+fn blended(shape: &Shape, edges: &[usize], made: Shape, what: &str, size: &str) -> R {
+    let room = sanity::room_hint(shape, edges);
+    sanity::changed_body(
+        shape,
+        made,
+        &format!(
+            "{what} failed - {size} is too large for these edges: the blends run into each other and no solid is left{room}"
+        ),
+        &format!("{what} failed - {size} changes nothing on these edges"),
+    )
 }
 
 /// Tilt faces (by index in `shape.faces()`) by `angle_deg` about the neutral plane through
@@ -689,7 +706,7 @@ pub fn draft(
     if angle_deg.abs() < 1e-9 || angle_deg.abs() >= 89.0 {
         return fail("draft angle must be between 0 and 89 degrees");
     }
-    Ok(wrap(ffi::draft_faces(
+    let made = wrap(ffi::draft_faces(
         shape.raw(),
         &indices(faces)?,
         pull[0],
@@ -702,7 +719,15 @@ pub fn draft(
         neutral_normal[0],
         neutral_normal[1],
         neutral_normal[2],
-    )?))
+    )?);
+    sanity::changed_body(
+        shape,
+        made,
+        &format!("draft failed - {angle_deg} degrees is too large for this body: no solid is left"),
+        &format!(
+            "draft failed - {angle_deg} degrees changes nothing: the angle is too small for the kernel to tilt the face (try 0.01 degrees or more), or the face already has this angle"
+        ),
+    )
 }
 
 /// The direction a face of a solid points out of the material, in the middle of the face.
@@ -712,16 +737,131 @@ pub fn face_outward_normal(face: &Shape) -> Result<[f64; 3], KernelError> {
 }
 
 /// Hollow a solid out, leaving the listed faces (by index in `shape.faces()`)
-/// open. Several builder settings are tried before it gives up.
+/// open. With no face open the wall goes all round a closed hollow. Several builder settings are
+/// tried before it gives up.
 pub fn shell(shape: &Shape, open_faces: &[usize], thickness: f64) -> R {
     if thickness.abs() < 1e-9 {
         return fail("shell thickness is zero");
     }
-    Ok(wrap(ffi::shell(
-        shape.raw(),
-        &indices(open_faces)?,
+    let thickness = thickness.abs();
+    if open_faces.is_empty() {
+        return closed_shell(shape, thickness, ShellSide::Inward, &[], thickness);
+    }
+    let made = ffi::shell(shape.raw(), &indices(open_faces)?, thickness).map(wrap)?;
+    let wall = sanity::Wall {
+        body: shape,
+        open: open_faces,
         thickness,
-    )?))
+    };
+    open_shell(&wall, made, true)
+}
+
+/// An open shell as the builder made it: a wall with a volume, less than the body it was taken
+/// from when it grew inwards, and nowhere thinner than asked.
+fn open_shell(wall: &sanity::Wall<'_>, made: Shape, inward: bool) -> R {
+    let before = wall.body.properties()?;
+    let after = made.properties().map_err(|_| too_thick(wall))?;
+    let less = !inward || after.volume < before.volume * (1.0 - 1e-9);
+    if before.solids > 0
+        && (after.solids == 0
+            || after.volume <= 0.0
+            || !less
+            || !sanity::walls_are_thick_enough(&made, wall)?)
+    {
+        return Err(too_thick(wall));
+    }
+    // the builder can hand the body back as it was, without a word
+    let same = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(1.0);
+    if before.solids > 0
+        && same(before.volume, after.volume)
+        && same(before.area, after.area)
+        && (0..3).all(|k| same(before.centre[k], after.centre[k]))
+    {
+        return fail(
+            "shell failed - the body came back unchanged: the walls cannot end at the open faces. \
+             A face that runs smoothly into its neighbours is often such a face; leave another one open",
+        );
+    }
+    Ok(made)
+}
+
+fn too_thick(wall: &sanity::Wall<'_>) -> KernelError {
+    sanity::too_thick(wall.body, wall.thickness)
+}
+
+/// One offset of the whole body, inwards or outwards: the other skin of a closed shell.
+fn offset_body(
+    shape: &Shape,
+    thickness: f64,
+    inward: bool,
+    own: &[usize],
+    own_thickness: f64,
+) -> R {
+    let smallest = if own.is_empty() {
+        thickness
+    } else {
+        thickness.min(own_thickness)
+    };
+    let wall = sanity::Wall {
+        body: shape,
+        open: &[],
+        thickness: smallest,
+    };
+    let sign = if inward { -1.0 } else { 1.0 };
+    let offsets = vec![sign * own_thickness; own.len()];
+    let made = wrap(ffi::offset_solid(
+        shape.raw(),
+        sign * thickness,
+        &indices(own)?,
+        &offsets,
+    )?);
+    let before = shape.properties()?.volume;
+    let after = made.properties().map_err(|_| too_thick(&wall))?;
+    let right_way = if inward {
+        after.volume < before
+    } else {
+        after.volume > before
+    };
+    if after.solids == 0
+        || after.volume <= 0.0
+        || !right_way
+        || !sanity::walls_are_thick_enough(&made, &wall)?
+    {
+        return Err(too_thick(&wall));
+    }
+    Ok(made)
+}
+
+/// A shell with no face open: the body less its inward offset (or the outward offset less the
+/// body, or one offset less the other).
+fn closed_shell(
+    shape: &Shape,
+    thickness: f64,
+    side: ShellSide,
+    own: &[usize],
+    own_thickness: f64,
+) -> R {
+    let (outer, inner) = match side {
+        ShellSide::Inward => (
+            shape.clone(),
+            offset_body(shape, thickness, true, own, own_thickness)?,
+        ),
+        ShellSide::Outward => (
+            offset_body(shape, thickness, false, own, own_thickness)?,
+            shape.clone(),
+        ),
+        ShellSide::Both => (
+            offset_body(shape, thickness / 2.0, false, &[], 0.0)?,
+            offset_body(shape, thickness / 2.0, true, &[], 0.0)?,
+        ),
+    };
+    let made = boolean(&outer, &inner, BoolOp::Cut)?;
+    let made = check(&made, "Shell")?;
+    let after = made.properties()?;
+    if after.solids == 0 || after.volume <= 0.0 {
+        return Err(sanity::too_thick(shape, thickness));
+    }
+    Ok(made)
 }
 
 /// Which side of the surface a shell's wall grows on.
@@ -752,17 +892,30 @@ pub fn shell_sided(
     if thickness < 0.0 || (!own.is_empty() && own_thickness <= 0.0) {
         return fail("shell thickness must be positive");
     }
+    if side == ShellSide::Both && !own.is_empty() {
+        return fail("a wall centred on the surface cannot have faces of their own thickness");
+    }
+    if open_faces.is_empty() {
+        return closed_shell(shape, thickness, side, own, own_thickness);
+    }
     let open = indices(open_faces)?;
     let own_ix = indices(own)?;
     let one = |t: f64, special: f64, sign: f64| -> R {
         let offsets = vec![sign * special; own_ix.len()];
-        Ok(wrap(ffi::shell_signed(
+        let made = wrap(ffi::shell_signed(
             shape.raw(),
             &open,
             sign * t,
             &own_ix,
             &offsets,
-        )?))
+        )?);
+        let smallest = if own_ix.is_empty() { t } else { t.min(special) };
+        let wall = sanity::Wall {
+            body: shape,
+            open: open_faces,
+            thickness: smallest,
+        };
+        open_shell(&wall, made, sign < 0.0)
     };
     match side {
         // the plain case keeps the builder settings it has always had
@@ -770,11 +923,6 @@ pub fn shell_sided(
         ShellSide::Inward => one(thickness, own_thickness, -1.0),
         ShellSide::Outward => one(thickness, own_thickness, 1.0),
         ShellSide::Both => {
-            if !own.is_empty() {
-                return fail(
-                    "a wall centred on the surface cannot have faces of their own thickness",
-                );
-            }
             let inner = one(thickness / 2.0, 0.0, -1.0)?;
             let outer = one(thickness / 2.0, 0.0, 1.0)?;
             combine(&inner, &outer, BoolOp::Join)

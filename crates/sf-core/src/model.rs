@@ -8,6 +8,7 @@
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
 
+use crate::extra::Extra;
 use crate::params::ParameterTable;
 
 /// The four kinds of document.
@@ -81,8 +82,9 @@ pub struct Document {
     pub references: Vec<Value>,
     /// The model itself, every key in file order.
     pub model: Map<String, Value>,
-    /// Further JSON members a document kind keeps apart from its model.
-    pub extra: IndexMap<String, Value>,
+    /// Further JSON members a document kind keeps apart from its model (shared between the
+    /// copies of the document, see `extra`).
+    pub extra: Extra,
     /// Members found in the archive that this version does not know, as bytes.
     pub unknown_members: IndexMap<String, Vec<u8>>,
     /// Manifest keys this version does not know.
@@ -95,13 +97,13 @@ impl Document {
         let stamp = now_iso();
         Self {
             kind,
-            units: "mm".to_owned(),
+            units: crate::units::default_system().key(),
             created: stamp.clone(),
             modified: stamp,
             application: crate::application_id(),
             references: Vec::new(),
             model: Map::new(),
-            extra: IndexMap::new(),
+            extra: Extra::new(),
             unknown_members: IndexMap::new(),
             manifest_extra: Map::new(),
             thumbnail: None,
@@ -200,6 +202,36 @@ impl Document {
                 Value::String(state.to_owned()),
             );
         }
+    }
+
+    /// Whether the two are the same document apart from the extra member `member` (which may
+    /// differ, or be missing on either side).
+    pub fn same_except(&self, other: &Document, member: &str) -> bool {
+        // every field is named, so a new one cannot be forgotten here
+        let Document {
+            kind,
+            units,
+            created,
+            modified,
+            application,
+            references,
+            model,
+            extra,
+            unknown_members,
+            manifest_extra,
+            thumbnail,
+        } = self;
+        *kind == other.kind
+            && *units == other.units
+            && *created == other.created
+            && *modified == other.modified
+            && *application == other.application
+            && *references == other.references
+            && *model == other.model
+            && extra.same_except(&other.extra, member)
+            && *unknown_members == other.unknown_members
+            && *manifest_extra == other.manifest_extra
+            && *thumbnail == other.thumbnail
     }
 
     /// Stamp the document as written by this program, now.

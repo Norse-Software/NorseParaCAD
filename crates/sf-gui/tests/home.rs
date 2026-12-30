@@ -164,12 +164,15 @@ fn the_project_is_the_folder_of_the_session() {
 }
 
 #[test]
-fn the_ribbon_is_greyed_out_on_the_start_screen_but_new_and_open_are_not() {
+fn on_the_start_screen_the_ribbon_shows_only_what_works_and_says_where_the_rest_is() {
     let mut h = window();
+    // the 3D Model tab: no greyed buttons (run 4: a whole tab of them looked broken), one line
+    // that says where its tools are
     h.state_mut().shell.ribbon_tab = 1;
     h.run_steps(3);
-    let ex = h.get_by_role_and_label(Role::Button, "Extrude");
-    assert!(ex.accesskit_node().is_disabled());
+    assert!(h.query_by_role_and_label(Role::Button, "Extrude").is_none());
+    h.get_by_label(&sf_gui::home::ribbon_note("3D Model", false));
+    assert!(!ribbon_more_buttons(&h));
     h.state_mut().shell.ribbon_tab = 0;
     h.run_steps(3);
     for b in ["New", "Open"] {
@@ -180,10 +183,16 @@ fn the_ribbon_is_greyed_out_on_the_start_screen_but_new_and_open_are_not() {
             .collect();
         assert_eq!(all, [false, false], "{b}");
     }
-    for b in ["Save As", "Export STEP", "Import"] {
+    // the Document group stays (New and Open are in it), its other buttons greyed; the Exchange
+    // group needs a document and is left out, with the line in its place
+    for b in ["Save As", "Save a Copy"] {
         let n = h.get_by_role_and_label(Role::Button, b);
         assert!(n.accesskit_node().is_disabled(), "{b}");
     }
+    for b in ["Export STEP", "Import"] {
+        assert!(h.query_by_role_and_label(Role::Button, b).is_none(), "{b}");
+    }
+    h.get_by_label(&sf_gui::home::ribbon_note("File", true));
     // a document in front: they come back
     h.state_mut().shell.home = false;
     h.run_steps(3);
@@ -195,6 +204,15 @@ fn the_ribbon_is_greyed_out_on_the_start_screen_but_new_and_open_are_not() {
     h.run_steps(3);
     let ex = h.get_by_role_and_label(Role::Button, "Extrude");
     assert!(!ex.accesskit_node().is_disabled());
+    assert!(
+        h.query_by_label_contains("work in a document: start one")
+            .is_none()
+    );
+}
+
+/// Whether the ribbon has its "More buttons" menu button now.
+fn ribbon_more_buttons(h: &Harness<'static, App>) -> bool {
+    h.query_by_label("More buttons").is_some()
 }
 
 #[test]

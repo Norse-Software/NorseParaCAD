@@ -140,6 +140,7 @@ fn the_view_is_framed_again_when_the_placed_extents_change_but_not_by_an_orbit()
     );
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(&mut h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;

@@ -617,6 +617,7 @@ fn run_check(s: &mut Session, i: CheckInput) -> CommandResult {
         overlay: i.overlay.unwrap_or(false),
         method: i.method,
         all_bodies: i.all_bodies.unwrap_or(false),
+        without_loads: false,
     };
     let job = sf_core::progress::start(s, "analysis.check");
     let v = check::run(s, i.doc.as_deref(), &ask, &job)?;
@@ -738,4 +739,5 @@ pub fn register(r: &mut CommandRegistry) {
     );
     r.mark_writes_files("analysis.report");
     crate::inspect::register(r);
+    crate::dynamics::register(r);
 }

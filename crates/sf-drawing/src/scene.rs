@@ -138,3 +138,61 @@ pub struct Scene {
     pub height: f64,
     pub items: Vec<Item>,
 }
+
+/// A symbol as drawn on a sheet (surface texture, weld, edge, datum, datum target, tolerance
+/// frame): where it stands, for a window to pick it up and move it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Mark {
+    /// The annotation's id.
+    pub id: i64,
+    pub kind: String,
+    /// The box the symbol itself is drawn in (not its leader): left, bottom, right, top, in
+    /// millimetres on the sheet, y up, as the items are.
+    pub bounds: [f64; 4],
+    /// Where the symbol stands from the place it marks, as `drawing.set_symbol` takes it (the
+    /// stand-off the drawing uses when it has none of its own).
+    pub offset: [f64; 2],
+    /// The place it marks, from the view's middle.
+    pub at: [f64; 2],
+    /// It stands free where `at` says (the "all other surfaces" symbol): moving it moves `at`.
+    pub free: bool,
+    /// It sits on a dimension and moves with it, not by itself.
+    pub fixed: bool,
+}
+
+impl Item {
+    /// The box an item covers, left, bottom, right, top (text from where it starts to where it
+    /// ends, from the baseline up by its height).
+    pub fn bounds(&self) -> Option<[f64; 4]> {
+        let around = |pts: &[Pt]| {
+            pts.iter().fold(None, |b: Option<[f64; 4]>, p| {
+                Some(match b {
+                    None => [p.0, p.1, p.0, p.1],
+                    Some(b) => [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)],
+                })
+            })
+        };
+        match self {
+            Item::FillRect { a, b, .. } | Item::Rect { a, b, .. } | Item::Line { a, b, .. } => {
+                around(&[*a, *b])
+            }
+            Item::Path { points, .. } | Item::Polygon { points, .. } => around(points),
+            Item::FillPath { loops, .. } => around(&loops.concat()),
+            Item::Ellipse { centre, rx, ry, .. } => {
+                Some([centre.0 - rx, centre.1 - ry, centre.0 + rx, centre.1 + ry])
+            }
+            Item::Text {
+                text,
+                at,
+                height,
+                bold,
+                align,
+                ..
+            } => {
+                let x0 = crate::text::start_x(text, at.0, *height, *bold, align);
+                let w = crate::text::text_width(text, *height, *bold);
+                Some([x0, at.1, x0 + w, at.1 + height])
+            }
+        }
+    }
+}

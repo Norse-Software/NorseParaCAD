@@ -65,6 +65,8 @@ pub struct LogEntry {
     pub at: SystemTime,
     pub who: String,
     pub command: String,
+    /// The commands inside, for a batch: name and how many times.
+    pub detail: String,
     pub outcome: Outcome,
 }
 
@@ -75,7 +77,11 @@ pub struct PendingView {
     pub who: String,
     pub command: String,
     pub destructive: bool,
-    /// The input, as the agent sent it, shortened for a window.
+    /// Whether the person can allow it for good ([`Gate::approve_always`]): not what takes
+    /// something away, and not a batch, whose steps are other commands each time.
+    pub can_always: bool,
+    /// The input, as the agent sent it, shortened for a window. For a batch: its name, and a
+    /// line for every step with the command and its input.
     pub input: String,
     pub waiting: Duration,
 }
@@ -112,6 +118,7 @@ struct Pending {
     who: String,
     command: String,
     destructive: bool,
+    can_always: bool,
     input: String,
     since: std::time::Instant,
     tx: oneshot::Sender<bool>,
@@ -184,6 +191,59 @@ impl CommandInfo {
     pub fn changes(&self) -> bool {
         self.kind != "read"
     }
+
+    /// Whether it always asks: it takes something away, or writes a file.
+    fn takes_away(&self) -> bool {
+        self.destructive || self.writes_files
+    }
+}
+
+/// A command with its input, at the gate.
+type Asked<'a> = (&'a CommandInfo, &'a Value);
+
+/// The steps of a batch as the person is asked about them: all of them, a line each.
+fn listed(label: &str, steps: &[Asked<'_>]) -> String {
+    // (as JSON text: a name or an input with a line break in it cannot pass for another step)
+    let mut out = format!(
+        "{}: {} steps, one undo step",
+        shorten(&Value::String(label.to_owned())),
+        steps.len()
+    );
+    for (at, (info, input)) in steps.iter().enumerate() {
+        let takes = if info.takes_away() {
+            " (takes something away)"
+        } else {
+            ""
+        };
+        out.push_str(&format!("\n{at}. {}{takes} {}", info.name, shorten(input)));
+    }
+    out
+}
+
+/// The commands of a batch for the log: each name once, with how many times.
+fn counted(steps: &[Asked<'_>]) -> String {
+    let mut names: Vec<(&str, usize)> = Vec::new();
+    for (info, _) in steps {
+        match names.iter_mut().find(|(n, _)| *n == info.name) {
+            Some((_, times)) => *times += 1,
+            None => names.push((&info.name, 1)),
+        }
+    }
+    let text = |(n, times): &(&str, usize)| match times {
+        1 => (*n).to_owned(),
+        _ => format!("{n} x{times}"),
+    };
+    names.iter().map(text).collect::<Vec<_>>().join(", ")
+}
+
+/// What the levels say about one command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Verdict {
+    /// It only looks.
+    Look,
+    Pass,
+    Ask,
+    Block,
 }
 
 /// A command that went through the gate: tell the gate how it ended.
@@ -251,7 +311,7 @@ impl Gate {
         self.inner.state.lock().expect("gate state")
     }
 
-    fn log(state: &mut State, who: &str, command: &str, outcome: Outcome) -> u64 {
+    fn log(state: &mut State, who: &str, command: &str, detail: &str, outcome: Outcome) -> u64 {
         let id = state.next;
         state.next += 1;
         state.log.push_back(LogEntry {
@@ -259,6 +319,7 @@ impl Gate {
             at: SystemTime::now(),
             who: who.to_owned(),
             command: command.to_owned(),
+            detail: detail.to_owned(),
             outcome,
         });
         while state.log.len() > LOG_LIMIT {
@@ -321,14 +382,15 @@ impl Gate {
     }
 
     /// Let a waiting request through, and every later one of that command from that agent that
-    /// does not take something away. Returns false if nothing waits under the number.
+    /// does not take something away. A batch is let through this once and not remembered, and
+    /// neither are the commands in it. Returns false if nothing waits under the number.
     pub fn approve_always(&self, id: u64) -> bool {
         let remember = {
             let s = self.state();
             s.pending
                 .iter()
                 .find(|p| p.id == id)
-                .filter(|p| !p.destructive)
+                .filter(|p| p.can_always)
                 .map(|p| (p.who.clone(), p.command.clone()))
         };
         if let Some(pair) = remember {
@@ -374,6 +436,7 @@ impl Gate {
                     who: named(&p.who),
                     command: p.command.clone(),
                     destructive: p.destructive,
+                    can_always: p.can_always,
                     input: p.input.clone(),
                     waiting: p.since.elapsed(),
                 })
@@ -439,7 +502,7 @@ impl Gate {
             for p in &pending {
                 Self::set_outcome(&mut s, p.id, Outcome::Stopped);
             }
-            Self::log(&mut s, "person", "stop", Outcome::Stopped);
+            Self::log(&mut s, "person", "stop", "", Outcome::Stopped);
             let closers: Vec<Connection> = std::mem::take(&mut s.connections);
             (pending, closers)
         };
@@ -482,6 +545,34 @@ impl Gate {
         self.wake();
     }
 
+    /// What the levels and what the person allowed for good say about one command.
+    fn judge(state: &State, who: &str, info: &CommandInfo, input: &Value) -> Verdict {
+        if !info.changes() {
+            return Verdict::Look;
+        }
+        // the document it acts on has the level it was given, else the general one
+        let doc = input
+            .get("doc")
+            .and_then(Value::as_str)
+            .or(state.active_doc.as_deref());
+        let level = doc
+            .and_then(|d| state.doc_levels.get(d))
+            .copied()
+            .unwrap_or(state.level);
+        let takes = info.takes_away();
+        let allowed_always = !takes
+            && state
+                .always
+                .iter()
+                .any(|(w, c)| w == who && *c == info.name);
+        match level {
+            WriteLevel::Never => Verdict::Block,
+            _ if allowed_always => Verdict::Pass,
+            WriteLevel::AskDestructive if !takes => Verdict::Pass,
+            WriteLevel::AskAlways | WriteLevel::AskDestructive => Verdict::Ask,
+        }
+    }
+
     /// Ask whether `who` may run `command`. Returns a permit to finish when it ran, or the error
     /// to give the agent. A look goes straight through. A change waits when the level says so,
     /// and only the person (or the time-out, or stop) ends the wait.
@@ -491,46 +582,63 @@ impl Gate {
         info: &CommandInfo,
         input: &Value,
     ) -> Result<Permit, Value> {
-        if !info.changes() {
-            return Ok(Permit {
-                gate: None,
-                log_id: None,
-            });
-        }
+        self.enter(who, &[(info, input)], None).await
+    }
+
+    /// As `admit`, for a batch: `steps` are the commands in it with their input, exactly as they
+    /// will run. Each is judged as if it came by itself, and the strictest answer counts: one
+    /// step the agent may not do stops them all, and if one has to be asked about, the person is
+    /// asked once and shown every step. What the person has allowed for good covers the steps
+    /// that are that command; allowing the batch covers this batch only.
+    pub async fn admit_batch(
+        &self,
+        who: &str,
+        label: &str,
+        steps: &[(CommandInfo, Value)],
+    ) -> Result<Permit, Value> {
+        let steps: Vec<(&CommandInfo, &Value)> = steps.iter().map(|(i, v)| (i, v)).collect();
+        self.enter(who, &steps, Some(label)).await
+    }
+
+    /// `batch`: the label, when the steps are those of a batch and not one command by itself.
+    async fn enter(
+        &self,
+        who: &str,
+        steps: &[Asked<'_>],
+        batch: Option<&str>,
+    ) -> Result<Permit, Value> {
+        let single = steps.first().map_or("", |(i, _)| i.name.as_str());
+        let command = batch.map_or(single, |_| sf_core::batch::NAME);
+        let detail = batch.map_or_else(String::new, |_| counted(steps));
+        let destructive = steps.iter().any(|(i, _)| i.takes_away());
         enum Plan {
-            Block,
+            /// Which step it was.
+            Block(usize),
             Ask(oneshot::Receiver<bool>, u64),
         }
         let timeout = *self.inner.timeout.lock().expect("timeout");
         let plan = {
+            // judged and entered under one lock, so a stop cannot come in between
             let mut s = self.state();
-            // the document it acts on has the level it was given, else the general one
-            let doc = input
-                .get("doc")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .or_else(|| s.active_doc.clone());
-            let level = doc
-                .as_ref()
-                .and_then(|d| s.doc_levels.get(d))
-                .copied()
-                .unwrap_or(s.level);
-            let allowed_always = !(info.destructive || info.writes_files)
-                && s.always.iter().any(|(w, c)| w == who && *c == info.name);
-            let ask = match level {
-                WriteLevel::Never => None,
-                _ if allowed_always => Some(false),
-                WriteLevel::AskAlways => Some(true),
-                WriteLevel::AskDestructive => Some(info.destructive || info.writes_files),
-            };
-            match ask {
-                None => {
-                    Self::log(&mut s, who, &info.name, Outcome::Blocked);
-                    Plan::Block
+            let verdicts: Vec<Verdict> = steps
+                .iter()
+                .map(|(info, input)| Self::judge(&s, who, info, input))
+                .collect();
+            let verdict = verdicts.iter().copied().max().unwrap_or(Verdict::Look);
+            match verdict {
+                Verdict::Look => {
+                    return Ok(Permit {
+                        gate: None,
+                        log_id: None,
+                    });
                 }
-                Some(false) => {
+                Verdict::Block => {
+                    Self::log(&mut s, who, command, &detail, Outcome::Blocked);
+                    Plan::Block(verdicts.iter().position(|v| *v == verdict).unwrap_or(0))
+                }
+                Verdict::Pass => {
                     s.running += 1;
-                    let id = Self::log(&mut s, who, &info.name, Outcome::Running);
+                    let id = Self::log(&mut s, who, command, &detail, Outcome::Running);
                     return {
                         drop(s);
                         self.wake();
@@ -540,15 +648,20 @@ impl Gate {
                         })
                     };
                 }
-                Some(true) => {
+                Verdict::Ask => {
                     let (tx, rx) = oneshot::channel();
-                    let id = Self::log(&mut s, who, &info.name, Outcome::Waiting);
+                    let id = Self::log(&mut s, who, command, &detail, Outcome::Waiting);
                     s.pending.push(Pending {
                         id,
                         who: who.to_owned(),
-                        command: info.name.clone(),
-                        destructive: info.destructive || info.writes_files,
-                        input: shorten(input),
+                        command: command.to_owned(),
+                        destructive,
+                        // (the steps of a batch are other commands each time)
+                        can_always: batch.is_none() && !destructive,
+                        input: match batch {
+                            Some(label) => listed(label, steps),
+                            None => steps.first().map_or_else(String::new, |(_, v)| shorten(v)),
+                        },
                         since: std::time::Instant::now(),
                         tx,
                     });
@@ -557,13 +670,17 @@ impl Gate {
             }
         };
         match plan {
-            Plan::Block => {
+            Plan::Block(at) => {
                 self.wake();
+                let name = steps.get(at).map_or("", |(i, _)| i.name.as_str());
+                let changes = match batch {
+                    Some(_) => format!("Step {at} of the batch (`{name}`) changes something"),
+                    None => format!("`{name}` changes something"),
+                };
                 Err(error(
                     "agent_writes_off",
                     format!(
-                        "`{}` changes something, and the person using the program has set the agent to look only.",
-                        info.name
+                        "{changes}, and the person using the program has set the agent to look only."
                     ),
                     "Say what you would do and ask the person to allow changes, or keep to commands that only look.",
                 ))
@@ -585,10 +702,7 @@ impl Gate {
                     }
                     Ok(_) => Err(error(
                         "refused_by_person",
-                        format!(
-                            "The person using the program did not allow `{}`.",
-                            info.name
-                        ),
+                        format!("The person using the program did not allow `{command}`."),
                         "Do not try the same change again. Ask what they want instead, or carry on with something that only looks.",
                     )),
                     Err(_) => {
@@ -601,8 +715,7 @@ impl Gate {
                         Err(error(
                             "approval_timed_out",
                             format!(
-                                "Nobody answered the request to run `{}` in {} seconds.",
-                                info.name,
+                                "Nobody answered the request to run `{command}` in {} seconds.",
                                 timeout.as_secs()
                             ),
                             "The person may be away. Ask in the conversation, and try again when they are back.",

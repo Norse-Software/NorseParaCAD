@@ -15,6 +15,11 @@ window has **not** been looked at (see the end).
 | Ctrl + right drag, anywhere | the ring for empty space (3D view) or for the open sketch (sketch view) |
 | Shift + right drag on a face or an edge | the ring of its body (a part's picks are faces and edges, so this is how a part reaches the Body set; an assembly, or the "Bodies" pick filter, gives it without Shift) |
 | Settings, "Radial quick menu" off | a right drag always moves the view (saved in `gui.json` as `radial_menu`; default on) |
+| Settings, "Opens with": *Right drag, or hold the right button* | also: holding the right button still until it is too long for a click (egui's `max_click_duration`, 0.8 s) opens the ring at once, anywhere; on nothing the ring for empty space (the open sketch in the sketch). A right drag that moves first works as before |
+| Settings, "Opens with": *Right drag, or hold Space* | also: pressing Space over the view opens the ring at once round the pointer (the set of what is under it, else empty space; Ctrl gives the Ctrl set); move to a sector and let go of Space, or left-click, to run it; Esc cancels. Not while a text box has the keys |
+
+The choice is saved in `gui.json` as `radial_opening` (`drag`, `hold`, `key`; default `drag`, as before).
+In an assembly a picked body is a component: the ring is the Component set.
 
 The direction picks the sector: the angle from the press point, clockwise from straight up, 45
 degrees per sector, each centred on its direction (`quickmenu::sector_at`). Inside 24 points of the
@@ -41,6 +46,7 @@ Empty sectors (`None`) are not drawn.
 | Edge | Fillet | Chamfer | Select chain | Hide | Measure | | | |
 | Body (Shift) | Move | Hide | Delete (not made yet) | Appearance | Properties | Mass properties | Split | Mirror |
 | Empty space (Ctrl) | Repeat last | Undo | Redo | Fit | Home view | Create sketch | Show/Hide | Settings |
+| Component (assembly) | Isolate | Ground | Hide | Mate | Suppress | Open part | Measure | Properties |
 
 This is the starting point Tux approved on 26 Oct 2026; it is adjusted as user feedback comes
 in. The order is the order of the proposal, not yet tuned so that one direction means one command
@@ -68,6 +74,28 @@ holds the agreed words: change it on purpose when the table changes.
 command is remembered by `run_command`, `sketch_press` and the ring's own commands
 (`Shell::last_command`); giving it again does not change what is remembered.
 
+## The right-click list menus (`contextmenu.rs`, wave 1, Dec 2026)
+
+A plain right click (no drag) in the 3D view selects what is under the pointer and opens a list
+menu for it; under the entries below it keeps the entries it always had (Fit and the standard
+views, Hide selected, Show all, Clear selection, the selection helpers). The entries are ONE table,
+`MENUS` in `crates/sf-gui/src/contextmenu.rs`; each is a ribbon button or one of the ring's acts.
+
+| Picked | Entries |
+|---|---|
+| Face | Sketch on face, Extrude, Fillet, Hole, Shell, Draft / Edit feature, Suppress feature, Rename feature, Show feature in tree / Measure, Appearance, Isolate |
+| Edge | Fillet, Chamfer, Select chain / Measure, Isolate |
+| Body | Isolate, Move / Appearance, Properties, Mass properties, Measure |
+| Component | Isolate, Ground, Suppress / Open part, Mate, Replace, Measure, Properties / Remove component |
+| Nothing | Create sketch, Repeat last |
+
+"Edit/Suppress/Rename feature" and "Show feature in tree" ask the session which feature made the
+face (`model.face_owner`, by a point on the face) and then open its window, suppress it, open its
+name in the Model tree, or mark its row. Isolate hides every other body; given again on the same
+thing it shows them all. A body's or a component's row in the Model tree has the same entries
+under Show/Hide and Select (the row is selected when an entry is clicked). Feature rows keep the
+tree's own menu (Edit, Suppress, Rename, Roll back, Move, Delete).
+
 ## Seen by a screen reader
 
 Each sector is a button named `Quick menu sector <label>` (grey ones are disabled); the ring itself
@@ -77,7 +105,7 @@ is `Quick menu: <context>`. The ring is painted with the egui painter from the t
 ## Not done / not seen
 
 * Not tried in a real window (the colours, the feel of the 150 ms, a flick at real speed).
-* No keyboard fallback yet (arrow keys and Enter); the ring is for the mouse.
+* No arrow-key choice of a sector; the Space key opens the ring, the pointer picks.
 * Body "Delete" and "Offset face" are grey: the program has no command for deleting a body (only
   for removing the feature that made it) nor for moving a face.
 * Cutting sheets (CAM) and drawings keep their old right drag (pan); only the 3D view and the

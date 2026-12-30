@@ -65,6 +65,13 @@ re-binds to the rebuilt body. When the part is rebuilt (`param.set`, features) t
 by itself; `sculpt.resize_frame` is refused for a body (`not_for_a_body`). Offsets on faces that
 vanish become loose (`sculpt.loose_list`, `sculpt.loose_reattach`, `sculpt.loose_delete`).
 
+In memory the sculpts are kept as typed data, not JSON: the JSON of `extra/sculpt.json` is made
+only when the document is saved (same file format as before). `sculpt.stroke`, `sculpt.strokes`
+and `sculpt.mask_set` keep only the anchors they changed as their undo step (old and new
+offset, base and mask, and the strokes they added); every other command's undo step is the
+document as it was. `volume_before`, `volume` and `volume_change` are the same numbers, to the
+bit, as a full evaluation of the mesh gives.
+
 Bodies that touch each other (a second box made as a new body on top of the first) carry ONE
 skin over their union: any of them names it, and `body` may be left out when all bodies of the
 part touch. A feature that is added and changes the shape of the body (a box joined on top, even
@@ -119,7 +126,11 @@ The per-vertex ratios are `SculptView::heat`.
 `sculpt.resize_frame` (box/cylinder/sphere only; answers with stretch numbers),
 `sculpt.rebake|retarget` (`{"layer":..,"centre"|"point":..,"radius":..}`, or the whole sculpt),
 `sculpt.remesh {"resolution":n}` (works for bodies: the skin is made anew from the body and the
-layers, masks included, are carried over by position), `sculpt.mesh`, `sculpt.health`,
+layers, masks included, are carried over by position),
+`sculpt.voxel_remesh {"resolution":n}` (body sculpts only; `n` voxels along the longest side,
+4 to 192: an even skin over the union of everything inside the sculpted shape, so overlapping
+parts melt into one; the new skin is anchored to the body again and the layers are carried
+over), `sculpt.mesh`, `sculpt.health`,
 `sculpt.delete`, `sculpt.list`. Every write is one undo step.
 
 Errors are `{ok:false, error:{code,message,hint}}`; useful codes: `unknown_body`,
@@ -154,3 +165,24 @@ Errors are `{ok:false, error:{code,message,hint}}`; useful codes: `unknown_body`
 * **Points near holes:** when a body skin follows a body that changes size, a point that would end up outside the trimmed face (in a hole, outside a rounded corner) is set to the nearest point of the face. The depth of the layers follows the normal there.
 * **The Sculpt tab** sends waiting touches as one `sculpt.strokes` (up to 5000), otherwise `sculpt.stroke`. An error in one stroke gives the error `Stroke <n>: ...` and does nothing for the whole group.
 * **Thin walls and overhangs** are painted by the tab from `thin_triangles` and `overhang_triangles` in the reply from `sculpt.health`; the lists apply to the picture (`SculptView::revision`) the check was run for.
+
+## 5. Compound bodies and brushes that stop at surfaces
+
+* **One skin over bodies that touch or overlap.** A wing made as a new body that pokes into the
+  body, a beak sunk into the head: the skin is made on the union of the group (the solids of each
+  body fused too), so it is one closed surface without inner walls. Any member names it. Every
+  reply with the sculpt summary has `covers: [body names]` for a skin on a body (the body itself
+  among them) and `not_fused: [...]` when the union of touching bodies failed (each then keeps a
+  skin of its own). `SculptView::covers` carries the same list; the window draws the covered
+  bodies without faces or edges (their number and name stay, for the tree and the selection), and
+  realistic pictures leave them out too (`PartSkinMesh::covers`). An assembly finds the skins of
+  its components on the same union. `sculpt.remesh` makes the skin anew over the union, and a
+  part moved into a sculpted body later joins its skin (a new skin, the sculpt carried over).
+* **Brushes stop at surfaces.** `brush.collide` (default `true`, in `sculpt.stroke` and in each item
+  of `sculpt.strokes`): a stroke that would make two triangles of the skin cross, or turn a
+  triangle inside out, is made only as far as it can go without that (the share is found from
+  1/8 upwards and then halved five times). Crossings that were there before do not stop it. The
+  `stroke` reply has `stopped` (bool) and `kept` (the share of the strength, 1 when not held
+  back); the `strokes` reply has `stopped` (how many strokes were held back) and `kept` (the
+  smallest share). A stored stroke keeps the share it got, so a retarget makes the same shape.
+  `false` makes the stroke in full. The Sculpt tab has a **Stop at surfaces** tick box (on).

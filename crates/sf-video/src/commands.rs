@@ -56,6 +56,11 @@ fn resolve(s: &Session, mut o: Options) -> Result<Options, CommandError> {
     for a in &mut o.audio {
         a.path = p(s, &a.path, false)?;
     }
+    for ov in &mut o.overlays {
+        for f in ov.paths_mut() {
+            *f = p(s, f, false)?;
+        }
+    }
     Ok(o)
 }
 
@@ -317,6 +322,7 @@ fn probe_cmd(s: &mut Session, i: ProbeInput) -> CommandResult {
 }
 
 pub fn register(r: &mut CommandRegistry) {
+    crate::publish_commands::register(r);
     r.add(
         MODULE,
         "video.encoders",
@@ -328,7 +334,7 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "video.plan",
         CommandKind::Read,
-        "Check the settings of a film and give the exact ffmpeg command, without running it. The pictures are numbered files in `frames_dir` (frame_0001.png ... as anim.render writes them); `output` ends in mp4, mkv, webm, mov or gif and decides the container. `codec` is h264, h264_nvenc, hevc, hevc_nvenc, av1, av1_aom, av1_nvenc, av1_vaapi, vp9, gif, png_sequence or copy; `crf` or `bitrate_kbps` sets the quality, `preset` the speed; `width` and `height` scale (even numbers for most codecs; `round_size` rounds up, `pad` keeps the shape); `fps` is the pictures a second and `output_fps` converts; `audio` lists sound files with `offset`, `volume`, `fade_in` and `fade_out` in seconds, mixed and cut to the length of the film. Refuses an odd size, a codec the container cannot hold, missing pictures (naming the first missing number), a missing output folder and an existing output unless `overwrite`. Returns `args`, the joined `command`, the frames and the length. Example: {\"frames_dir\": \"frames\", \"output\": \"film.mp4\", \"fps\": 30, \"codec\": \"h264\", \"crf\": 20}.",
+        "Check the settings of a film and give the exact ffmpeg command, without running it. The pictures are numbered files in `frames_dir` (frame_0001.png ... as anim.render writes them); `output` ends in mp4, mkv, webm, mov or gif and decides the container. `codec` is h264, h264_nvenc, hevc, hevc_nvenc, av1, av1_aom, av1_nvenc, av1_vaapi, vp9, gif, png_sequence or copy; `crf` or `bitrate_kbps` sets the quality, `preset` the speed; `width` and `height` scale (even numbers for most codecs; `round_size` rounds up, `pad` keeps the shape); `fps` is the pictures a second and `output_fps` converts; `audio` lists sound files with `offset`, `volume`, `fade_in` and `fade_out` in seconds, mixed and cut to the length of the film; `color` {brightness, contrast, saturation} corrects the picture and `overlays` draws a logo, text band, subtitles or watermark on it (as in video.edit_plan). Refuses an odd size, a codec the container cannot hold, missing pictures (naming the first missing number), a missing output folder and an existing output unless `overwrite`. Returns `args`, the joined `command`, the frames and the length. Example: {\"frames_dir\": \"frames\", \"output\": \"film.mp4\", \"fps\": 30, \"codec\": \"h264\", \"crf\": 20}.",
         plan,
     );
     r.add(
@@ -346,4 +352,5 @@ pub fn register(r: &mut CommandRegistry) {
         "Read a video, sound or picture file with ffprobe: the container, the length in seconds, the size in bytes and each stream (type, codec, width, height, frames a second, duration, sample rate, channels). `count_frames` also counts the pictures by reading the file. For checking a film that was made, or a sound file before it is mixed in. Example: {\"path\": \"film.mp4\", \"count_frames\": true}.",
         probe_cmd,
     );
+    crate::editcmd::register(r);
 }

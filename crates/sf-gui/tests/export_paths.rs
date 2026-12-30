@@ -155,6 +155,11 @@ fn press(h: &mut Harness<'static, App>, label: &str) {
 /// Press a button of a window once the button stays where it is: a window that grows (the
 /// program's text arriving in the Post Process window) moves its buttons, and a press and release
 /// that land on two different places are no click.
+///
+/// No mutation check: whether the window is still growing when the button is pressed depends on
+/// when the session's answer arrives relative to the frames, which only a slow or busy machine
+/// makes late. Removing the wait loop leaves the test green on an idle machine and red only
+/// under load, so there is no deterministic mutation to make it red.
 fn press_when_still(h: &mut Harness<'static, App>, label: &str) {
     let mut last = None;
     let mut same = 0;

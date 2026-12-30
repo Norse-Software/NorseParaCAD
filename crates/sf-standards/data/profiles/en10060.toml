@@ -1,0 +1,40 @@
+# Hot rolled round bars, diameters 10 to 100 (the preferred diameters of the standard).
+# Values typed by the program's makers from memory of the standard named (facts re-keyed into our
+# own columns; no text, figure or table layout of the standard is copied). Not compared with the
+# document by a person and not with a second open source: every row is "unverified"
+# (docs/CATALOGUE-DATA.md).
+id = "en10060"
+name = "Round bar"
+standard = "EN 10060"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "d", unit = "mm", what = "diameter" },
+]
+
+rows = [
+  { size = "10", d = 10.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "12", d = 12.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "14", d = 14.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "16", d = 16.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "18", d = 18.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "20", d = 20.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "22", d = 22.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "25", d = 25.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "28", d = 28.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "30", d = 30.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "32", d = 32.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "35", d = 35.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "40", d = 40.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "45", d = 45.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "50", d = 50.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "55", d = 55.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "60", d = 60.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "65", d = 65.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "70", d = 70.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "80", d = 80.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "90", d = 90.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+  { size = "100", d = 100.0, source = ["en10060"], licence = "facts", verified = "unverified" },
+]

@@ -1,0 +1,36 @@
+# Prevailing torque hex nut with a non-metallic insert, style 1: m here is the whole
+# height h (maximum), insert included; e the minimum across corners. The insert is not
+# drawn: the nut is a hexagon m high with a threaded hole.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso7040"
+name = "Prevailing torque nut, non-metallic insert"
+standard = "ISO 7040"
+group = "Nuts"
+lengths = "none"
+aliases = ["DIN 982", "nyloc", "nylon insert lock nut", "self-locking nut", "stop nut"]
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter" },
+  { name = "s", unit = "mm", what = "across flats" },
+  { name = "m", unit = "mm", what = "total height h, insert included (maximum)" },
+  { name = "e", unit = "mm", what = "across corners (minimum)" },
+]
+
+rows = [
+  { size = "M3", d = 3.0, s = 5.5, m = 4.5, e = 6.01, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M4", d = 4.0, s = 7.0, m = 6.0, e = 7.66, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M5", d = 5.0, s = 8.0, m = 6.8, e = 8.79, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M6", d = 6.0, s = 10.0, m = 8.0, e = 11.05, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M8", d = 8.0, s = 13.0, m = 9.5, e = 14.38, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M10", d = 10.0, s = 16.0, m = 11.9, e = 17.77, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M12", d = 12.0, s = 18.0, m = 14.9, e = 20.03, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M14", d = 14.0, s = 21.0, m = 17.0, e = 23.36, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M16", d = 16.0, s = 24.0, m = 19.1, e = 26.75, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M20", d = 20.0, s = 30.0, m = 22.8, e = 32.95, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M24", d = 24.0, s = 36.0, m = 27.1, e = 39.55, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M30", d = 30.0, s = 46.0, m = 32.6, e = 50.85, source = ["iso7040"], licence = "facts", verified = "unverified" },
+  { size = "M36", d = 36.0, s = 55.0, m = 38.9, e = 60.79, source = ["iso7040"], licence = "facts", verified = "unverified" },
+]

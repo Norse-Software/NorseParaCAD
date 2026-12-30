@@ -328,3 +328,298 @@ licence = "facts"
 use = "formulas applied"
 url = ""
 note = "The closed formulas of the tooth form from memory, the seating angle confirmed in a patent text; not compared with the document."
+
+[[source]]
+id = "iso7380-1"
+kind = "standard"
+cites = "ISO 7380-1"
+title = "Hexagon socket button head screws"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso1207"
+kind = "standard"
+cites = "ISO 1207"
+title = "Slotted cheese head screws, product grade A"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso1580"
+kind = "standard"
+cites = "ISO 1580"
+title = "Slotted pan head screws, product grade A"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4026"
+kind = "standard"
+cites = "ISO 4026"
+title = "Hexagon socket set screws with flat point"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4029"
+kind = "standard"
+cites = "ISO 4029"
+title = "Hexagon socket set screws with cup point"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso4033"
+kind = "standard"
+cites = "ISO 4033"
+title = "Hexagon nuts of the high style (style 2)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7040"
+kind = "standard"
+cites = "ISO 7040"
+title = "Prevailing torque hexagon nuts with a non-metallic insert, style 1"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "en1661"
+kind = "standard"
+cites = "EN 1661"
+title = "Hexagon nuts with a flange"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7090"
+kind = "standard"
+cites = "ISO 7090"
+title = "Plain washers, chamfered, normal series, product grade A"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7091"
+kind = "standard"
+cites = "ISO 7091"
+title = "Plain washers of the normal series, product grade C"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7092"
+kind = "standard"
+cites = "ISO 7092"
+title = "Plain washers of the small series, product grade A"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7093-1"
+kind = "standard"
+cites = "ISO 7093-1"
+title = "Plain washers of the large series, product grade A"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso7094"
+kind = "standard"
+cites = "ISO 7094"
+title = "Plain washers of the extra large series, product grade C"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din127"
+kind = "standard"
+cites = "DIN 127"
+title = "Spring lock washers with square or tang ends (withdrawn; the sizes are still made)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din976-1"
+kind = "standard"
+cites = "DIN 976-1"
+title = "Threaded rods with metric thread"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din938"
+kind = "standard"
+cites = "DIN 938"
+title = "Studs with a metal end of 1 d"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "din835"
+kind = "standard"
+cites = "DIN 835"
+title = "Studs with a metal end of 2 d"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso8752"
+kind = "standard"
+cites = "ISO 8752"
+title = "Spring pins, slotted, heavy duty"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+[[source]]
+id = "iso13337"
+kind = "standard"
+cites = "ISO 13337"
+title = "Spring pins, slotted, light duty"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from the makers' knowledge of the standard; not yet compared with the document."
+
+# The mechanical properties of bolts, screws and studs (data/property_classes.toml).
+
+[[source]]
+id = "iso898-1"
+kind = "standard"
+cites = "ISO 898-1"
+title = "Mechanical properties of fasteners of carbon and alloy steel: bolts, screws and studs of the property classes"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "The strengths of each class typed from the makers' knowledge of the standard; the stress area is worked by its formula. Not yet compared with the document."
+
+# Wave 3, agent 3.5: profiles with radii, roller bearings, shaft seals.
+
+[[source]]
+id = "en10365"
+kind = "standard"
+cites = "EN 10365"
+title = "Dimensions and masses of hot rolled I, H and U sections (HEA, HEB, IPE ...)"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from memory of the standard; not compared with the document, and with no second open source."
+
+[[source]]
+id = "en10060"
+kind = "standard"
+cites = "EN 10060"
+title = "Hot rolled round bars"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from memory of the standard; not compared with the document, and with no second open source."
+
+[[source]]
+id = "en10059"
+kind = "standard"
+cites = "EN 10059"
+title = "Hot rolled square bars"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from memory of the standard; not compared with the document, and with no second open source."
+
+[[source]]
+id = "iso355"
+kind = "standard"
+cites = "ISO 355"
+title = "Tapered roller bearings, boundary dimensions"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from memory of the standard; not compared with the document, and with no second open source."
+
+[[source]]
+id = "iso6194-1"
+kind = "standard"
+cites = "ISO 6194-1"
+title = "Rotary shaft lip type seals, nominal sizes"
+edition = ""
+licence = "facts"
+use = "values re-keyed"
+url = ""
+note = "Typed from memory of the standard; not compared with the document, and with no second open source."
+
+
+# A second source that rows were compared with to find typing mistakes. Nothing of it is copied or
+# shipped, so it is not named in the shipped data; the makers' notes name it, its version and the
+# date of the comparison.
+
+[[source]]
+id = "xcheck-open-tables"
+kind = "library"
+cites = "Independent open fastener tables"
+title = "Fastener tables of another open-source project, published under the Apache License 2.0, compared with ours value by value"
+edition = ""
+licence = "Apache-2.0"
+use = "cross-check only"
+url = ""
+note = "Where it gives the maximum of a range and our row the nominal value, a row agrees when the difference is that of the standard's tolerance; the `checked` note of each row says which columns were compared."

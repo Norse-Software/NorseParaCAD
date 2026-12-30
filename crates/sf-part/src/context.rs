@@ -116,8 +116,12 @@ pub struct BuildContext {
     /// What features worked out while they built (weld volumes, a frame's cut list ...), by
     /// feature id: read back by the report commands.
     pub reports: Vec<(i64, serde_json::Value)>,
+    /// The reference meshes brought in so far. They are not solids: nothing is built on them.
+    pub meshes: Vec<crate::meshref::MeshBody>,
     /// The sheet-metal part being built: its base and the flanges so far.
     pub sheet: Option<sf_sheet::Tree>,
+    /// What the ordinary features did to its body, for the flat pattern.
+    pub(crate) sheet_log: crate::features::sheet_flat::SheetLog,
     /// The folder the document is saved in, which a relative path in it is
     /// relative to.
     pub base_dir: String,
@@ -141,7 +145,9 @@ impl BuildContext {
             tools: HashMap::new(),
             log: Vec::new(),
             reports: Vec::new(),
+            meshes: Vec::new(),
             sheet: None,
+            sheet_log: Default::default(),
             base_dir: String::new(),
             who: crate::CodeWho::default(),
         }
@@ -261,8 +267,13 @@ impl BuildContext {
     }
 
     pub fn require_shape(&self, what: &str) -> Built<Shape> {
-        self.shape()
-            .map_or_else(|| fail(format!("{what} needs an existing body")), Ok)
+        self.shape().map_or_else(
+            || {
+                let meshes = crate::meshref::only_meshes(&self.meshes);
+                fail(format!("{what} needs an existing body{meshes}"))
+            },
+            Ok,
+        )
     }
 
     /// Combine a tool solid into the part according to `op`.
@@ -333,7 +344,8 @@ impl BuildContext {
     pub fn require_body(&self, what: &str, near: Option<&Shape>) -> Built<usize> {
         let live = self.live_indices();
         let Some(&first) = live.first() else {
-            return fail(format!("{what} needs an existing body"));
+            let meshes = crate::meshref::only_meshes(&self.meshes);
+            return fail(format!("{what} needs an existing body{meshes}"));
         };
         if live.len() == 1 {
             return Ok(first);

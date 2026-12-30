@@ -80,12 +80,28 @@ pub struct SCons {
     pub description: String,
     /// An angle dimension: which of the four corners of the two lines it measures (0 to 3).
     pub quadrant: Option<u8>,
+    /// Where the number was put, from the middle of what it measures.
+    pub label: Option<V2>,
 }
 
 impl SCons {
     pub fn is_dimension(&self) -> bool {
         !self.name.is_empty()
     }
+}
+
+/// How far geometry (or the whole sketch, in the badge) is held by its constraints. The canvas
+/// draws each in its own colour (`sketchui::held_colour`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// Free to move or change size: under-constrained.
+    Free,
+    /// Held: fully constrained.
+    Held,
+    /// Held by constraints that conflict or repeat each other: over-constrained.
+    Over,
+    /// Nothing drawn yet (the badge only).
+    Empty,
 }
 
 /// A sketch as `sketch.info` tells it.
@@ -114,6 +130,11 @@ pub struct SketchView {
     pub regions: Option<usize>,
     /// Pictures under the sketch.
     pub underlays: Vec<SUnderlay>,
+    /// The driving constraints that repeat what the others hold (the sketch solves; any one of
+    /// them could go). Only `sketch.info` says it.
+    pub redundant: Vec<Conflict>,
+    /// The loose ends of the outline, with the gap to the nearest other one.
+    pub open_ends: Vec<SOpenEnd>,
 }
 
 /// One of the constraints that conflict, as the solver names it.
@@ -124,6 +145,17 @@ pub struct Conflict {
     pub description: String,
 }
 
+/// A loose end of the outline, as `sketch.info` tells it (`open_ends`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SOpenEnd {
+    pub point: u64,
+    pub curve: u64,
+    pub at: V2,
+    /// How far the nearest other loose end is, and which point that is.
+    pub gap: Option<f64>,
+    pub nearest: Option<u64>,
+}
+
 fn v2(v: &Value) -> Option<V2> {
     let a = v.as_array()?;
     Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])
@@ -132,6 +164,23 @@ fn v2(v: &Value) -> Option<V2> {
 fn v3(v: &Value) -> [f64; 3] {
     let at = |i: usize| v.get(i).and_then(Value::as_f64).unwrap_or(0.0);
     [at(0), at(1), at(2)]
+}
+
+/// The constraints of a list the solver gives (`conflicts`, `redundant`).
+fn conflicts(v: &Value) -> Vec<Conflict> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|c| {
+                    Some(Conflict {
+                        constraint: c["constraint"].as_u64()?,
+                        name: c["name"].as_str().unwrap_or("").to_owned(),
+                        description: c["description"].as_str().unwrap_or("").to_owned(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn ids(v: &Value) -> Vec<u64> {
@@ -216,6 +265,9 @@ impl SketchView {
                     value: c["value"].as_f64().unwrap_or(0.0),
                     expression: c["expression"].as_str().unwrap_or("").to_owned(),
                     description: c["description"].as_str().unwrap_or("").to_owned(),
+                    label: c["label"]
+                        .as_array()
+                        .and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])),
                     quadrant: c["quadrant"].as_u64().and_then(|q| u8::try_from(q).ok()),
                 })
             })
@@ -236,15 +288,19 @@ impl SketchView {
             solved: st["solved"].as_bool().unwrap_or(true),
             message: st["message"].as_str().unwrap_or("").to_owned(),
             conflicting: ids(&st["conflicting_constraints"]),
-            conflicts: st["conflicts"]
+            conflicts: conflicts(&st["conflicts"]),
+            redundant: conflicts(&st["redundant"]),
+            open_ends: r["open_ends"]
                 .as_array()
                 .map(|a| {
                     a.iter()
-                        .filter_map(|c| {
-                            Some(Conflict {
-                                constraint: c["constraint"].as_u64()?,
-                                name: c["name"].as_str().unwrap_or("").to_owned(),
-                                description: c["description"].as_str().unwrap_or("").to_owned(),
+                        .filter_map(|e| {
+                            Some(SOpenEnd {
+                                point: e.get("point")?.as_u64()?,
+                                curve: e["curve"].as_u64().unwrap_or(0),
+                                at: v2(e.get("at")?)?,
+                                gap: e["gap"].as_f64(),
+                                nearest: e["nearest"].as_u64(),
                             })
                         })
                         .collect()
@@ -285,6 +341,97 @@ impl SketchView {
     pub fn entity_free(&self, e: &SEntity) -> bool {
         e.points.iter().any(|p| self.free_points.contains(p))
             || (sf_sketch::has_radius(&e.kind) && self.free_radii.contains(&e.id))
+    }
+
+    /// The constraints that over-constrain the sketch: those that conflict (it does not solve)
+    /// and the driving ones that repeat what the others hold.
+    pub fn over_constraints(&self) -> std::collections::BTreeSet<u64> {
+        self.conflicting
+            .iter()
+            .copied()
+            .chain(self.conflicts.iter().map(|c| c.constraint))
+            .chain(self.redundant.iter().map(|c| c.constraint))
+            .chain(
+                self.constraints
+                    .iter()
+                    .filter(|c| c.conflicting)
+                    .map(|c| c.id),
+            )
+            .collect()
+    }
+
+    /// The curves and the points that those constraints hold (a curve's own points count for
+    /// it: a distance between the ends of a line over-constrains the line).
+    pub fn over_held(
+        &self,
+    ) -> (
+        std::collections::BTreeSet<u64>,
+        std::collections::BTreeSet<u64>,
+    ) {
+        let over = self.over_constraints();
+        let mut curves = std::collections::BTreeSet::new();
+        let mut points = std::collections::BTreeSet::new();
+        for c in self.constraints.iter().filter(|c| over.contains(&c.id)) {
+            curves.extend(c.entities.iter().copied().filter(|e| !is_axis(*e)));
+            points.extend(c.points.iter().copied());
+        }
+        for e in &self.entities {
+            if e.points.iter().any(|p| points.contains(p)) {
+                curves.insert(e.id);
+            }
+        }
+        for e in self.entities.iter().filter(|e| curves.contains(&e.id)) {
+            points.extend(e.points.iter().copied());
+        }
+        (curves, points)
+    }
+
+    /// How far a curve is held: over-constrained, still free to move, or held.
+    pub fn entity_held(&self, e: &SEntity) -> Held {
+        if self.over_held().0.contains(&e.id) {
+            Held::Over
+        } else if self.solved && self.entity_free(e) {
+            Held::Free
+        } else {
+            Held::Held
+        }
+    }
+
+    /// How far a point is held.
+    pub fn point_held(&self, id: u64) -> Held {
+        if self.over_held().1.contains(&id) {
+            Held::Over
+        } else if self.solved && self.free_points.contains(&id) {
+            Held::Free
+        } else {
+            Held::Held
+        }
+    }
+
+    /// The words and the state of the badge over the canvas: how far the whole sketch is held.
+    pub fn badge(&self) -> (String, Held) {
+        // nothing drawn yet (no curve, no point of its own): no unknowns, so the solver calls
+        // it fully constrained, but a green "Fully constrained" on a new, empty sketch reads as
+        // if something were done (run 4, finding 3)
+        let empty = self.entities.is_empty() && self.points.iter().all(|p| p.origin);
+        if empty && self.conflicting.is_empty() {
+            ("Nothing drawn yet".to_owned(), Held::Empty)
+        } else if !self.conflicting.is_empty() {
+            let n = self.conflicting.len();
+            (
+                format!(
+                    "Over-constrained: {n} conflicting constraint{}",
+                    if n == 1 { "" } else { "s" }
+                ),
+                Held::Over,
+            )
+        } else if !self.solved {
+            ("Cannot be solved".to_owned(), Held::Over)
+        } else if self.fully {
+            ("Fully constrained".to_owned(), Held::Held)
+        } else {
+            (format!("{} degrees of freedom", self.dof), Held::Free)
+        }
     }
 
     /// What the status line says about how far the sketch is held: how many degrees of freedom
@@ -476,6 +623,44 @@ impl SketchView {
             .map(|(_, id)| Pick::Entity(id))
     }
 
+    /// What a box dragged from `from` to `to` selects. Dragged to the right it takes what is
+    /// wholly inside; dragged to the left it takes everything it touches.
+    pub fn pick_box(&self, from: V2, to: V2) -> Vec<Pick> {
+        let lo = [from[0].min(to[0]), from[1].min(to[1])];
+        let hi = [from[0].max(to[0]), from[1].max(to[1])];
+        let crossing = to[0] < from[0];
+        let inside = |p: V2| (0..2).all(|k| p[k] >= lo[k] && p[k] <= hi[k]);
+        let mut out: Vec<Pick> = self
+            .points
+            .iter()
+            .filter(|p| !p.origin && inside(p.at))
+            .map(|p| Pick::Point(p.id))
+            .collect();
+        for e in &self.entities {
+            // (a sketch point of its own is picked by its point)
+            if e.kind == "point" {
+                continue;
+            }
+            let lines = self.outlines(e, 64);
+            let mut all = lines.iter().flatten().peekable();
+            if all.peek().is_none() {
+                continue;
+            }
+            let hit = if crossing {
+                lines.iter().any(|l| {
+                    l.iter().any(|p| inside(*p))
+                        || l.windows(2).any(|s| segment_meets(s[0], s[1], lo, hi))
+                })
+            } else {
+                all.all(|p| inside(*p))
+            };
+            if hit {
+                out.push(Pick::Entity(e.id));
+            }
+        }
+        out
+    }
+
     /// The box round everything in the sketch, or a small one round the origin.
     pub fn bounds(&self) -> (V2, V2) {
         let mut lo = [f64::INFINITY; 2];
@@ -499,6 +684,56 @@ impl SketchView {
         }
         (lo, hi)
     }
+}
+
+/// The sketch's own X and Y axis, picked as lines (no entity of the sketch has these ids).
+pub const AXIS_X: u64 = u64::MAX;
+pub const AXIS_Y: u64 = u64::MAX - 1;
+
+pub fn is_axis(id: u64) -> bool {
+    id == AXIS_X || id == AXIS_Y
+}
+
+/// The axis within `tol` of a place, the nearer one.
+pub fn axis_at(p: V2, tol: f64) -> Option<Pick> {
+    let (to_x, to_y) = (p[1].abs(), p[0].abs());
+    if to_x.min(to_y) > tol {
+        None
+    } else {
+        Some(Pick::Entity(if to_x <= to_y { AXIS_X } else { AXIS_Y }))
+    }
+}
+
+/// Whether the constraint of this button can be made with an axis as one of its lines.
+pub fn takes_axis(kind: &str) -> bool {
+    matches!(
+        kind,
+        "coincident"
+            | "point_on"
+            | "symmetric"
+            | "collinear"
+            | "parallel"
+            | "perpendicular"
+            | "tangent"
+    )
+}
+
+/// Whether the straight piece from `a` to `b` passes through the box (clipping by its sides).
+fn segment_meets(a: V2, b: V2, lo: V2, hi: V2) -> bool {
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    for k in 0..2 {
+        let d = b[k] - a[k];
+        if d.abs() < 1e-12 {
+            if a[k] < lo[k] || a[k] > hi[k] {
+                return false;
+            }
+            continue;
+        }
+        let (u, v) = ((lo[k] - a[k]) / d, (hi[k] - a[k]) / d);
+        t0 = t0.max(u.min(v));
+        t1 = t1.min(u.max(v));
+    }
+    t0 <= t1
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1764,7 +1999,17 @@ pub struct Proposal {
 
 impl Proposal {
     pub fn args(&self, value: Option<f64>) -> Value {
-        let mut a = json!({"kind": self.kind, "points": self.points, "entities": self.entities});
+        let entities: Vec<u64> = self
+            .entities
+            .iter()
+            .copied()
+            .filter(|e| !is_axis(*e))
+            .collect();
+        let mut a = json!({"kind": self.kind, "points": self.points, "entities": entities});
+        // (an axis is sent by its name: the session makes the line along it)
+        if let Some(axis) = self.entities.iter().copied().find(|e| is_axis(*e)) {
+            a["axis"] = json!(if axis == AXIS_X { "x" } else { "y" });
+        }
         if let Some(q) = self.quadrant {
             a["quadrant"] = json!(q);
         }
@@ -1823,6 +2068,135 @@ pub fn constraint_label(kind: &str) -> &'static str {
     }
 }
 
+/// What a constraint button pressed first (with nothing fitting selected) waits to be clicked:
+/// so many points and so many curves of these kinds (`any`: one point or one curve, for Fix).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wants {
+    pub points: usize,
+    pub curves: usize,
+    /// The kinds of curve it takes.
+    pub curve: &'static [&'static str],
+    /// What the curve is called in the words of the status line.
+    pub curve_word: &'static str,
+    /// One point or one curve, whichever is clicked (Fix).
+    pub any: bool,
+}
+
+const LINE: &[&str] = &["line"];
+const ROUND: &[&str] = &["circle", "arc"];
+const CURVE: &[&str] = &["line", "circle", "arc"];
+
+/// What the constraint button `kind` waits for when it is pressed first and the objects are
+/// clicked after (`None`: it has no such mode, as the dimension tools that pick for themselves).
+pub fn constraint_wants(kind: &str) -> Option<Wants> {
+    let w = |points, curves, curve, curve_word| Wants {
+        points,
+        curves,
+        curve,
+        curve_word,
+        any: false,
+    };
+    Some(match kind {
+        "coincident" => w(2, 0, CURVE, "curve"),
+        "horizontal" | "vertical" => w(0, 1, LINE, "line"),
+        "parallel" | "perpendicular" | "collinear" => w(0, 2, LINE, "line"),
+        "equal" => w(0, 2, CURVE, "line, circle or arc"),
+        "tangent" => w(0, 2, CURVE, "line, circle or arc"),
+        "concentric" => w(0, 2, ROUND, "circle or arc"),
+        "point_on" => w(1, 1, CURVE, "curve"),
+        "midpoint" => w(1, 1, LINE, "line"),
+        "symmetric" => w(2, 1, LINE, "line"),
+        "diameter" => w(0, 1, ROUND, "circle or arc"),
+        "fix" => Wants {
+            any: true,
+            ..w(0, 0, CURVE, "point or curve")
+        },
+        _ => return None,
+    })
+}
+
+/// How many of the points and curves `wants` takes are still to be clicked, `sel` picked.
+pub fn still_wanted(wants: Wants, sel: &[Pick]) -> (usize, usize) {
+    if wants.any {
+        return (usize::from(sel.is_empty()), 0);
+    }
+    let (p, e) = split(sel);
+    // Coincident with an axis takes one point, not two
+    if wants.points == 2 && wants.curves == 0 && e.iter().any(|e| is_axis(*e)) {
+        return (1usize.saturating_sub(p.len()), 0);
+    }
+    (
+        wants.points.saturating_sub(p.len()),
+        wants.curves.saturating_sub(e.len()),
+    )
+}
+
+/// The status line while a constraint button pressed first waits for clicks: what to click next.
+pub fn constraint_prompt(kind: &str, sel: &[Pick]) -> String {
+    let label = constraint_label(kind);
+    let Some(w) = constraint_wants(kind) else {
+        return format!("{label}: select what it holds first.");
+    };
+    if w.any {
+        return format!("{label}: click the point or curve to hold (Esc leaves the tool).");
+    }
+    let (p, c) = still_wanted(w, sel);
+    let more = !sel.is_empty();
+    let count = |n: usize, word: &str| -> String {
+        match (n, more) {
+            (1, false) => format!("a {word}"),
+            (1, true) => format!("one more {word}"),
+            (2, false) => format!("two {word}s"),
+            (n, _) => format!("{n} more {word}s"),
+        }
+    };
+    let mut parts = vec![];
+    if p > 0 {
+        parts.push(count(p, "point"));
+    }
+    if c > 0 {
+        // "two line, circle or arcs" reads badly: the long words get "two of: ..."
+        if c > 1 && w.curve_word.contains(' ') {
+            parts.push(format!(
+                "two of: {}",
+                w.curve_word.replace(", ", "/").replace(" or ", "/")
+            ));
+        } else {
+            parts.push(count(c, w.curve_word));
+        }
+    }
+    format!(
+        "{label}: click {} (Esc leaves the tool).",
+        parts.join(" and ")
+    )
+}
+
+impl SketchView {
+    /// What a click at `p` picks for a constraint button pressed first that still wants
+    /// `points` points and `curves` curves of the kinds `curve`: only what it can take, so a
+    /// click on the end of a line picks the line when only lines are wanted.
+    pub fn pick_for(&self, p: V2, tol: f64, points: bool, curves: Option<&[&str]>) -> Option<Pick> {
+        if points
+            && let Some((_, id)) = self
+                .points
+                .iter()
+                .map(|q| (dist(p, q.at), q.id))
+                .filter(|(d, _)| *d <= tol)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+        {
+            return Some(Pick::Point(id));
+        }
+        let kinds = curves?;
+        self.entities
+            .iter()
+            .filter(|e| kinds.contains(&e.kind.as_str()))
+            .map(|e| (self.distance_to(e, p), e.id))
+            .filter(|(d, _)| *d <= tol)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, id)| Pick::Entity(id))
+    }
+}
+
 fn split(sel: &[Pick]) -> (Vec<u64>, Vec<u64>) {
     let mut p = vec![];
     let mut e = vec![];
@@ -1838,7 +2212,16 @@ fn split(sel: &[Pick]) -> (Vec<u64>, Vec<u64>) {
 /// The constraint `button` makes of the selection, or why the selection does not fit it.
 pub fn propose(view: &SketchView, button: &str, sel: &[Pick]) -> Result<Proposal, String> {
     let (pts, ents) = split(sel);
-    let kind_of = |id: &u64| view.entity(*id).map_or("", |e| e.kind.as_str());
+    let kind_of = |id: &u64| {
+        if is_axis(*id) {
+            "line"
+        } else {
+            view.entity(*id).map_or("", |e| e.kind.as_str())
+        }
+    };
+    if ents.iter().any(|e| is_axis(*e)) && !takes_axis(button) {
+        return Err("That cannot be made with an axis. Draw or project a line.".to_owned());
+    }
     let all_lines = ents.iter().all(|e| kind_of(e) == "line");
     let all_round = ents.iter().all(|e| matches!(kind_of(e), "circle" | "arc"));
     let mk = |kind: &'static str, points: Vec<u64>, entities: Vec<u64>, value: Option<f64>| {
@@ -1855,6 +2238,9 @@ pub fn propose(view: &SketchView, button: &str, sel: &[Pick]) -> Result<Proposal
         "coincident" => {
             if pts.len() == 2 && ents.is_empty() {
                 mk("coincident", pts, vec![], None)
+            } else if pts.len() == 1 && ents.len() == 1 {
+                // a point and a curve (or an axis): the point is put on it
+                mk("point_on", pts, ents, None)
             } else {
                 wrong("Select two points.")
             }
@@ -1877,8 +2263,10 @@ pub fn propose(view: &SketchView, button: &str, sel: &[Pick]) -> Result<Proposal
                 if let Some(l) = joined {
                     return mk(kind, vec![], vec![l.id], None);
                 }
+                // two points with no line between them are held level or upright with each other
+                return mk(kind, pts, vec![], None);
             }
-            wrong("Select a line.")
+            wrong("Select a line, or two points.")
         }
         "parallel" | "perpendicular" | "collinear" => {
             if ents.len() == 2 && pts.is_empty() && all_lines {
@@ -2064,8 +2452,14 @@ fn dimension_of(view: &SketchView, pts: &[u64], ents: &[u64]) -> Result<Proposal
             let e = view.entity(*l).ok_or("Select a line.")?;
             let (a, b) = view.line_ends(e).ok_or("Select a line.")?;
             let q = at(*pt).ok_or("Select a point.")?;
+            let mut ends = e.points.clone();
+            // the session's number is signed by the order of the line's ends: they are given in
+            // the order that keeps the point on the side it is on (else it jumps across)
+            if (q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0]) < 0.0 {
+                ends.reverse();
+            }
             let mut points = vec![*pt];
-            points.extend(e.points.iter().copied());
+            points.extend(ends);
             p(
                 "distance_pl",
                 points,

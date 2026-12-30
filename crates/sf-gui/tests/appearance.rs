@@ -140,7 +140,22 @@ fn open(h: &mut Harness<'static, App>) {
     h.run_steps(3);
 }
 
+/// Click a control of the window. The library list scrolls when the view is short (the window
+/// gives it what the view has left), so the control is brought into sight first and clicked once
+/// it has come to rest.
 fn press(h: &mut Harness<'static, App>, label: &str) {
+    h.get_by_label(label).scroll_to_me();
+    let mut last = h.get_by_label(label).rect();
+    let mut still = 0;
+    for _ in 0..80 {
+        h.step();
+        let now = h.get_by_label(label).rect();
+        still = if now == last { still + 1 } else { 0 };
+        if still >= 8 {
+            break;
+        }
+        last = now;
+    }
     let at = h.get_by_label(label).rect().center();
     click(h, at);
 }

@@ -6,6 +6,8 @@
 //! drawn in a sketch. What is made is compared with volumes and lengths worked out here from the
 //! bend geometry, not taken from the program. (F13.9.)
 
+mod dialog_reach;
+use dialog_reach::reach;
 use std::f64::consts::PI;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -144,6 +146,7 @@ fn on_screen(h: &Harness<'static, App>, p: [f64; 3]) -> egui::Pos2 {
 }
 
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    reach(h, Some(egui::accesskit::Role::TextInput), label);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .click();
     h.run_steps(2);
@@ -1173,6 +1176,7 @@ fn use_edge(h: &mut Harness<'static, App>) {
 }
 
 fn pick(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    reach(h, Some(egui::accesskit::Role::ComboBox), list);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .click();
     h.run_steps(3);
@@ -1461,6 +1465,7 @@ fn the_relief_and_hem_fields_have_a_short_tip_on_hover_and_a_longer_one_on_the_w
     use sf_gui::tips::{HINT, tip};
     let mut h = plated();
     button(&mut h, 1, "Flange");
+    reach(&mut h, Some(egui::accesskit::Role::ComboBox), "Bend relief");
     let combo = h
         .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Bend relief")
         .rect()
@@ -1484,6 +1489,7 @@ fn the_relief_and_hem_fields_have_a_short_tip_on_hover_and_a_longer_one_on_the_w
     h.get_by_label(long);
     // the size fields come with a relief, with their own tips
     pick(&mut h, "Bend relief", "Rectangular notch");
+    reach(&mut h, Some(egui::accesskit::Role::TextInput), RD);
     let depth = h
         .get_by_role_and_label(egui::accesskit::Role::TextInput, RD)
         .rect()
@@ -1496,6 +1502,7 @@ fn the_relief_and_hem_fields_have_a_short_tip_on_hover_and_a_longer_one_on_the_w
         .click();
     h.run_steps(3);
     button(&mut h, 1, "Hem");
+    reach(&mut h, Some(egui::accesskit::Role::ComboBox), "Hem kind");
     let kind = h
         .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Hem kind")
         .rect()

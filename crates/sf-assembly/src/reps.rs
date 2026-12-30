@@ -251,17 +251,21 @@ pub fn simplified(shape: &Shape, limit: f64) -> (Shape, usize) {
     crate::simplify::fill_holes(shape, &holes)
 }
 
+/// The file a component is built from, and the variant it is placed as.
+pub(crate) type LodFile = (PathBuf, Option<String>);
+
 /// What is drawn of a component at a level of detail, in its own coordinates. Kept per file and
 /// level, so a camera move does not simplify again.
 #[derive(Default)]
 pub(crate) struct LodCache {
-    done: HashMap<(PathBuf, String, u64), (std::time::SystemTime, Shape)>,
+    /// By file and variant, level and limit.
+    done: HashMap<(LodFile, String, u64), (std::time::SystemTime, Shape)>,
 }
 
 impl LodCache {
     pub(crate) fn shape_at(
         &mut self,
-        path: Option<&PathBuf>,
+        file: Option<LodFile>,
         shape: &Shape,
         level: &str,
         limit: f64,
@@ -274,13 +278,13 @@ impl LodCache {
         if level == "Full" {
             return shape.clone();
         }
-        let Some(path) = path else {
+        let Some(file) = file else {
             return made();
         };
-        let stamp = std::fs::metadata(path)
+        let stamp = std::fs::metadata(&file.0)
             .and_then(|m| m.modified())
             .unwrap_or(std::time::UNIX_EPOCH);
-        let key = (path.clone(), level.to_owned(), limit.to_bits());
+        let key = (file, level.to_owned(), limit.to_bits());
         if let Some((s, sh)) = self.done.get(&key)
             && *s == stamp
         {

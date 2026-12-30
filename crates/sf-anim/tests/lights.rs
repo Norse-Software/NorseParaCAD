@@ -442,6 +442,7 @@ fn the_model_mixes_suns_and_lamps_by_the_easing_and_reads_them_back_from_json() 
         easing: e,
     };
     let track = Track {
+        options: Default::default(),
         target: sf_anim::model::Target::LightSun,
         keys: vec![
             sun_key(1.0, 20.0, Easing::EaseInOut),
@@ -467,6 +468,7 @@ fn the_model_mixes_suns_and_lamps_by_the_easing_and_reads_them_back_from_json() 
         easing: Easing::Step,
     };
     let track = Track {
+        options: Default::default(),
         target: sf_anim::model::Target::LightPoint { index: 3 },
         keys: vec![lamp(0.0, 10.0), lamp(2.0, 30.0)],
     };

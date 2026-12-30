@@ -27,16 +27,18 @@ pub const TOOLS: [&str; 8] = [
 pub const ACTIONS: [&str; 3] = ["Auto Centre Marks", "Revision Table", "Custom Table"];
 
 pub fn is_tool(name: &str) -> bool {
-    TOOLS.contains(&name) || crate::drawingsymbols::is_tool(name)
+    TOOLS.contains(&name)
+        || crate::drawingsymbols::is_tool(name)
+        || crate::drawingnotes::is_tool(name)
 }
 
 pub fn is_action(name: &str) -> bool {
-    ACTIONS.contains(&name)
+    ACTIONS.contains(&name) || crate::drawingnotes::is_action(name)
 }
 
 /// A stack of dimensions: clicks are collected until Enter.
 pub fn is_stack(tool: &str) -> bool {
-    matches!(tool, "Baseline" | "Chain" | "Ordinate")
+    matches!(tool, "Baseline" | "Chain" | "Ordinate") || crate::drawingnotes::is_tool(tool)
 }
 
 /// The dimensions a tolerance and a fit may go on.
@@ -204,12 +206,16 @@ pub struct Markup {
     pub custom: Option<CustomForm>,
     /// The window of a symbol tool (surface texture, weld, edge, tolerance frame, datums).
     pub symbols: crate::drawingsymbols::Symbols,
+    /// The note that is being tied to the model again: its id and kind.
+    pub tie: Option<(i64, String)>,
+    /// The windows of the leader note and of the table from CSV text.
+    pub notes: crate::drawingnotes::Notes,
 }
 
 impl Markup {
     /// Whether a window of the markup is open (Escape closes it).
     pub fn window_open(&self) -> bool {
-        self.revision.is_some() || self.custom.is_some()
+        self.revision.is_some() || self.custom.is_some() || self.notes.window_open()
     }
 }
 
@@ -269,10 +275,13 @@ fn choice_tip(
 
 /// The tips of the tolerance panel's own controls.
 pub fn tip_keys() -> Vec<String> {
-    ["drawing:Tolerance kind", "drawing:Fit"]
+    let mut keys: Vec<String> = ["drawing:Tolerance kind", "drawing:Fit"]
         .iter()
         .map(|k| (*k).to_owned())
-        .collect()
+        .collect();
+    keys.extend(crate::drawingnotes::tip_keys());
+    keys.extend(crate::drawingties::tip_keys());
+    keys
 }
 
 fn table_name(t: &TableInfo) -> String {
@@ -377,6 +386,13 @@ impl Shell {
             return;
         };
         let made = format!("{:?}|{}", note.tolerance, note.fit);
+        // a dimension picked just now: its form is brought into sight (it stands under the list
+        // of notes, which can reach below the panel)
+        let picked_now = self
+            .markup
+            .edit_tol
+            .as_ref()
+            .is_none_or(|(i, _, _)| *i != id);
         if self
             .markup
             .edit_tol
@@ -385,6 +401,7 @@ impl Shell {
         {
             self.markup.edit_tol = Some((id, made, TolForm::from_note(note)));
         }
+        let top = ui.cursor().top();
         ui.add_space(4.0);
         ui.label(egui::RichText::new("Tolerance of the dimension picked").weak());
         let Some((_, _, form)) = self.markup.edit_tol.as_mut() else {
@@ -414,6 +431,10 @@ impl Shell {
             )
             .clicked();
         });
+        let drawn = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
+        if picked_now {
+            ui.scroll_to_rect_animation(drawn, None, egui::style::ScrollAnimation::none());
+        }
         if apply {
             let mut args = json!({"annotation": id});
             match form.put(&mut args, true) {
@@ -556,6 +577,10 @@ impl Shell {
         let Some(tool) = self.sheet_tool.clone().filter(|t| is_stack(t)) else {
             return;
         };
+        if crate::drawingnotes::is_tool(&tool) {
+            self.leader_note_finish();
+            return;
+        }
         if self.sheet_clicks.len() < 2 {
             self.status =
                 format!("{tool}: click the origin, then at least one point, then press Enter");
@@ -595,6 +620,10 @@ impl Shell {
 
     /// The buttons that do not take clicks: Auto Centre Marks and the two tables with a window.
     pub fn markup_action(&mut self, name: &str) {
+        if crate::drawingnotes::is_action(name) {
+            self.notes_action(name);
+            return;
+        }
         if !self.drawing_in_front() {
             self.status = format!("{name}: it works on a drawing");
             return;
@@ -745,7 +774,12 @@ impl Shell {
     }
 
     /// The outline of the view being dragged, where it would land.
-    pub fn view_drag_paint(&self, painter: &egui::Painter, at: &dyn Fn(V2) -> Pos2) {
+    pub fn view_drag_paint(
+        &self,
+        painter: &egui::Painter,
+        at: &dyn Fn(V2) -> Pos2,
+        accent: Color32,
+    ) {
         let Some(d) = &self.markup.view_drag else {
             return;
         };
@@ -757,13 +791,18 @@ impl Shell {
             at([m[0] - d.size[0] / 2.0, m[1] - d.size[1] / 2.0]),
             at([m[0] + d.size[0] / 2.0, m[1] + d.size[1] / 2.0]),
         );
-        let blue = Color32::from_rgb(40, 100, 200);
+        let blue = accent;
         painter.rect_filled(r, 0.0, blue.gamma_multiply(0.15));
         painter.rect_stroke(r, 0.0, Stroke::new(1.5, blue), egui::StrokeKind::Middle);
     }
 
     /// The outline of the table being dragged, where it would land.
-    pub fn table_drag_paint(&mut self, painter: &egui::Painter, at: &dyn Fn(V2) -> Pos2) {
+    pub fn table_drag_paint(
+        &mut self,
+        painter: &egui::Painter,
+        at: &dyn Fn(V2) -> Pos2,
+        accent: Color32,
+    ) {
         let Some(d) = &self.markup.drag else {
             self.markup.shown = None;
             return;
@@ -777,7 +816,7 @@ impl Shell {
         ];
         self.markup.shown = Some(b);
         let r = Rect::from_two_pos(at([b[0], b[1]]), at([b[2], b[3]]));
-        let blue = Color32::from_rgb(40, 100, 200);
+        let blue = accent;
         painter.rect_filled(r, 0.0, blue.gamma_multiply(0.15));
         painter.rect_stroke(r, 0.0, Stroke::new(1.5, blue), egui::StrokeKind::Middle);
     }
@@ -789,6 +828,9 @@ impl Shell {
         let open = self.markup.window_open();
         self.markup.revision = None;
         self.markup.custom = None;
+        self.markup.notes.note = None;
+        self.markup.notes.table = None;
+        self.markup.notes.edit = None;
         open
     }
 
@@ -797,6 +839,7 @@ impl Shell {
         self.revision_ui(ctx);
         self.custom_ui(ctx);
         self.symbols_ui(ctx);
+        self.notes_ui(ctx);
     }
 
     fn revision_ui(&mut self, ctx: &egui::Context) {
@@ -1035,6 +1078,7 @@ pub fn prompt(tool: &str, done: usize) -> &'static str {
             "Click each point to dimension, then press Enter (Escape starts again)"
         }
         ("Hole Table", _) => "Hole Table: click where the table goes on the sheet",
+        (t, d) if crate::drawingnotes::is_tool(t) => crate::drawingnotes::prompt(d),
         (t, _) if crate::drawingsymbols::is_tool(t) => crate::drawingsymbols::prompt(t),
         _ => "Click on a view",
     }

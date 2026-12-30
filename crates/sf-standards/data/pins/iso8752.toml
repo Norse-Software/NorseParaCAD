@@ -1,0 +1,47 @@
+# Slotted spring pin, heavy duty: d is the nominal diameter (the hole it is driven into),
+# s the wall. It is drawn as a tube of d with a slot as wide as the wall; the larger
+# diameter before fitting and the chamfers are left out. The lengths are the usual range,
+# not checked against the standard.
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
+id = "iso8752"
+name = "Spring pin, slotted, heavy duty"
+standard = "ISO 8752"
+group = "Pins"
+lengths = "series"
+length_series = "pin_lengths"
+aliases = ["DIN 1481", "roll pin", "slotted spring pin", "tension pin"]
+
+columns = [
+  { name = "d", unit = "mm", what = "nominal diameter" },
+  { name = "s", unit = "mm", what = "wall thickness" },
+  { name = "l_min", unit = "mm", what = "shortest nominal length" },
+  { name = "l_max", unit = "mm", what = "longest nominal length" },
+]
+
+rows = [
+  { size = "1", d = 1.0, s = 0.2, l_min = 4.0, l_max = 20.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "1.5", d = 1.5, s = 0.3, l_min = 4.0, l_max = 20.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "2", d = 2.0, s = 0.4, l_min = 4.0, l_max = 30.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "2.5", d = 2.5, s = 0.5, l_min = 4.0, l_max = 30.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "3", d = 3.0, s = 0.6, l_min = 4.0, l_max = 40.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "4", d = 4.0, s = 0.8, l_min = 4.0, l_max = 50.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "5", d = 5.0, s = 1.0, l_min = 5.0, l_max = 80.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "6", d = 6.0, s = 1.2, l_min = 10.0, l_max = 100.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "8", d = 8.0, s = 1.5, l_min = 10.0, l_max = 120.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "10", d = 10.0, s = 2.0, l_min = 10.0, l_max = 160.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "12", d = 12.0, s = 2.5, l_min = 10.0, l_max = 180.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "13", d = 13.0, s = 2.5, l_min = 10.0, l_max = 180.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "14", d = 14.0, s = 3.0, l_min = 10.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "16", d = 16.0, s = 3.0, l_min = 10.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "18", d = 18.0, s = 3.5, l_min = 10.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "20", d = 20.0, s = 4.0, l_min = 10.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "25", d = 25.0, s = 5.0, l_min = 14.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "30", d = 30.0, s = 6.0, l_min = 14.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "35", d = 35.0, s = 7.0, l_min = 20.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "40", d = 40.0, s = 7.5, l_min = 20.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "45", d = 45.0, s = 8.5, l_min = 20.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+  { size = "50", d = 50.0, s = 9.5, l_min = 20.0, l_max = 200.0, source = ["iso8752"], licence = "facts", verified = "unverified" },
+]

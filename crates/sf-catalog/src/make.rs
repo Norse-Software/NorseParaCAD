@@ -7,9 +7,17 @@
 //! washer (all of it above). A hexagon has two of its corners on the X axis, so it is as wide as
 //! across the corners along X and across the flats along Y.
 //!
+//! A set screw has its top at z = 0 and goes down to z = -length; threaded rod stands on z = 0 and
+//! goes up to z = length; a stud has its metal end below z = 0 (down to z = -bm) and its nut end
+//! above, up to z = length.
+//!
 //! What is left out: the chamfers and washer faces of heads and nuts, the reduced shank of a
-//! partial thread, the cone at the bottom of a hexagon socket. The tip of a bolt or screw has a
-//! 45 degree chamfer one pitch long.
+//! partial thread, the cone at the bottom of a hexagon socket, the insert of a prevailing torque
+//! nut, the cone of a flange, the chamfer of a chamfered washer and the twist of a spring washer.
+//! The tip of a bolt or screw has a 45 degree chamfer one pitch long (both ends of a stud or rod);
+//! the point of a set screw is a 45 degree chamfer down to its point diameter, and a cup point has
+//! a shallow cone cut into it (90 degrees, a quarter of the point diameter deep). A button head
+//! is a spherical cap of the head's diameter and height; a pan head is drawn as a cheese head.
 //!
 //! The other standard parts (pins, bearings, rings, keys, O-rings, profiles) are built in
 //! `make_parts`.
@@ -71,6 +79,10 @@ pub(crate) struct MakeInput {
     /// The part's title. `ISO 4017 M8x30`, `ISO 15 6204`, `IPE 100 x 1000` and the like when
     /// left out.
     name: Option<String>,
+    /// For a bolt, screw or stud: the property class of ISO 898-1 it is made in (`8.8`, `10.9`),
+    /// one of the `property_classes` catalog.list gives for the kind. Kept in the part's
+    /// properties (`Property class`) for parts lists; the shape does not change.
+    property_class: Option<String>,
     /// Save the part to this file in the project folder (`.sforge` is added when the name has no
     /// extension), so it can be placed in an assembly. Not saved when left out.
     path: Option<String>,
@@ -242,6 +254,37 @@ impl Builder {
     }
 }
 
+/// The hole of a nut on the XY plane, through it: threaded (noted or cut), or a plain hole of the
+/// tap drill when the thread is left out.
+fn nut_hole(
+    b: &Builder,
+    s: &mut Session,
+    size: &str,
+    d: f64,
+    mode: ThreadMode,
+) -> Result<(), CommandError> {
+    let hole = b.call(
+        s,
+        "sketch.new",
+        json!({"plane": "XY", "name": "Hole sketch"}),
+    )?;
+    let hs = hole["sketch"].as_i64().unwrap_or(0);
+    b.call(
+        s,
+        "sketch.add_circle",
+        json!({"sketch": hs, "center": [0.0, 0.0], "radius": d / 4.0}),
+    )?;
+    let args = match mode {
+        ThreadMode::None => {
+            let drill = sf_standards::Thread::find(size).map_or(d, |t| t.tap_drill);
+            json!({"name": "Hole", "sketch_id": hs, "diameter": num(drill)})
+        }
+        _ => json!({"name": "Threaded hole", "sketch_id": hs, "standard": size,
+                    "purpose": "tapped", "modelled": mode == ThreadMode::Modelled}),
+    };
+    b.call(s, "feature.add_hole", args).map(|_| ())
+}
+
 fn need(v: Option<f64>, what: &str, k: &FastenerKind) -> Result<f64, CommandError> {
     v.ok_or_else(|| {
         CommandError::new(
@@ -310,7 +353,7 @@ fn build(
             b.call(
                 s,
                 "feature.add_workplane",
-                json!({"name": "Head top", "base": "XY", "offset": "head_height"}),
+                json!({"name": "Head top", "base": "XY", "offset": "head_height", "internal": true}),
             )?;
             let sk = b.hexagon(s, "Head top", "Socket sketch", "socket_size", s_)?;
             b.call(
@@ -359,7 +402,7 @@ fn build(
             b.tip_chamfer(s, d, -l)?;
             b.shank_thread(s, size, d, "", mode)?;
         }
-        "iso4032" | "iso4035" => {
+        "iso4032" | "iso4033" | "iso4035" | "iso7040" => {
             let s_ = need(dims.s, "s", k)?;
             let m = need(dims.m, "m", k)?;
             b.param(s, "across_flats", s_, &format!("s, {std}"))?;
@@ -370,28 +413,9 @@ fn build(
                 "feature.add_extrude",
                 json!({"name": "Nut", "sketch_id": sk, "distance": "nut_height"}),
             )?;
-            let hole = b.call(
-                s,
-                "sketch.new",
-                json!({"plane": "XY", "name": "Hole sketch"}),
-            )?;
-            let hs = hole["sketch"].as_i64().unwrap_or(0);
-            b.call(
-                s,
-                "sketch.add_circle",
-                json!({"sketch": hs, "center": [0.0, 0.0], "radius": d / 4.0}),
-            )?;
-            let args = match mode {
-                ThreadMode::None => {
-                    let drill = sf_standards::Thread::find(size).map_or(d, |t| t.tap_drill);
-                    json!({"name": "Hole", "sketch_id": hs, "diameter": num(drill)})
-                }
-                _ => json!({"name": "Threaded hole", "sketch_id": hs, "standard": size,
-                            "purpose": "tapped", "modelled": mode == ThreadMode::Modelled}),
-            };
-            b.call(s, "feature.add_hole", args)?;
+            nut_hole(b, s, size, d, mode)?;
         }
-        "iso7089" => {
+        "iso7089" | "iso7090" | "iso7091" | "iso7092" | "iso7093-1" | "iso7094" => {
             let d1 = need(dims.d1, "d1", k)?;
             let d2 = need(dims.d2, "d2", k)?;
             let h = need(dims.h, "h", k)?;
@@ -406,6 +430,225 @@ fn build(
                 "thickness + 2",
                 "-1",
                 "cut",
+            )?;
+        }
+        "din976-1" => {
+            b.param(s, "diameter", d, &format!("thread {size}"))?;
+            b.param(s, "length", l, "length of the rod")?;
+            b.param(s, "tip_chamfer", dims.pitch, "one pitch, at both ends")?;
+            b.cylinder(s, "Rod", "diameter / 2", "length", "0", "join")?;
+            b.tip_chamfer(s, d, 0.0)?;
+            b.tip_chamfer(s, d, l)?;
+            b.shank_thread(s, size, d, "", mode)?;
+        }
+        "din938" | "din835" => {
+            let bm = need(dims.bm, "bm", k)?;
+            b.param(s, "diameter", d, &format!("thread {size}"))?;
+            b.param(s, "length", l, "nominal length, above the metal end")?;
+            b.param(s, "metal_end", bm, &format!("bm, {std}"))?;
+            b.param(s, "tip_chamfer", dims.pitch, "one pitch, at both ends")?;
+            let tl = fasteners::thread_length(k.id, size, l).unwrap_or(l);
+            b.param(s, "thread_length", tl, &format!("b of the nut end, {std}"))?;
+            b.cylinder(
+                s,
+                "Stud",
+                "diameter / 2",
+                "metal_end + length",
+                "-metal_end",
+                "join",
+            )?;
+            b.tip_chamfer(s, d, -bm)?;
+            b.tip_chamfer(s, d, l)?;
+            if mode != ThreadMode::None {
+                let face = json!({"where": {"type": "cylinder", "radius": d / 2.0}});
+                b.call(
+                    s,
+                    "feature.add_thread",
+                    json!({"name": "Metal end thread", "face": face, "standard": size,
+                           "length": "metal_end - tip_chamfer",
+                           "modelled": mode == ThreadMode::Modelled}),
+                )?;
+                b.call(
+                    s,
+                    "feature.add_thread",
+                    json!({"name": "Nut end thread", "face": face, "standard": size,
+                           "length": "thread_length - tip_chamfer", "from_top": true,
+                           "modelled": mode == ThreadMode::Modelled}),
+                )?;
+            }
+        }
+        "iso7380-1" => {
+            let dk = need(dims.dk, "dk", k)?;
+            let k_ = need(dims.k, "k", k)?;
+            let s_ = need(dims.s, "s", k)?;
+            let t = need(dims.t, "t", k)?;
+            b.param(s, "diameter", d, &format!("thread {size}"))?;
+            b.param(s, "length", l, "nominal length, under the head")?;
+            b.param(s, "head_diameter", dk, &format!("dk, {std}"))?;
+            b.param(s, "head_height", k_, &format!("k, {std}"))?;
+            b.param(s, "socket_size", s_, &format!("s, {std}"))?;
+            b.param(s, "socket_depth", t, &format!("t, {std}"))?;
+            b.param(s, "tip_chamfer", dims.pitch, "one pitch")?;
+            b.call(
+                s,
+                "param.set",
+                json!({"name": "dome_radius",
+                       "expression": "(head_diameter * head_diameter / 4 + head_height * head_height) / (2 * head_height)",
+                       "unit": "mm", "comment": "drawn: the sphere through the rim and the top of the head"}),
+            )?;
+            b.call(
+                s,
+                "feature.add_primitive",
+                json!({"name": "Head", "kind": "sphere", "a": "dome_radius",
+                       "origin": [0, 0, "head_height - dome_radius"], "operation": "join"}),
+            )?;
+            b.call(
+                s,
+                "feature.add_primitive",
+                json!({"name": "Under the head", "kind": "box",
+                       "a": "2 * dome_radius + 2", "b": "2 * dome_radius + 2", "c": "2 * dome_radius + 2",
+                       "origin": ["-dome_radius - 1", "-dome_radius - 1", "-2 * dome_radius - 2"],
+                       "operation": "cut"}),
+            )?;
+            b.cylinder(s, "Shank", "diameter / 2", "length", "-length", "join")?;
+            b.call(
+                s,
+                "feature.add_workplane",
+                json!({"name": "Head top", "base": "XY", "offset": "head_height", "internal": true}),
+            )?;
+            let sk = b.hexagon(s, "Head top", "Socket sketch", "socket_size", s_)?;
+            b.call(
+                s,
+                "feature.add_extrude",
+                json!({"name": "Socket", "sketch_id": sk, "distance": "socket_depth",
+                       "operation": "cut", "reversed": true}),
+            )?;
+            b.tip_chamfer(s, d, -l)?;
+            b.shank_thread(s, size, d, "", mode)?;
+        }
+        "iso1207" | "iso1580" => {
+            let dk = need(dims.dk, "dk", k)?;
+            let k_ = need(dims.k, "k", k)?;
+            let n = need(dims.n, "n", k)?;
+            let t = need(dims.t, "t", k)?;
+            b.param(s, "diameter", d, &format!("thread {size}"))?;
+            b.param(s, "length", l, "nominal length, under the head")?;
+            b.param(s, "head_diameter", dk, &format!("dk, {std}"))?;
+            b.param(s, "head_height", k_, &format!("k, {std}"))?;
+            b.param(s, "slot_width", n, &format!("n, {std}"))?;
+            b.param(s, "slot_depth", t, &format!("t, {std}"))?;
+            b.param(s, "tip_chamfer", dims.pitch, "one pitch")?;
+            let tl = fasteners::thread_length(k.id, size, l).unwrap_or(l);
+            b.param(s, "thread_length", tl, &format!("b, {std}"))?;
+            b.cylinder(s, "Head", "head_diameter / 2", "head_height", "0", "join")?;
+            b.cylinder(s, "Shank", "diameter / 2", "length", "-length", "join")?;
+            b.call(
+                s,
+                "feature.add_primitive",
+                json!({"name": "Slot", "kind": "box",
+                       "a": "head_diameter + 2", "b": "slot_width", "c": "slot_depth + 1",
+                       "origin": ["-head_diameter / 2 - 1", "-slot_width / 2", "head_height - slot_depth"],
+                       "operation": "cut"}),
+            )?;
+            b.tip_chamfer(s, d, -l)?;
+            let length = if tl < l {
+                "thread_length - tip_chamfer"
+            } else {
+                ""
+            };
+            b.shank_thread(s, size, d, length, mode)?;
+        }
+        "iso4026" | "iso4029" => {
+            let s_ = need(dims.s, "s", k)?;
+            let t = need(dims.t, "t", k)?;
+            let dp = need(dims.dp, "dp", k)?;
+            b.param(s, "diameter", d, &format!("thread {size}"))?;
+            b.param(s, "length", l, "nominal length, overall")?;
+            b.param(s, "socket_size", s_, &format!("s, {std}"))?;
+            b.param(s, "socket_depth", t, &format!("t, {std}"))?;
+            let what = if k.id == "iso4026" { "dp" } else { "dz" };
+            b.param(s, "point_diameter", dp, &format!("{what}, {std}"))?;
+            b.call(
+                s,
+                "param.set",
+                json!({"name": "tip_chamfer", "expression": "(diameter - point_diameter) / 2",
+                       "unit": "mm", "comment": "45 degrees down to the point"}),
+            )?;
+            b.cylinder(s, "Shank", "diameter / 2", "length", "-length", "join")?;
+            b.tip_chamfer(s, d, -l)?;
+            let sk = b.hexagon(s, "XY", "Socket sketch", "socket_size", s_)?;
+            b.call(
+                s,
+                "feature.add_extrude",
+                json!({"name": "Socket", "sketch_id": sk, "distance": "socket_depth",
+                       "operation": "cut", "reversed": true}),
+            )?;
+            if k.id == "iso4029" {
+                b.call(
+                    s,
+                    "feature.add_primitive",
+                    json!({"name": "Cup", "kind": "cone", "a": "point_diameter / 4", "b": "0",
+                           "c": "point_diameter / 4", "origin": [0, 0, "-length"],
+                           "operation": "cut"}),
+                )?;
+            }
+            b.shank_thread(s, size, d, "", mode)?;
+        }
+        "en1661" => {
+            let s_ = need(dims.s, "s", k)?;
+            let m = need(dims.m, "m", k)?;
+            let dc = need(dims.dc, "dc", k)?;
+            let c = need(dims.c, "c", k)?;
+            b.param(s, "across_flats", s_, &format!("s, {std}"))?;
+            b.param(s, "nut_height", m, &format!("m, {std}"))?;
+            b.param(s, "flange_diameter", dc, &format!("dc, {std}"))?;
+            b.param(s, "flange_thickness", c, &format!("c, {std}"))?;
+            b.cylinder(
+                s,
+                "Flange",
+                "flange_diameter / 2",
+                "flange_thickness",
+                "0",
+                "join",
+            )?;
+            let sk = b.hexagon(s, "XY", "Nut sketch", "across_flats", s_)?;
+            b.call(
+                s,
+                "feature.add_extrude",
+                json!({"name": "Nut", "sketch_id": sk, "distance": "nut_height"}),
+            )?;
+            nut_hole(b, s, size, d, mode)?;
+        }
+        "din127" => {
+            let d1 = need(dims.d1, "d1", k)?;
+            let w = need(dims.b, "b", k)?;
+            let h = need(dims.h, "h", k)?;
+            b.param(s, "inner_diameter", d1, &format!("d1, {std}"))?;
+            b.param(s, "section_width", w, &format!("b, {std}"))?;
+            b.param(s, "thickness", h, &format!("h (s of the section), {std}"))?;
+            b.cylinder(
+                s,
+                "Washer",
+                "inner_diameter / 2 + section_width",
+                "thickness",
+                "0",
+                "join",
+            )?;
+            b.cylinder(
+                s,
+                "Bore",
+                "inner_diameter / 2",
+                "thickness + 2",
+                "-1",
+                "cut",
+            )?;
+            b.call(
+                s,
+                "feature.add_primitive",
+                json!({"name": "Gap", "kind": "box",
+                       "a": "inner_diameter / 2 + section_width + 1", "b": "thickness",
+                       "c": "thickness + 2", "origin": [0, "-thickness / 2", -1],
+                       "operation": "cut"}),
             )?;
         }
         other => {
@@ -450,9 +693,10 @@ pub fn part_title(k: &PartKind, size: &str, length: Option<f64>) -> String {
     }
 }
 
-/// What is made: a fastener with its row, or another part with its row.
+/// What is made: a fastener with its row, or another part with its row. (A fastener's row is
+/// five times the size of a part's: boxed, so a part does not carry the room.)
 enum Made {
-    Fastener(&'static FastenerKind, Dimensions),
+    Fastener(&'static FastenerKind, Box<Dimensions>),
     Part(&'static PartKind, parts::Row),
 }
 
@@ -546,11 +790,11 @@ fn make_generator(
     g: &'static sf_standards::data::Generator,
     i: &MakeInput,
 ) -> CommandResult {
-    if i.size.is_some() || i.length.is_some() {
+    if i.size.is_some() || i.length.is_some() || i.property_class.is_some() {
         return Err(CommandError::new(
             "invalid_input",
             format!(
-                "A {} has no sizes or lengths: give `params`.",
+                "A {} has no sizes, lengths or property classes: give `params`.",
                 g.name.to_lowercase()
             ),
         )
@@ -648,6 +892,20 @@ pub(crate) fn make(s: &mut Session, i: MakeInput) -> CommandResult {
     }
     let size = need_size(kind, i.size.as_deref())?;
     let length = check_length(kind, &size, i.length)?;
+    if let Some(c) = &i.property_class {
+        let classes = kind.property_classes();
+        if !classes.iter().any(|x| x == c) {
+            return Err(CommandError::new(
+                "invalid_input",
+                format!("{} is not made in property class `{c}`.", kind.standard()),
+            )
+            .with_hint(if classes.is_empty() {
+                "Leave `property_class` out: the classes of ISO 898-1 are for bolts, screws and studs.".to_owned()
+            } else {
+                format!("The classes are: {}.", classes.join(", "))
+            }));
+        }
+    }
     let no_row = || {
         CommandError::new(
             "unknown_size",
@@ -655,9 +913,10 @@ pub(crate) fn make(s: &mut Session, i: MakeInput) -> CommandResult {
         )
     };
     let what = match kind {
-        Kind::Fastener(k) => {
-            Made::Fastener(k, fasteners::dimensions(k.id, &size).ok_or_else(no_row)?)
-        }
+        Kind::Fastener(k) => Made::Fastener(
+            k,
+            Box::new(fasteners::dimensions(k.id, &size).ok_or_else(no_row)?),
+        ),
         Kind::Part(k) => Made::Part(k, parts::dimensions(k.id, &size).ok_or_else(no_row)?),
     };
     let auto_title = match &what {
@@ -709,6 +968,9 @@ pub(crate) fn make(s: &mut Session, i: MakeInput) -> CommandResult {
                 json!(format!("{}, {auto_title}", kind.name())),
             );
             p.insert("Catalogue".into(), json!(kind.id()));
+            if let Some(c) = &i.property_class {
+                p.insert("Property class".into(), json!(c));
+            }
             // where its numbers come from, and how far they were checked
             if let Some(prov) = kind.provenance(&size) {
                 p.insert("Source".into(), json!(sf_standards::data::summary(prov)));
@@ -739,6 +1001,7 @@ pub(crate) fn make(s: &mut Session, i: MakeInput) -> CommandResult {
         "title": name,
         "parameters": params["parameters"],
         "bodies": measure["bodies"],
+        "property_class": i.property_class,
     });
     if let Some(prov) = kind.provenance(&size) {
         out["source"] = crate::source_json(prov);

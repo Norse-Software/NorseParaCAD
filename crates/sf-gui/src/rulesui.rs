@@ -3,7 +3,7 @@
 //! document; every button here is a command (`rule.add`, `rule.set`, `script.check`, `rule.run`),
 //! the commands an agent gives.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Map, Value, json};
 
 use crate::shell::Shell;
@@ -383,12 +383,11 @@ impl Shell {
             .show(ctx, |ui| {
                 if !w.may_run {
                     ui.colored_label(
-                        Color32::from_rgb(220, 140, 40),
+                        crate::theme::tokens_of(ui).warning,
                         "These rules came with a file and do not run until you allow them.",
                     );
-                    let b = ui.button("Allow the rules");
-                    b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Allow the rules"));
-                    if b.clicked()
+                    let key = crate::documents::TIP_KEYS[5];
+                    if crate::tips::button(ui, "Allow the rules", None, key, None).clicked()
                         && let Some(l) = &self.live
                     {
                         l.allow_scripts(&w.doc, false);
@@ -433,7 +432,7 @@ impl Shell {
                         };
                         if !row.runs {
                             ui.colored_label(
-                                Color32::from_rgb(220, 140, 40),
+                                crate::theme::tokens_of(ui).warning,
                                 "Written in Python, which this program does not run. Write it again in Rhai.",
                             );
                         }
@@ -451,7 +450,7 @@ impl Shell {
                                 (&mut w.draft.button, "Has a button"),
                             ] {
                                 let on = *flag;
-                                let c = ui.checkbox(flag, label);
+                                let c = crate::theme::paint::checkbox(ui, flag, label);
                                 c.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, label));
                             }
                         });
@@ -498,7 +497,7 @@ impl Shell {
                     });
                 });
                 if !w.note.is_empty() {
-                    let c = if w.note_is_error { Color32::from_rgb(220, 70, 60) } else { ui.visuals().text_color() };
+                    let c = if w.note_is_error { crate::theme::tokens_of(ui).danger } else { ui.visuals().text_color() };
                     ui.colored_label(c, w.note.clone());
                 }
                 if let Some(l) = &self.live
@@ -567,7 +566,7 @@ impl Shell {
                             if *step > 0.0 {
                                 s = s.step_by(*step);
                             }
-                            let r = ui.add(s);
+                            let r = crate::theme::paint::slider(ui, s);
                             r.widget_info(|| {
                                 WidgetInfo::labeled(WidgetType::Slider, true, label.clone())
                             });
@@ -614,7 +613,7 @@ impl Shell {
                     }
                 }
                 if let Some(e) = &f.error {
-                    ui.colored_label(Color32::from_rgb(220, 80, 70), e);
+                    ui.colored_label(crate::theme::tokens_of(ui).danger, e);
                 }
                 ui.horizontal(|ui| {
                     let b = ui.add_enabled(f.error.is_none(), egui::Button::new("OK"));

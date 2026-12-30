@@ -16,6 +16,7 @@ fn flat(w: u32, h: u32) -> Options {
         height: h,
         background: WHITE,
         gradient: false,
+        background_bottom: None,
         supersample: 1,
         label_scale: 1,
     }
@@ -619,6 +620,42 @@ fn the_background_gradient_darkens_downwards_and_flat_stays_flat() {
     assert!(g.pixel(5, 0)[0] > g.pixel(5, 39)[0]);
     let f = render(&scene, &cam, &flat(20, 40)).unwrap();
     assert_eq!(f.pixel(5, 0), f.pixel(5, 39));
+}
+
+#[test]
+fn the_background_can_run_from_a_top_colour_to_a_bottom_one() {
+    let scene = Scene::default();
+    let cam = Camera {
+        eye: [0.0, 0.0, 10.0],
+        target: [0.0; 3],
+        up: [0.0, 1.0, 0.0],
+        projection: Projection::Orthographic,
+        ortho_height: 10.0,
+        near: 1.0,
+        far: 20.0,
+    };
+    let opts = Options {
+        width: 20,
+        height: 41,
+        background: [200, 100, 0],
+        background_bottom: Some([0, 100, 200]),
+        supersample: 1,
+        ..Options::default()
+    };
+    let g = render(&scene, &cam, &opts).unwrap();
+    assert_eq!(g.pixel(5, 0), [200, 100, 0]);
+    assert_eq!(g.pixel(5, 40), [0, 100, 200]);
+    assert_eq!(g.pixel(5, 20), [100, 100, 100]);
+    let f = render(
+        &scene,
+        &cam,
+        &Options {
+            gradient: false,
+            ..opts
+        },
+    )
+    .unwrap();
+    assert_eq!(f.pixel(5, 40), [200, 100, 0]);
 }
 
 #[test]

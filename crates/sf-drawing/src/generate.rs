@@ -6,13 +6,16 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use blake2::Blake2bVar;
 use blake2::digest::{Update, VariableOutput};
 use indexmap::IndexMap;
-use sf_assembly::{Library, key_for, read_document};
+use sf_assembly::leaves::Leaves;
+use sf_assembly::{Library, key_for};
 use sf_kernel::Shape;
 
+use crate::cutparts::{self, SectionParts};
 use crate::hatch_for_material;
 use crate::hlr::{self, V3, cross, unit};
 use crate::model::{
@@ -77,6 +80,10 @@ pub struct DrawingReport {
     pub stale: Vec<String>,
     pub missing: Vec<String>,
     pub errors: Vec<String>,
+    /// What is missing from views that were drawn all the same, each with the view's name.
+    pub warnings: Vec<String>,
+    /// What came or went on a list made from the model: the holes of a hole table.
+    pub changed: Vec<String>,
 }
 
 impl DrawingReport {
@@ -93,12 +100,18 @@ impl DrawingReport {
                 self.stale.len()
             );
         }
+        if let Some(first) = self.warnings.first() {
+            return match self.warnings.len() {
+                1 => first.clone(),
+                n => format!("{first} (and {} more)", n - 1),
+            };
+        }
         let mut bits = Vec::new();
         if self.generated > 0 {
             bits.push(format!("{} view(s) generated", self.generated));
         }
         if self.cached > 0 {
-            bits.push(format!("{} from cache", self.cached));
+            bits.push(format!("{} unchanged", self.cached));
         }
         if bits.is_empty() {
             "Empty drawing - place a base view".to_owned()
@@ -316,6 +329,10 @@ fn resolved_from(doc: &Drawing, sheet: &Sheet, view: &View, seen: &mut Vec<i64>)
 
 // ------------------------------------------------------------------ properties of a model
 
+/// A key put on the copy of a document that is read for the title block, never saved: words to
+/// print in place of the mass.
+pub(crate) const MASS_NOTE: &str = "mass_note";
+
 /// What a title block can ask of a model, whether part or assembly.
 pub fn model_properties(
     path: &Path,
@@ -339,7 +356,17 @@ pub fn model_properties(
         out.insert(k.to_owned(), v.to_owned());
     }
     let mut density = 1.0;
+    // words in place of a mass that nobody can know (a part with no material prints none)
+    let mut no_mass: Option<String> = None;
     if let Some(doc) = document {
+        if doc.kind == sf_core::model::DocKind::Part
+            && !sf_part::commands::mass_cmd::has_material(&doc.model)
+        {
+            no_mass = Some("no material".to_owned());
+        }
+        if let Some(note) = doc.model.get(MASS_NOTE).and_then(serde_json::Value::as_str) {
+            no_mass = Some(note.to_owned());
+        }
         let value = serde_json::Value::Object(doc.model.clone());
         // what somebody typed into the part's own properties wins over the file name
         if let Some(held) = doc
@@ -371,8 +398,7 @@ pub fn model_properties(
             "Model.Units".into(),
             if units.is_empty() { "mm".into() } else { units },
         );
-        let d = sf_assembly::reading::float(&value, "density", 1.0);
-        density = if d == 0.0 { 1.0 } else { d };
+        density = sf_assembly::reading::float(&value, "density", 1.0).max(0.0);
         let scope = sf_assembly::scope_of(&doc.model);
         if let Some(n) = scope.get("part_number") {
             out.insert("Model.PartNumber".into(), g(*n));
@@ -387,9 +413,42 @@ pub fn model_properties(
         );
         out.insert(
             "Model.Mass".into(),
-            format!("{:.1} g", p.volume / 1000.0 * density),
+            no_mass
+                .clone()
+                .unwrap_or_else(|| format!("{:.1} g", p.volume / 1000.0 * density)),
         );
         out.insert("Model.Area".into(), format!("{:.1} cm2", p.area / 100.0));
+    }
+    // the document's own properties worked out (types, units, expressions over parameters and
+    // the model's mass, volume and area): `Model.<name>`
+    if let Some(doc) = document {
+        let measured = shape.and_then(|s| s.properties().ok());
+        let props = sf_core::properties::Properties::of_document(doc).with_measures(
+            sf_core::properties::Measures {
+                // mm³ x g/cm³ / 1e6 = kg
+                mass_kg: measured
+                    .as_ref()
+                    .filter(|_| no_mass.is_none())
+                    .map(|p| p.volume * density / 1e6),
+                volume_mm3: measured.as_ref().map(|p| p.volume),
+                area_mm2: measured.as_ref().map(|p| p.area),
+            },
+        );
+        for (k, v) in props.texts() {
+            if v.is_empty() {
+                continue;
+            }
+            // (a parameter `part_number` still wins over the property, as above)
+            if k == "PartNumber" && sf_assembly::scope_of(&doc.model).contains_key("part_number") {
+                continue;
+            }
+            let key = if k == "Title" {
+                "Model.Name".to_owned()
+            } else {
+                format!("Model.{k}")
+            };
+            out.insert(key, v);
+        }
     }
     out
 }
@@ -559,6 +618,17 @@ pub(crate) struct Loaded {
 #[derive(Default)]
 pub struct Generator {
     pub library: Library,
+    /// The cosmetic threads of each part file (and variant), with the hash of the file they were
+    /// read from.
+    threads: HashMap<(PathBuf, Option<String>), (String, Vec<sf_part::cosmetic::CosmeticThread>)>,
+    /// The parts of the assemblies cut open in this rebuild, by the view that shows the model.
+    leaves: HashMap<i64, Rc<Leaves>>,
+    /// Whether notes that are tied to nothing are to be tied to what they stand on.
+    pub(crate) adopt: bool,
+    /// The last body notes were tied to, with its round edges and faces.
+    pub(crate) seen: Option<(Shape, Rc<crate::pins::Marks>)>,
+    /// What the flat patterns drawn in this rebuild leave out, by the view that shows the model.
+    flat_notes: HashMap<i64, Vec<String>>,
 }
 
 pub(crate) type Models = HashMap<i64, Loaded>;
@@ -605,6 +675,9 @@ impl Generator {
     ) -> DrawingReport {
         let mut report = DrawingReport::default();
         let mut models: HashMap<i64, Loaded> = HashMap::new();
+        self.leaves.clear();
+        let mut follow = crate::follow::Follow::start(doc, state, force);
+        self.flat_notes.clear();
         let sheets: Vec<i64> = doc.sheets.iter().map(|s| s.id).collect();
         for sid in sheets {
             // a broken-out section stands over its parent, wherever the parent is moved to
@@ -622,10 +695,26 @@ impl Generator {
                 Self::in_order(sheet).iter().map(|v| v.id).collect()
             };
             for vid in order {
+                // (a cut line and a detail's circle go with the model before their view is drawn)
+                self.place_on_parent(doc, sid, vid, state, &models, &mut follow, base);
+                let drawn = report.generated;
                 self.one(doc, sid, vid, base, state, &mut models, &mut report, force);
+                if report.generated > drawn {
+                    follow.fresh.insert(vid);
+                }
             }
-            self.reanchor(doc, sid, state, &models, &mut report);
+            self.reanchor(doc, sid, state, &models, &mut report, &mut follow, base);
             self.recount(doc, sid, state, &models, base);
+        }
+        self.remember_models(doc, &follow);
+        for sheet in &doc.sheets {
+            for v in &sheet.views {
+                if let Some(p) = state.get(&v.id).and_then(|s| s.projection.as_ref()) {
+                    report
+                        .warnings
+                        .extend(p.warnings.iter().map(|w| format!("{}: {w}", v.label())));
+                }
+            }
         }
         report.ok = report.missing.is_empty() && report.errors.is_empty();
         report
@@ -702,13 +791,26 @@ impl Generator {
         }
 
         let exploded = origin.fx().exploded;
+        let variant = origin.variant();
         let loaded = models.entry(origin.id).or_insert_with(|| Loaded {
             shape: match &exploded {
-                Some((name, t)) => crate::fx::exploded_parts(&mut self.library, &path, name, *t)
-                    .map(|parts| Some(crate::fx::exploded_shape(&parts))),
-                None => self.library.shape(&path, 0).map_err(|e| e.0),
+                Some((name, t)) => {
+                    crate::fx::exploded_parts(&mut self.library, &path, variant, name, *t)
+                        .map(|parts| Some(crate::fx::exploded_shape(&parts)))
+                }
+                // a sheet-metal part drawn flat: the blank of its flat pattern
+                None if crate::flatview::is_flat(&origin) => {
+                    crate::flatview::flat_shape_noted(&path, variant).map(|(s, notes)| {
+                        self.flat_notes.insert(origin.id, notes);
+                        Some(s)
+                    })
+                }
+                None => self
+                    .library
+                    .shape_posed(&path, 0, &serde_json::Map::new(), variant)
+                    .map_err(|e| e.0),
             },
-            document: read_document(&path).ok(),
+            document: sf_assembly::variants::read_variant(&path, variant).ok(),
             path: path.clone(),
         });
         let shape = match &loaded.shape {
@@ -740,14 +842,61 @@ impl Generator {
                         matches!(v.kind.as_str(), BASE | PROJECTED | AUXILIARY)
                     }) =>
             {
-                crate::fx::exploded_trails(&mut self.library, &path, name).unwrap_or_default()
+                crate::fx::exploded_trails(&mut self.library, &path, variant, name)
+                    .unwrap_or_default()
             }
             _ => Vec::new(),
+        };
+        // (a picture of one assembly step draws the trail of that step only)
+        let steps = crate::flatview::keep_trails(&origin, steps);
+        // the threads the part notes but does not cut, drawn the usual way (not in an exploded view)
+        let threads = if exploded.is_none() && !crate::flatview::is_flat(&origin) {
+            let key = (path.clone(), variant.map(str::to_owned));
+            match self.threads.get(&key) {
+                Some((known, t)) if *known == stamp => t.clone(),
+                _ => {
+                    let t = crate::threads::of_part(&path, loaded.document.as_ref());
+                    self.threads.insert(key, (stamp.clone(), t.clone()));
+                    t
+                }
+            }
+        } else {
+            Vec::new()
+        };
+        // a section cuts an assembly part by part
+        let is_assembly = loaded
+            .document
+            .as_ref()
+            .is_some_and(|d| d.kind == sf_core::model::DocKind::Assembly);
+        let cuts = doc
+            .sheet(sid)
+            .and_then(|s| s.view(vid))
+            .is_some_and(|v| matches!(v.kind.as_str(), SECTION | BROKEN_OUT));
+        let leaves = if cuts && is_assembly {
+            match self.leaves_of(origin.id, &path, variant, exploded.as_ref()) {
+                Ok(l) => Some(l),
+                Err(e) => {
+                    fail(state, e.clone());
+                    report.errors.push(format!("{label}: {e}"));
+                    return;
+                }
+            }
+        } else {
+            None
         };
         let result = {
             let sheet = doc.sheet(sid).expect("listed");
             let view = sheet.view(vid).expect("listed");
-            self.project(doc, sheet, view, &shape, state, &steps)
+            self.project(
+                doc,
+                sheet,
+                view,
+                &shape,
+                state,
+                &steps,
+                &threads,
+                leaves.as_deref(),
+            )
         };
         let mut projection = match result {
             Ok(p) => p,
@@ -762,6 +911,9 @@ impl Generator {
             fail(state, e.clone());
             report.errors.push(format!("{label}: {e}"));
             return;
+        }
+        if cuts && !projection.cut_of.is_empty() {
+            Self::hatch_apart(doc, sid, vid, &path, base, &mut projection);
         }
         // a break and a crop change the lines once, here, so every output has them changed
         let fx = doc
@@ -807,6 +959,10 @@ impl Generator {
                 }
             };
         }
+        // a flat pattern says what it leaves out
+        if let Some(notes) = self.flat_notes.get(&origin.id) {
+            projection.warnings.extend(notes.iter().cloned());
+        }
         state.entry(vid).or_default().projection = Some(projection);
         if portable != key {
             doc.hashes.shift_remove(&portable);
@@ -815,6 +971,64 @@ impl Generator {
         report.generated += 1;
     }
 
+    /// The parts of an assembly, looked up once in a rebuild.
+    fn leaves_of(
+        &mut self,
+        origin: i64,
+        path: &Path,
+        variant: Option<&str>,
+        exploded: Option<&(String, f64)>,
+    ) -> Result<Rc<Leaves>, String> {
+        if let Some(l) = self.leaves.get(&origin) {
+            return Ok(Rc::clone(l));
+        }
+        let l = Rc::new(match exploded {
+            Some((name, t)) => {
+                crate::fx::exploded_leaves(&mut self.library, path, variant, name, *t)?
+            }
+            None => sf_assembly::leaves::of_file(&mut self.library, path, variant)?,
+        });
+        self.leaves.insert(origin, Rc::clone(&l));
+        Ok(l)
+    }
+
+    /// Give the cut parts of a view their hatches, and keep on the view which has which.
+    fn hatch_apart(
+        doc: &mut Drawing,
+        sid: i64,
+        vid: i64,
+        path: &Path,
+        base: &Path,
+        projection: &mut Projection,
+    ) {
+        let mut elsewhere: IndexMap<String, usize> = IndexMap::new();
+        for sheet in &doc.sheets {
+            for v in sheet.views.iter().filter(|v| v.id != vid) {
+                let same = doc.view_model(sheet, v).is_some_and(|m| {
+                    let p = Path::new(&m.reference.path);
+                    p == path || m.reference.resolve(base).as_deref() == Some(path)
+                });
+                if same {
+                    for (k, n) in SectionParts::of(v).slots {
+                        elsewhere.entry(k).or_insert(n);
+                    }
+                }
+            }
+        }
+        let Some(view) = doc
+            .sheets
+            .iter_mut()
+            .find(|s| s.id == sid)
+            .and_then(|s| s.views.iter_mut().find(|v| v.id == vid))
+        else {
+            return;
+        };
+        let mut rules = SectionParts::of(view);
+        cutparts::give_hatches(projection, &mut rules.slots, &elsewhere);
+        rules.put_on(view);
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn project(
         &mut self,
         doc: &Drawing,
@@ -823,6 +1037,8 @@ impl Generator {
         shape: &Shape,
         state: &State,
         steps: &[(V3, V3, usize)],
+        threads: &[sf_part::cosmetic::CosmeticThread],
+        leaves: Option<&Leaves>,
     ) -> Result<Projection, ViewError> {
         let hidden = doc.view_display(sheet, view) == WITH_HIDDEN;
         let scale = doc.view_scale(sheet, view);
@@ -849,14 +1065,56 @@ impl Generator {
                 // the radius is reused: the edge angle, in degrees
                 auxiliary_orientation(pd, pu, view.radius)
             }
-            SECTION => return self.section(doc, sheet, view, parent()?, shape, hidden, scale),
+            SECTION => {
+                return self.section(
+                    doc,
+                    sheet,
+                    view,
+                    parent()?,
+                    shape,
+                    hidden,
+                    scale,
+                    threads,
+                    leaves,
+                    state,
+                );
+            }
             DETAIL => return self.detail(doc, sheet, view, parent()?, scale, state),
             BROKEN_OUT => {
-                return self.broken_out(doc, sheet, view, parent()?, shape, hidden, scale, state);
+                return self.broken_out(
+                    doc,
+                    sheet,
+                    view,
+                    parent()?,
+                    shape,
+                    hidden,
+                    scale,
+                    state,
+                    leaves,
+                );
             }
             _ => orientation_of(view),
         };
-        let mut projection = hlr::project(Some(shape), direction, up, hidden, false, &[]);
+        let mut projection = hlr::project(
+            Some(shape),
+            direction,
+            up,
+            hidden,
+            crate::viewstyle::wants_tangents(view),
+            &[],
+        );
+        if projection.ok() && !threads.is_empty() {
+            let extra = crate::threads::lines(
+                threads,
+                direction,
+                up,
+                projection.centre,
+                hidden,
+                None,
+                &projection.lines,
+            );
+            projection.lines.extend(extra);
+        }
         if projection.ok() && view.fx().shaded {
             projection.shade = crate::fx::shade_faces(shape, direction, up, projection.centre);
         }
@@ -874,6 +1132,35 @@ impl Generator {
         Ok(scaled(projection, scale))
     }
 
+    /// An assembly cut open part by part, and looked at. `plane` is a point on it and its normal,
+    /// `look` the direction and up of the view; `nothing` is what to say when nothing is left.
+    fn cut_apart(
+        leaves: &Leaves,
+        plane: (V3, V3),
+        look: (V3, V3),
+        view: &View,
+        show_hidden: bool,
+        tangents: bool,
+        nothing: &str,
+    ) -> Result<Projection, ViewError> {
+        let cut = cutparts::cut(
+            leaves,
+            plane.0,
+            plane.1,
+            &SectionParts::of(view),
+            view.hatch,
+        );
+        if cut.shapes.is_empty() {
+            // (what could not be cut is why there is nothing)
+            return Err(cut
+                .warnings
+                .first()
+                .cloned()
+                .unwrap_or_else(|| nothing.into()));
+        }
+        Ok(cutparts::look(cut, look.0, look.1, show_hidden, tangents))
+    }
+
     /// Cut the model on the line drawn across the parent, and look at it. The cut line is in the
     /// parent's own paper millimetres, so it has to be lifted back into the model.
     #[allow(clippy::too_many_arguments)]
@@ -886,6 +1173,9 @@ impl Generator {
         shape: &Shape,
         show_hidden: bool,
         scale: f64,
+        threads: &[sf_part::cosmetic::CosmeticThread],
+        leaves: Option<&Leaves>,
+        state: &State,
     ) -> Result<Projection, ViewError> {
         if view.cut.len() < 4 {
             return Err("it has no cut line".into());
@@ -898,16 +1188,47 @@ impl Generator {
         } else {
             parent_scale
         };
-        let [x1, y1, x2, y2] = [
-            view.cut[0] / k,
-            view.cut[1] / k,
-            view.cut[2] / k,
-            view.cut[3] / k,
+        // (a break in the parent moves its lines together: the cut line is on the drawn ones)
+        let ends = [
+            crate::fx::unbroken(parent, (view.cut[0], view.cut[1])),
+            crate::fx::unbroken(parent, (view.cut[2], view.cut[3])),
         ];
-        let mid = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
+        let mid = (
+            (ends[0].0 + ends[1].0) / 2.0 / k,
+            (ends[0].1 + ends[1].1) / 2.0 / k,
+        );
         let (normal, direction, up) = section_looking(pd, pu, &view.cut);
-        let centre = shape.centre().unwrap_or([0.0; 3]);
-        let point: V3 = std::array::from_fn(|i| right[i] * mid.0 + pu[i] * mid.1 + centre[i]);
+        // The parent's paper has its origin where its lines were centred, so that is where the cut
+        // line is measured from. (The middle of the model's surface, which stood in for it, is
+        // another place in a model that is not the same all round, and the cut went beside the
+        // line drawn for it.)
+        let centred = (parent.kind != DETAIL)
+            .then(|| state.get(&parent.id).and_then(|s| s.projection.as_ref()))
+            .flatten()
+            .map(|p| p.centre);
+        let point: V3 = match centred {
+            Some(c) => {
+                let frame = hlr::camera(pd, pu);
+                std::array::from_fn(|i| frame.x[i] * (mid.0 + c.0) + frame.y[i] * (mid.1 + c.1))
+            }
+            None => {
+                let centre = shape.centre().unwrap_or([0.0; 3]);
+                std::array::from_fn(|i| right[i] * mid.0 + pu[i] * mid.1 + centre[i])
+            }
+        };
+        let tangents = crate::viewstyle::wants_tangents(view);
+        if let Some(leaves) = leaves {
+            let p = Self::cut_apart(
+                leaves,
+                (point, normal),
+                (direction, up),
+                view,
+                show_hidden,
+                tangents,
+                "the cut line does not pass through the model",
+            )?;
+            return Ok(scaled(p, scale));
+        }
 
         let Some(cut) = hlr::cut_behind(shape, point, normal) else {
             return Err("the cut line does not pass through the model".into());
@@ -918,10 +1239,20 @@ impl Generator {
         } else {
             vec![]
         };
-        Ok(scaled(
-            hlr::project(Some(&cut), direction, up, show_hidden, false, &faces),
-            scale,
-        ))
+        let mut projection = hlr::project(Some(&cut), direction, up, show_hidden, tangents, &faces);
+        if projection.ok() && !threads.is_empty() {
+            let extra = crate::threads::lines(
+                threads,
+                direction,
+                up,
+                projection.centre,
+                show_hidden,
+                Some((point, normal)),
+                &projection.lines,
+            );
+            projection.lines.extend(extra);
+        }
+        Ok(scaled(projection, scale))
     }
 
     /// A local section: cut the model on a plane parallel to the paper, look at what is behind
@@ -938,6 +1269,7 @@ impl Generator {
         show_hidden: bool,
         scale: f64,
         state: &State,
+        leaves: Option<&Leaves>,
     ) -> Result<Projection, ViewError> {
         let fx = view.fx();
         if fx.boundary.len() < 3 {
@@ -972,15 +1304,30 @@ impl Generator {
             ));
         }
         let point: V3 = frame.out.map(|c| c * (front - depth));
-        let Some(cut) = hlr::cut_behind(shape, point, frame.out) else {
-            return Err("the cutting plane does not pass through the model".into());
+        let tangents = crate::viewstyle::wants_tangents(view);
+        let nothing = "the cutting plane does not pass through the model";
+        let projection = match leaves {
+            Some(leaves) => Self::cut_apart(
+                leaves,
+                (point, frame.out),
+                (pd, pu),
+                view,
+                show_hidden,
+                tangents,
+                nothing,
+            )?,
+            None => {
+                let Some(cut) = hlr::cut_behind(shape, point, frame.out) else {
+                    return Err(nothing.into());
+                };
+                let faces = if view.hatch {
+                    hlr::cut_faces(&cut, point, frame.out, 1e-4)
+                } else {
+                    vec![]
+                };
+                hlr::project(Some(&cut), pd, pu, show_hidden, tangents, &faces)
+            }
         };
-        let faces = if view.hatch {
-            hlr::cut_faces(&cut, point, frame.out, 1e-4)
-        } else {
-            vec![]
-        };
-        let projection = hlr::project(Some(&cut), pd, pu, show_hidden, false, &faces);
         if !projection.ok() {
             return Err(projection.error);
         }
@@ -1038,12 +1385,16 @@ impl Generator {
         let shift = |p: &P| ((p.0 - cx) * factor, (p.1 - cy) * factor);
 
         let mut lines: Vec<Polyline> = Vec::new();
+        let mut cut_of: Vec<usize> = Vec::new();
+        let mut owners = pp.clone().owners();
         for line in &pp.lines {
             if line.kind == CUT {
+                let owner = owners.next();
                 // A cut face is an area, not a run of lines: cut as a polygon and closed along
                 // the circle, or the fill would leak out through the gap.
                 let piece = clip_loop_to_circle(&line.points, cx, cy, radius, 64);
                 if piece.len() >= 3 {
+                    cut_of.extend(owner);
                     lines.push(Polyline {
                         points: piece.iter().map(shift).collect(),
                         kind: line.kind.clone(),
@@ -1071,6 +1422,9 @@ impl Generator {
             lines,
             bounds: (x0, y0, x1, y1),
             hatch: pp.hatch.clone(),
+            // (a part keeps the hatch it has in the section)
+            parts: pp.parts.clone(),
+            cut_of,
             ..Projection::default()
         })
     }

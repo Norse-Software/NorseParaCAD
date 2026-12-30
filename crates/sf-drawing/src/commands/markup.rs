@@ -7,28 +7,18 @@
 
 use super::*;
 use crate::circles::{Round, distance_to_piece, pick_round, pieces_of, rounds_of};
+use crate::follow::{self, EXTENSION, Tier};
+use crate::holes::{chamfer_words, hole_words, num, threads_of};
 use crate::model::{
     CENTRELINE, CUSTOM_TABLE, HOLE_TABLE, REVISION_TABLE, TOL_DEVIATION, TOL_FIT, TOL_FIT_LIMITS,
-    TOL_LIMITS, TOL_SYMMETRIC, Table, Tolerance, fitted_widths, trim,
+    TOL_LIMITS, TOL_SYMMETRIC, Table, Tolerance, fitted_widths,
 };
+use crate::pins::Want;
 use crate::projection::Projection;
-use sf_core::model::DocKind;
-use sf_naming::ShapeRef;
+use sf_naming::{RefKind, ShapeRef};
 
-/// How far a centre mark's arms reach past the rim of its circle, in millimetres on the sheet.
-const EXTENSION: f64 = 3.0;
 /// The room between the stacked dimension lines of a baseline, in millimetres.
 const SPACING: f64 = 8.0;
-
-/// A number as a table or a note says it: two decimals at most, no trailing zeros, and no
-/// minus sign in front of a zero.
-fn num(v: f64) -> String {
-    if v.abs() < 0.005 {
-        "0".to_owned()
-    } else {
-        trim(v)
-    }
-}
 
 // ------------------------------------------------------------------ what a command works on
 
@@ -39,6 +29,8 @@ pub(super) struct Work {
     pub(super) at: usize,
     pub(super) prior: Rc<Built>,
     pub(super) view: i64,
+    /// What of the view's model a note can be tied to.
+    pub(super) tier: Option<Tier>,
 }
 
 impl Work {
@@ -56,12 +48,17 @@ impl Work {
             Some(v) => d.sheets[at].views[view_index(&d.sheets[at], v)?].id,
             None => 0,
         };
+        let tier = prior
+            .drawing
+            .sheet(d.sheets[at].id)
+            .and_then(|s| tier_of(session, &prior, s, s.view(view)?));
         Ok(Work {
             doc,
             d,
             at,
             prior,
             view,
+            tier,
         })
     }
 
@@ -144,6 +141,50 @@ impl Work {
         })
     }
 
+    /// Remember what the model has, now that something is tied to it.
+    pub(super) fn tie(&mut self, made: Option<ShapeRef>) -> Option<ShapeRef> {
+        if let (Some(_), Some(t)) = (&made, &self.tier) {
+            follow::remember(&mut self.d, t.origin, &t.marks);
+        }
+        made
+    }
+
+    /// A point of a dimension: at a corner like any other point, or at the middle of a hole when
+    /// that is nearer.
+    pub(super) fn measured_point(
+        &mut self,
+        session: &mut Session,
+        spec: &PointSpec,
+        reach: f64,
+    ) -> Result<(Vec<f64>, Option<ShapeRef>), CommandError> {
+        let corner = self.point(session, spec, reach)?;
+        let asked = self.asked(spec)?;
+        let Some(t) = &self.tier else {
+            return Ok(corner);
+        };
+        let (p, r) = nearer_middle(t, asked, corner, reach);
+        let r = if r.as_ref().is_some_and(|r| r.kind == RefKind::Edge) {
+            self.tie(r)
+        } else {
+            r
+        };
+        Ok((p, r))
+    }
+
+    /// Where on the view as drawn a point was asked for.
+    fn asked(&self, spec: &PointSpec) -> Result<(f64, f64), CommandError> {
+        let view = self.view()?;
+        let (frame, centre, scale, _, _) = view_frame(&self.prior, self.sheet()?, view)?;
+        Ok(match (spec.model, spec.at) {
+            (Some(m), _) => {
+                let (x, y) = to_paper(m, &frame, centre);
+                crate::fx::broken(view, (x * scale, y * scale))
+            }
+            (_, Some(a)) => (a[0], a[1]),
+            _ => (0.0, 0.0),
+        })
+    }
+
     /// Write the change into the document and answer with what the sheets look like now.
     pub(super) fn finish(
         self,
@@ -155,6 +196,24 @@ impl Work {
         let out = extra(&b);
         Ok(effect(&b, out))
     }
+}
+
+/// Of a point put at a corner (or nowhere) and the middle of the hole nearest where it was asked
+/// for, the one that is nearer.
+pub(super) fn nearer_middle(
+    t: &Tier,
+    asked: (f64, f64),
+    corner: (Vec<f64>, Option<ShapeRef>),
+    reach: f64,
+) -> (Vec<f64>, Option<ShapeRef>) {
+    let Some((p, r)) = t.middle(asked, reach) else {
+        return corner;
+    };
+    let far = |q: (f64, f64)| (q.0 - asked.0).hypot(q.1 - asked.1);
+    if corner.1.is_some() && far((corner.0[0], corner.0[1])) <= far(p) + 1e-9 {
+        return corner;
+    }
+    (vec![p.0 + 0.0, p.1 + 0.0], Some(r))
 }
 
 pub(super) fn note_of(b: &Built, at: usize, id: i64) -> Value {
@@ -184,7 +243,7 @@ fn free_corner(d: &Drawing, sheet: &Sheet) -> (f64, f64) {
 
 const CORNERS: [&str; 4] = ["bottom-right", "bottom-left", "top-right", "top-left"];
 
-fn check_corner(corner: &str) -> Result<(), CommandError> {
+pub(super) fn check_corner(corner: &str) -> Result<(), CommandError> {
     if CORNERS.contains(&corner) {
         Ok(())
     } else {
@@ -273,7 +332,13 @@ fn add_centremark(session: &mut Session, i: CentreMarkInput) -> CommandResult {
             ));
         }
     };
-    let id = put_mark(&mut w, centre, radius);
+    let want = if i.at.is_none() && i.radius.is_none() {
+        Want::Any
+    } else {
+        Want::Exactly(radius)
+    };
+    let on = w.tier.as_ref().and_then(|t| t.ring(centre, want));
+    let id = put_mark(&mut w, centre, radius, on);
     let at = w.at;
     w.finish(session, |b| {
         json!({"annotation": id, "centre": point_json(centre), "reach": radius + EXTENSION,
@@ -283,13 +348,18 @@ fn add_centremark(session: &mut Session, i: CentreMarkInput) -> CommandResult {
 
 /// A centre mark for a circle of this radius: a cross whose arms run across the circle and
 /// `EXTENSION` beyond its rim, so each arm is `2 r + 6` long.
-fn put_mark(w: &mut Work, centre: (f64, f64), radius: f64) -> i64 {
+fn put_mark(w: &mut Work, centre: (f64, f64), radius: f64, on: Option<ShapeRef>) -> i64 {
     let mut n = Annotation::new(CENTRE_MARK);
     n.id = w.d.new_id();
     n.view = w.view;
     n.points = vec![vec![centre.0, centre.1]];
     n.value = radius + EXTENSION;
     n.shape = "mark".to_owned();
+    n.anchors = vec![w.tie(on)];
+    if radius > 0.0 {
+        let arms = n.value;
+        follow::set_auto(&mut n, json!({"of": "mark", "arms": arms}));
+    }
     let id = n.id;
     w.d.sheets[w.at].annotations.push(n);
     id
@@ -333,7 +403,11 @@ fn auto_centremarks(session: &mut Session, i: AutoMarksInput) -> CommandResult {
             skipped += 1;
             continue;
         }
-        added.push(put_mark(&mut w, c.centre, c.radius));
+        let on = w
+            .tier
+            .as_ref()
+            .and_then(|t| t.ring(c.centre, Want::Exactly(c.radius)));
+        added.push(put_mark(&mut w, c.centre, c.radius, on));
     }
     let ids = added.clone();
     w.finish(
@@ -391,6 +465,14 @@ fn add_centreline(session: &mut Session, i: CentrelineInput) -> CommandResult {
     n.view = w.view;
     n.points = vec![vec![a.0, a.1], vec![b.0, b.1]];
     n.shape = "line".to_owned();
+    // held by the two ends of the hole or the shaft it runs through, when it does
+    let ends = w.tier.as_ref().and_then(|t| {
+        let (p, q) = follow::inner_ends(a, b)?;
+        Some((t.end(p)?, t.end(q)?))
+    });
+    if let Some((p, q)) = ends {
+        n.anchors = vec![w.tie(Some(p)), Some(q)];
+    }
     let id = n.id;
     w.d.sheets[w.at].annotations.push(n);
     let at = w.at;
@@ -543,7 +625,7 @@ type Stack = (
 
 fn stack_points(
     session: &mut Session,
-    w: &Work,
+    w: &mut Work,
     i: &StackInput,
     allow_zero: bool,
 ) -> Result<Stack, CommandError> {
@@ -551,10 +633,10 @@ fn stack_points(
         return Err(invalid("Give at least one point to dimension."));
     }
     let reach = i.reach.unwrap_or(SNAP);
-    let origin = w.point(session, &i.origin, reach)?;
+    let origin = w.measured_point(session, &i.origin, reach)?;
     let mut points = Vec::new();
     for (n, p) in i.points.iter().enumerate() {
-        let q = w.point(session, p, reach)?;
+        let q = w.measured_point(session, p, reach)?;
         let d = i.direction.along(&q.0) - i.direction.along(&origin.0);
         if !allow_zero && d.abs() < 1e-6 {
             return Err(invalid(format!(
@@ -614,7 +696,7 @@ fn captions(b: &Built, at: usize, ids: &[i64]) -> Vec<Value> {
 fn add_baseline_dimensions(session: &mut Session, i: StackInput) -> CommandResult {
     let mut w = Work::open(session, i.doc.as_deref(), i.sheet.as_ref(), Some(&i.view))?;
     let spacing = spacing_of(i.spacing)?;
-    let (origin, points) = stack_points(session, &w, &i, false)?;
+    let (origin, points) = stack_points(session, &mut w, &i, false)?;
     let ids: Vec<i64> = points
         .iter()
         .enumerate()
@@ -634,7 +716,7 @@ fn add_baseline_dimensions(session: &mut Session, i: StackInput) -> CommandResul
 fn add_chain_dimensions(session: &mut Session, i: StackInput) -> CommandResult {
     let mut w = Work::open(session, i.doc.as_deref(), i.sheet.as_ref(), Some(&i.view))?;
     let spacing = spacing_of(i.spacing)?;
-    let (origin, points) = stack_points(session, &w, &i, false)?;
+    let (origin, points) = stack_points(session, &mut w, &i, false)?;
     let mut chain = vec![origin.clone()];
     chain.extend(points);
     for (k, pair) in chain.windows(2).enumerate() {
@@ -702,7 +784,7 @@ fn add_ordinate_dimensions(session: &mut Session, i: OrdinateInput) -> CommandRe
         spacing: None,
         reach: i.reach,
     };
-    let (origin, points) = stack_points(session, &w, &stack, true)?;
+    let (origin, points) = stack_points(session, &mut w, &stack, true)?;
     let ids: Vec<i64> = points
         .iter()
         .map(|p| {
@@ -724,118 +806,6 @@ fn add_ordinate_dimensions(session: &mut Session, i: OrdinateInput) -> CommandRe
 }
 
 // ------------------------------------------------------------------ hole and chamfer notes
-
-/// A hole the part was made with for a thread: the tables' thread, how it is drilled, and where.
-struct ThreadHole {
-    designation: String,
-    pitch: f64,
-    metric_coarse: bool,
-    tapped: bool,
-    hole_diameter: f64,
-    through: bool,
-    depth: Option<f64>,
-    centres: Vec<[f64; 3]>,
-}
-
-/// The holes of the part in a file that were made for a thread, with where their centres are.
-fn threads_of(path: &Path) -> Vec<ThreadHole> {
-    let Ok(document) = sf_assembly::read_document(path) else {
-        return vec![];
-    };
-    if document.kind != DocKind::Part {
-        return vec![];
-    }
-    // a feature's numbers are expressions: read them with the part's own parameters
-    let mut params = sf_core::params::ParameterTable::from_json(
-        document
-            .model
-            .get("parameters")
-            .and_then(Value::as_array)
-            .map_or(&[][..], Vec::as_slice),
-    );
-    params.evaluate_all();
-    let folder = path
-        .parent()
-        .map(|p| p.display().to_string())
-        .unwrap_or_default();
-    let built = sf_part::rebuild(&document.model, &folder);
-    let features = document
-        .model
-        .get("features")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut out = Vec::new();
-    for f in &features {
-        if f.get("suppressed").and_then(Value::as_bool) == Some(true)
-            || f.get("type").and_then(Value::as_str) != Some("hole")
-        {
-            continue;
-        }
-        let Some(t) = sf_standards::Thread::find(
-            f.get("standard")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .trim(),
-        ) else {
-            continue;
-        };
-        let tapped = f.get("purpose").and_then(Value::as_str) == Some("tapped");
-        let sketch = f.get("sketch_id").and_then(Value::as_i64).unwrap_or(0);
-        let centres: Vec<[f64; 3]> = built
-            .sketches
-            .get(&sketch)
-            .map(|sk| {
-                sk.entities
-                    .values()
-                    .filter(|e| e.kind == "circle" && !e.construction)
-                    .filter_map(|e| sk.points.get(e.points.first()?))
-                    .map(|p| sk.plane.to_3d(p.x, p.y))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let fit = match f.get("fit").and_then(Value::as_str) {
-            Some("close") => sf_standards::Fit::Close,
-            Some("coarse") => sf_standards::Fit::Coarse,
-            _ => sf_standards::Fit::Medium,
-        };
-        out.push(ThreadHole {
-            designation: t.designation.clone(),
-            pitch: t.pitch,
-            metric_coarse: t.family == sf_standards::Family::MetricCoarse,
-            tapped,
-            hole_diameter: if tapped {
-                t.tap_drill
-            } else {
-                sf_standards::clearance_hole(t.major, fit)
-            },
-            through: f.get("through").and_then(Value::as_bool) != Some(false),
-            depth: f
-                .get("depth")
-                .filter(|d| !d.is_null())
-                .and_then(|d| params.eval(&sf_core::params::py_str(d)).ok()),
-            centres,
-        });
-    }
-    out
-}
-
-/// What a tapped hole is called: `M8 x 1.25`, or `M8 TAPPED` in the other style.
-fn thread_words(t: &ThreadHole, tapped_word: bool) -> String {
-    let mut text = if tapped_word {
-        format!("{} TAPPED", t.designation)
-    } else if t.metric_coarse {
-        format!("{} x {}", t.designation, trim(t.pitch))
-    } else {
-        t.designation.replacen('x', " x ", 1)
-    };
-    if !t.through
-        && let Some(depth) = t.depth
-    {
-        text.push_str(&format!(" x {} DEEP", num(depth)));
-    }
-    text
-}
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -885,9 +855,9 @@ fn add_hole_note(session: &mut Session, i: HoleNoteInput) -> CommandResult {
             .prior
             .drawing
             .view_model(sheet, view)
-            .and_then(|m| m.reference.resolve(&w.prior.base))
-            .filter(|p| p.exists());
-        file.map(|p| threads_of(&p))
+            .and_then(|m| Some((m.reference.resolve(&w.prior.base)?, m.variant())))
+            .filter(|(p, _)| p.exists());
+        file.map(|(p, variant)| threads_of(&p, variant))
             .unwrap_or_default()
             .into_iter()
             .find(|t| {
@@ -900,25 +870,25 @@ fn add_hole_note(session: &mut Session, i: HoleNoteInput) -> CommandResult {
                     })
             })
     };
-    let words = match (&i.text, &thread) {
-        (Some(t), _) if !t.is_empty() => t.clone(),
-        (_, Some(t)) => thread_words(t, tapped_word),
-        _ => match i.depth {
-            Some(d) if i.through != Some(true) => {
-                format!("\u{d8}{} x {} DEEP", num(diameter), num(d))
-            }
-            _ if i.through == Some(false) => {
-                return Err(invalid("A blind hole needs its `depth`, or say `text`."));
-            }
-            _ => format!("\u{d8}{} THRU", num(diameter)),
-        },
+    let typed = i.text.clone().filter(|t| !t.is_empty());
+    let depth = i.depth.filter(|_| i.through != Some(true));
+    let words = match &typed {
+        Some(t) => t.clone(),
+        None if thread.is_none() && depth.is_none() && i.through == Some(false) => {
+            return Err(invalid("A blind hole needs its `depth`, or say `text`."));
+        }
+        None => hole_words(diameter, thread.as_ref(), tapped_word, depth),
     };
-    // the arrow touches the rim up and to the right of the hole
-    let c = std::f64::consts::FRAC_1_SQRT_2;
-    let tip = (
-        round.centre.0 + round.radius * c,
-        round.centre.1 + round.radius * c,
-    );
+    let on = w
+        .tier
+        .as_ref()
+        .and_then(|t| t.ring(round.centre, Want::Exactly(round.radius)));
+    let measured = w
+        .tier
+        .as_ref()
+        .zip(on.as_ref())
+        .and_then(|(t, r)| t.depth(r));
+    let tip = follow::rim_tip(round.centre, round.radius);
     let mut n = Annotation::new(LEADER);
     n.id = w.d.new_id();
     n.view = w.view;
@@ -927,6 +897,9 @@ fn add_hole_note(session: &mut Session, i: HoleNoteInput) -> CommandResult {
     n.text = words.clone();
     n.shape = "callout".to_owned();
     n.value = diameter;
+    n.anchors = vec![w.tie(on)];
+    let own = typed.is_none().then_some(words.as_str());
+    follow::set_auto(&mut n, follow::hole_auto(own, tapped_word, depth, measured));
     let id = n.id;
     w.d.sheets[w.at].annotations.push(n);
     let at = w.at;
@@ -973,27 +946,27 @@ fn add_chamfer_dimension(session: &mut Session, i: ChamferInput) -> CommandResul
         (b.0[0] - a.0[0]).abs() / scale,
         (b.0[1] - a.0[1]).abs() / scale,
     );
-    let words = match i.text.filter(|t| !t.is_empty()) {
+    let typed = i.text.filter(|t| !t.is_empty());
+    let own = typed.is_none();
+    let words = match typed {
         Some(t) => t,
-        None => {
-            if dx < 1e-6 || dy < 1e-6 {
-                return Err(invalid(
-                    "The two points lie along a horizontal or vertical line: a chamfer's edge runs at an angle across the corner.",
-                ));
-            }
-            if (dx - dy).abs() < 0.005 {
-                format!("{} x 45°", num(dx))
-            } else {
-                format!("{} x {}", num(dx), num(dy))
-            }
-        }
+        None => chamfer_words(dx, dy).ok_or_else(|| {
+            invalid(
+                "The two points lie along a horizontal or vertical line: a chamfer's edge runs at an angle across the corner.",
+            )
+        })?,
     };
+    let on = w
+        .tier
+        .as_ref()
+        .and_then(|t| t.slope((a.0[0], a.0[1]), (b.0[0], b.0[1])));
     let tip = ((a.0[0] + b.0[0]) / 2.0, (a.0[1] + b.0[1]) / 2.0);
     let mut n = Annotation::new(LEADER);
     n.id = w.d.new_id();
     n.view = w.view;
     n.points = vec![vec![tip.0, tip.1]];
-    n.anchors = vec![None];
+    n.anchors = vec![w.tie(on)];
+    follow::set_auto(&mut n, follow::chamfer_auto(own.then_some(words.as_str())));
     n.offset = i.offset.map_or_else(|| vec![8.0, 8.0], |o| o.to_vec());
     n.text = words.clone();
     n.shape = "callout".to_owned();
@@ -1147,7 +1120,7 @@ fn text_of(v: &Value) -> String {
     }
 }
 
-fn cells(rows: &[Vec<Value>], columns: usize) -> Result<Vec<Vec<String>>, CommandError> {
+pub(super) fn cells(rows: &[Vec<Value>], columns: usize) -> Result<Vec<Vec<String>>, CommandError> {
     rows.iter()
         .enumerate()
         .map(|(n, r)| {
@@ -1165,7 +1138,7 @@ fn cells(rows: &[Vec<Value>], columns: usize) -> Result<Vec<Vec<String>>, Comman
         .collect()
 }
 
-fn check_widths(widths: &[f64], columns: usize) -> Result<(), CommandError> {
+pub(super) fn check_widths(widths: &[f64], columns: usize) -> Result<(), CommandError> {
     if widths.len() != columns {
         return Err(invalid(format!(
             "`widths` has {} numbers and the table has {columns} columns: give one width for each.",
@@ -1182,7 +1155,7 @@ fn check_widths(widths: &[f64], columns: usize) -> Result<(), CommandError> {
 
 /// Put a table on the sheet where the command says, or in the free corner of the frame.
 #[allow(clippy::too_many_arguments)]
-fn place(
+pub(super) fn place(
     w: &mut Work,
     mut t: Table,
     at: Option<[f64; 2]>,
@@ -1210,28 +1183,16 @@ fn place(
     Ok(id)
 }
 
-fn table_json(t: &Table) -> Value {
+pub(super) fn table_json(t: &Table) -> Value {
     json!({"id": t.id, "kind": t.kind, "title": t.title, "at": [t.x, t.y], "corner": t.corner,
            "columns": t.columns, "widths": t.widths, "rows": t.rows,
-           "size": [t.width(), t.height()], "view": t.view})
+           "size": [t.width(), t.height()], "view": t.view, "heading": t.heading,
+           "row_height": t.row_height, "text_height": t.text_height,
+           "sick": follow::table_why(t).is_some(), "why": follow::table_why(t)})
 }
 
 pub(super) fn tables_json(sheet: &Sheet) -> Value {
     Value::Array(sheet.tables.iter().map(table_json).collect())
-}
-
-/// `A`, `B`, ... `Z`, `AA`, `AB`, ...
-fn letters(mut n: usize) -> String {
-    let mut s = Vec::new();
-    loop {
-        s.push(b'A' + u8::try_from(n % 26).unwrap_or(0));
-        if n < 26 {
-            break;
-        }
-        n = n / 26 - 1;
-    }
-    s.reverse();
-    String::from_utf8(s).unwrap_or_default()
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -1280,41 +1241,27 @@ fn add_hole_table(session: &mut Session, i: HoleTableInput) -> CommandResult {
         None => (bounds.0, bounds.1),
     };
     let title = i.title.unwrap_or_else(|| "HOLE TABLE".to_owned());
-    // the sizes, largest first, each with the letter it is known by
-    let key = |r: &Round| (2.0 * r.radius / scale * 100.0).round() as i64;
-    let mut sizes: Vec<i64> = circles.iter().map(key).collect();
-    sizes.sort_unstable_by(|a, b| b.cmp(a));
-    sizes.dedup();
-    // reading order: the top row first, left to right
-    let mut order: Vec<&Round> = circles.iter().collect();
-    order.sort_by(|a, b| {
-        let (ya, yb) = ((a.centre.1 * 100.0).round(), (b.centre.1 * 100.0).round());
-        yb.total_cmp(&ya).then(a.centre.0.total_cmp(&b.centre.0))
-    });
-    let mut counted = vec![0; sizes.len()];
-    let mut holes: Vec<(usize, usize, &Round)> = Vec::new();
-    for r in order {
-        let g = sizes.iter().position(|s| *s == key(r)).unwrap_or(0);
-        counted[g] += 1;
-        holes.push((g, counted[g], r));
-    }
-    holes.sort_by_key(|(g, n, _)| (*g, *n));
-    let columns: Vec<String> = ["TAG", "X", "Y", "DIA", "QTY"]
+    let list = follow::listing(&circles, scale, origin);
+    let columns = follow::hole_columns();
+    let rows: Vec<Vec<String>> = list.iter().map(|h| h.row.clone()).collect();
+    // which hole each row is, and what the origin is
+    let on: Vec<Option<ShapeRef>> = list
         .iter()
-        .map(|s| (*s).to_owned())
-        .collect();
-    let rows: Vec<Vec<String>> = holes
-        .iter()
-        .map(|(g, n, r)| {
-            vec![
-                format!("{}{n}", letters(*g)),
-                num((r.centre.0 - origin.0) / scale),
-                num((r.centre.1 - origin.1) / scale),
-                format!("\u{d8}{}", num(2.0 * r.radius / scale)),
-                counted[*g].to_string(),
-            ]
+        .map(|h| {
+            let t = w.tier.as_ref()?;
+            t.ring(h.round.centre, Want::Exactly(h.round.radius))
         })
         .collect();
+    let datum = if i.origin.is_none() {
+        Some(json!({"on": "corner"}))
+    } else {
+        w.tier
+            .as_ref()
+            .and_then(|t| t.at(origin))
+            .map(|r| json!({"on": "point", "ref": r.to_json()}))
+    };
+    let first = on.iter().flatten().next().cloned();
+    w.tie(first);
     let mut t = Table::new(HOLE_TABLE);
     t.title = title;
     t.view = w.view;
@@ -1322,18 +1269,12 @@ fn add_hole_table(session: &mut Session, i: HoleTableInput) -> CommandResult {
     t.columns = columns;
     t.rows = rows.clone();
     t.origin = vec![origin.0, origin.1];
+    follow::set_table_auto(&mut t, &rows, &on, datum);
     let id = place(&mut w, t, i.at, i.corner.as_deref())?;
     let mut tags = Vec::new();
     if i.tags.unwrap_or(true) {
-        for (g, n, r) in &holes {
-            let mut note = Annotation::new(NOTE);
-            note.id = w.d.new_id();
-            note.view = w.view;
-            note.points = vec![vec![r.centre.0, r.centre.1]];
-            let lean = r.radius * std::f64::consts::FRAC_1_SQRT_2 + 0.8;
-            note.offset = vec![lean, lean];
-            note.text = format!("{}{n}", letters(*g));
-            note.owner = id;
+        for (h, r) in list.iter().zip(on) {
+            let note = follow::tag_note(w.d.new_id(), w.view, id, h, r);
             tags.push(note.id);
             w.d.sheets[w.at].annotations.push(note);
         }
@@ -1532,10 +1473,10 @@ pub(super) fn edit_table(t: &mut Table, e: &TableEdit) -> Result<(), CommandErro
 
 pub(super) fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "drawing.add_centremark", CommandKind::Write,
-        "Put a centre mark (a cross) on a circle or arc of a view: pick it with `at` (a point on its edge or at its centre, millimetres from the view's middle), or give `centre` (and `radius`). The arms run across the circle and 3 mm past its rim. The answer gives the centre and the reach of the arms.",
+        "Put a centre mark (a cross) on a circle or arc of a view: pick it with `at` (a point on its edge or at its centre, millimetres from the view's middle), or give `centre` (and `radius`). The arms run across the circle and 3 mm past its rim. A mark on an edge of the model follows it at drawing.update. The answer gives the centre and the reach of the arms.",
         add_centremark);
     r.add(MODULE, "drawing.add_centreline", CommandKind::Write,
-        "Put a centre line on a view: midway between two parallel lines (`between`: a point on each, along the stretch where they overlap) or through two points (`through`). It reaches 3 mm past each end.",
+        "Put a centre line on a view: midway between two parallel lines (`between`: a point on each, along the stretch where they overlap) or through two points (`through`). It reaches 3 mm past each end. One that runs through a hole or a shaft from end to end follows it at drawing.update.",
         add_centreline);
     r.add(MODULE, "drawing.auto_centremarks", CommandKind::Write,
         "Put a centre mark on every complete circle of a view (the hole edges), leaving alone any circle that already has one. The answer lists the marks made.",
@@ -1550,13 +1491,13 @@ pub(super) fn register(r: &mut CommandRegistry) {
         "Give points their coordinates from a datum: each is a leader from the point out to a row (direction `horizontal`: the X coordinate) or column (`vertical`: the Y coordinate) beside the part, with the signed distance from the `origin` written on it.",
         add_ordinate_dimensions);
     r.add(MODULE, "drawing.add_hole_note", CommandKind::Write,
-        "Write what a hole is on a leader: `<diameter sign>6.6 THRU` from the circle's diameter (`<diameter sign>6.6 x 10 DEEP` with `depth`), or, when the part has a hole tapped for a thread at that place (feature.add_hole with a `standard` and purpose `tapped`), the thread: `M8 x 1.25` (or `M8 TAPPED`).",
+        "Write what a hole is on a leader: `<diameter sign>6.6 THRU` from the circle's diameter (`<diameter sign>6.6 x 10 DEEP` with `depth`), or, when the part has a hole tapped for a thread at that place (feature.add_hole with a `standard` and purpose `tapped`), the thread: `M8 x 1.25` (or `M8 TAPPED`). Its place and words follow the hole at drawing.update; a `text` of your own is kept as it is, and so is a `depth` that is not the hole's own (it is marked when the hole gets another depth).",
         add_hole_note);
     r.add(MODULE, "drawing.add_chamfer_dimension", CommandKind::Write,
-        "Write the size of a chamfer on a leader, from the two ends of its edge in the view: `1.5 x 45°` when both legs are alike, else the two legs.",
+        "Write the size of a chamfer on a leader, from the two ends of its edge in the view: `1.5 x 45°` when both legs are alike, else the two legs. Its place and words follow the chamfer at drawing.update; a `text` of your own is kept.",
         add_chamfer_dimension);
     r.add(MODULE, "drawing.add_hole_table", CommandKind::Write,
-        "Put a table of the holes of a view on the sheet: every complete circle with its tag (letter by size, largest A, then its number), X and Y from the origin, diameter and how many are of that size. The tags are written beside the holes in the view. Taking the table off takes the tags.",
+        "Put a table of the holes of a view on the sheet: every complete circle with its tag (letter by size, largest A, then its number), X and Y from the origin, diameter and how many are of that size. The tags are written beside the holes in the view. The rows and tags follow the holes at drawing.update, with cells typed over kept for their hole. Taking the table off takes the tags.",
         add_hole_table);
     r.add(MODULE, "drawing.add_revision_table", CommandKind::Write,
         "Put a revision table on a sheet: a row for each revision with its letter, description, date and who made it.",

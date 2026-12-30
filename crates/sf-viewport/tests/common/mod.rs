@@ -152,6 +152,7 @@ pub fn cpu_options(size: (u32, u32)) -> Options {
         height: size.1,
         background: WHITE,
         gradient: false,
+        background_bottom: None,
         supersample: 2,
         label_scale: 1,
     }

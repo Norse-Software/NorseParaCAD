@@ -6,6 +6,8 @@
 //! itself. A program that is killed (a real child process, SIGKILL) leaves copies that the next
 //! start offers in the "Recover documents" window, and the buttons there get real clicks.
 
+mod dialog_reach;
+
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -492,6 +494,13 @@ fn the_off_switch_in_the_settings_window_stops_the_copies_and_removes_them() {
     let dir = folder(&h);
     h.state_mut().shell.settings_open = true;
     h.run_steps(6);
+    // (the Settings window scrolls its body: the switch is scrolled into sight first)
+    dialog_reach::reach_in(
+        &mut h,
+        egui::Id::new("Settings"),
+        Some(Role::CheckBox),
+        "Autosave for recovery",
+    );
     h.get_by_role_and_label(Role::CheckBox, "Autosave for recovery")
         .click();
     h.run_steps(4);
@@ -925,6 +934,9 @@ fn the_new_buttons_have_a_long_tip_on_a_middle_press() {
         (Role::CheckBox, "Recover Part1", "recover:Pick"),
     ];
     let check = |h: &mut Harness<'static, App>, role: Role, name: &str, key: &str| {
+        // (the Settings window scrolls its body: the control is scrolled into sight first)
+        h.get_by_role_and_label(role, name).scroll_to_me();
+        h.run_steps(10);
         let at = h.get_by_role_and_label(role, name).rect().center();
         h.hover_at(at);
         h.run_steps(3);

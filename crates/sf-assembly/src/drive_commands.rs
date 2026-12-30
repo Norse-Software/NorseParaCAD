@@ -476,4 +476,5 @@ pub fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "assembly.contact_set", CommandKind::Write,
         "Put components in the contact set (or take them out with on: false): assembly.drive with contact_set checks only these against each other for collisions. Example: {\"components\": [\"plate:1\", \"block:1\"]}",
         contact_set);
+    crate::motion_commands::register(r);
 }

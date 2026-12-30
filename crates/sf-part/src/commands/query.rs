@@ -8,8 +8,8 @@ use sf_core::model::{DocKind, Document};
 use sf_core::session::Session;
 
 use super::state::{
-    bodies_summary, body_summary, feature_id, feature_name, feature_type, features, part_id,
-    rebuilt,
+    bodies_summary, body_summary, feature_id, feature_name, feature_type, features, meshes_summary,
+    part_id, rebuilt,
 };
 
 const MODULE: &str = "part";
@@ -27,9 +27,10 @@ struct SetMaterialInput {
 
 fn set_material(s: &mut Session, i: SetMaterialInput) -> CommandResult {
     let known = sf_core::materials::material(&i.material);
-    let density = match (i.density, known) {
+    let own = super::materials::density_of(&i.material);
+    let density = match (i.density, own.or(known.map(|m| m.density))) {
         (Some(d), _) => d,
-        (None, Some(m)) => m.density,
+        (None, Some(d)) => d,
         (None, None) => {
             return Err(CommandError::new(
                 "unknown_material",
@@ -121,6 +122,15 @@ fn material_list(_: &mut Session, _: Empty) -> CommandResult {
                    "metallic": a.metallic, "opacity": a.opacity})
         })
         .collect();
+    let mut materials = materials;
+    // the person's own, after the library's (an unreadable file is left out, not an error here)
+    for u in super::materials::user_materials() {
+        materials.push(json!({"name": u.name, "category": if u.category.is_empty() { "Own" } else { &u.category },
+            "density_g_per_cm3": u.density_g_cm3(), "density_kg_m3": u.density_kg_m3, "source": "user",
+            "youngs_modulus_gpa": u.youngs_modulus_gpa, "yield_strength_mpa": u.yield_strength_mpa,
+            "tensile_strength_mpa": u.tensile_strength_mpa, "colour": u.colour, "pattern": u.pattern,
+            "notes": u.notes}));
+    }
     Ok(Output::new(
         json!({"materials": materials, "appearances": appearances}),
     ))
@@ -139,13 +149,39 @@ struct ExportStepInput {
     body: Option<String>,
     /// Where to write it. `.step` is added if the name has no `.step` or `.stp`.
     path: String,
+    /// `mm` or `inch`. The document's own unit when left out.
+    units: Option<String>,
     /// Replace the file if it exists.
     #[serde(default)]
     overwrite: bool,
 }
 
-/// Write the part's bodies as a STEP file.
+/// What the part is called in a file for another program: its file's name, else its title,
+/// else its id.
+fn part_name(s: &Session, id: &str) -> String {
+    let Ok((_, entry)) = s.entry(Some(id)) else {
+        return id.to_owned();
+    };
+    if let Some(p) = &entry.path {
+        let stem = sf_kernel::products::stem(&p.display().to_string());
+        if !stem.is_empty() {
+            return stem;
+        }
+    }
+    entry
+        .doc
+        .model
+        .get("title")
+        .and_then(Value::as_str)
+        .filter(|t| !t.trim().is_empty())
+        .map_or_else(|| id.to_owned(), str::to_owned)
+}
+
+/// Write the part's bodies as a STEP file, with names and colours: one body is one product
+/// named after the part; several are an assembly named after the part, a product per body
+/// (named after the body, in its colour), each placed where it is.
 fn export_step(s: &mut Session, i: ExportStepInput) -> CommandResult {
+    use sf_kernel::products::{StepUnit, StepWriter, Transform};
     let target = {
         let mut p = s.resolve_path(&i.path, true)?;
         let ok = p
@@ -165,29 +201,101 @@ fn export_step(s: &mut Session, i: ExportStepInput) -> CommandResult {
         )
         .with_hint("Choose another name, or set overwrite: true."));
     }
+    sf_io::exportfmt::check_destination("STEP", &target)?;
     let (id, r) = rebuilt(s, i.doc.as_deref())?;
-    let shapes: Vec<&sf_kernel::Shape> = r
+    let bodies: Vec<&crate::Body> = r
         .bodies
         .iter()
         .filter(|b| b.valid() && i.body.as_deref().is_none_or(|n| n == b.name))
-        .map(|b| &b.shape)
         .collect();
-    if shapes.is_empty() {
-        return Err(
-            CommandError::new("nothing_to_export", "The part has no body to write.")
-                .with_hint("Add a feature that makes a solid first, or name a body that exists."),
-        );
+    if bodies.is_empty() {
+        if let Some(m) = r
+            .meshes
+            .iter()
+            .find(|m| i.body.as_deref().is_none_or(|n| n == m.name))
+        {
+            return Err(sf_io::exportfmt::nothing_to_write(
+                "STEP",
+                &format!("{}.", crate::meshref::not_a_solid(&m.name)),
+                "Write a mesh with part.export_mesh, as STL or 3MF.",
+            ));
+        }
+        return Err(sf_io::exportfmt::nothing_to_write(
+            "STEP",
+            &match i.body.as_deref() {
+                Some(n) => format!("the part has no body named `{n}` with a solid."),
+                None => "the part has no body with a solid.".to_owned(),
+            },
+            "Add a feature that makes a solid first, or name a body that exists.",
+        ));
     }
-    let shape = if shapes.len() == 1 {
-        shapes[0].clone()
-    } else {
-        sf_kernel::compound(&shapes)
+    let unit = {
+        let doc_units = s.entry(Some(&id))?.1.doc.units.clone();
+        let u = match i.units.as_deref() {
+            Some(t) => sf_core::units::LengthUnit::parse(t).ok_or_else(|| {
+                CommandError::new("invalid_input", format!("`{t}` is not a unit."))
+                    .with_hint("Use mm, cm, m, inch or ft.")
+            })?,
+            None => sf_core::units::LengthUnit::of(&doc_units),
+        };
+        // a STEP file is written in millimetres or inches (a foot document gets inches)
+        if u.export_inch() {
+            StepUnit::Inch
+        } else {
+            StepUnit::Millimetre
+        }
     };
-    sf_kernel::io::write_step(&shape, &target)
-        .map_err(|e| CommandError::new("file_error", format!("{}: {e}", target.display())))?;
-    Ok(Output::new(
-        json!({"doc": id, "path": target.display().to_string(), "bodies": shapes.len()}),
-    ))
+    let colours = super::surfaces::body_colours(s, Some(&id))?;
+    let colour_of = |name: &str| {
+        colours
+            .iter()
+            .find(|(n, _)| n == name)
+            .and_then(|(_, c)| *c)
+            .map_or_else(String::new, |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"))
+    };
+    let name = part_name(s, &id);
+    let kernel = |e: sf_kernel::KernelError| {
+        CommandError::new(
+            "export_failed",
+            format!("Could not make the STEP file {}: {e}", target.display()),
+        )
+        .with_hint("Check the part with Inspect > Check Geometry.")
+    };
+    let mut w = StepWriter::new().map_err(kernel)?;
+    if let [only] = bodies.as_slice() {
+        w.part(&only.shape, &name, &colour_of(&only.name))
+            .map_err(kernel)?;
+    } else {
+        let top = w.assembly(&name).map_err(kernel)?;
+        for b in &bodies {
+            let p = w
+                .part(&b.shape, &b.name, &colour_of(&b.name))
+                .map_err(kernel)?;
+            w.component(top, p, &Transform::IDENTITY, &b.name)
+                .map_err(kernel)?;
+        }
+    }
+    w.write(&target, unit).map_err(|e| {
+        sf_io::exportfmt::write_failure("STEP", &target, &std::io::Error::other(e.to_string()))
+    })?;
+    let painted = bodies
+        .iter()
+        .filter(|b| !colour_of(&b.name).is_empty())
+        .count();
+    let out = Output::new(json!({
+        "doc": id, "path": target.display().to_string(), "bodies": bodies.len(),
+        "name": name, "coloured_bodies": painted,
+        "units": match unit { StepUnit::Inch => "inch", StepUnit::Millimetre => "mm" },
+    }));
+    Ok(if i.body.is_none() && !r.meshes.is_empty() {
+        let names: Vec<&str> = r.meshes.iter().map(|m| m.name.as_str()).collect();
+        out.with_warning(format!(
+            "The reference mesh(es) are not in the file, as STEP holds solids: {}.",
+            names.join(", ")
+        ))
+    } else {
+        out
+    })
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -245,6 +353,31 @@ pub fn new_part_model(title: Option<&str>) -> Map<String, Value> {
     m
 }
 
+/// Gives a new part the default material of the open project, with its density. Returns the
+/// material given, or why the project's one could not be.
+fn start_material(
+    s: &mut Session,
+    model: &mut Map<String, Value>,
+) -> (Option<String>, Option<String>) {
+    let info = sf_io::project::info(s);
+    let Some(name) = info["default_material"].as_str().filter(|n| !n.is_empty()) else {
+        return (None, None);
+    };
+    match super::materials::density_of(name) {
+        Some(density) => {
+            model.insert("material".into(), json!(name));
+            model.insert("density".into(), json!(density));
+            (Some(name.to_owned()), None)
+        }
+        None => (
+            None,
+            Some(format!(
+                "The project's default material `{name}` is not in the material library, so the part starts as Generic."
+            )),
+        ),
+    }
+}
+
 fn feature_status(f: &Value, errors: &[(i64, String)]) -> Value {
     let id = feature_id(f);
     let mut v = json!({
@@ -264,10 +397,24 @@ fn rebuild_command(s: &mut Session, i: DocInput) -> CommandResult {
         .iter()
         .map(|f| feature_status(f, &r.errors))
         .collect();
+    // each error with its catalogue code and plain words (`crate::problems`), and the notes
+    // of the log that belong to a feature
     let errors: Vec<Value> = r
         .errors
         .iter()
-        .map(|(f, m)| json!({"feature": f, "message": m}))
+        .map(|(f, m)| crate::problems::error_json(*f, m))
+        .collect();
+    let names: Vec<(i64, &str)> = features(&entry.doc.model)
+        .iter()
+        .map(|f| (feature_id(f), feature_name(f)))
+        .collect();
+    let notes: Vec<Value> = crate::problems::notes_of(&r.log, &names)
+        .into_iter()
+        .map(|(f, n)| {
+            let mut v = n.to_json();
+            v["feature"] = json!(f);
+            v
+        })
         .collect();
     let mut out = Output::new(json!({
         "doc": id,
@@ -275,8 +422,12 @@ fn rebuild_command(s: &mut Session, i: DocInput) -> CommandResult {
         "bodies": bodies_summary(&r),
         "features": statuses,
         "errors": errors,
+        "notes": notes,
         "log": r.log,
     }));
+    if !r.meshes.is_empty() {
+        out.value["meshes"] = Value::Array(meshes_summary(&r));
+    }
     if !r.errors.is_empty() {
         out = out.with_warning(format!("{} feature(s) did not build.", r.errors.len()));
     }
@@ -307,14 +458,22 @@ fn measure(s: &mut Session, i: MeasureInput) -> CommandResult {
         total_volume += v["volume"].as_f64().unwrap_or(0.0);
         bodies.push(v);
     }
+    // the reference meshes stand beside the bodies: they are not material, so they have no mass
+    // and are not in the total
+    let mut meshes = meshes_summary(&r);
+    if let Some(n) = &i.body {
+        meshes.retain(|m| m["name"] == json!(n));
+    }
     if let Some(n) = &i.body
         && bodies.is_empty()
+        && meshes.is_empty()
     {
         let names: Vec<String> = r
             .bodies
             .iter()
             .filter(|b| b.valid())
             .map(|b| b.name.clone())
+            .chain(r.meshes.iter().map(|m| m.name.clone()))
             .collect();
         return Err(CommandError::new(
             "unknown_body",
@@ -326,10 +485,34 @@ fn measure(s: &mut Session, i: MeasureInput) -> CommandResult {
             format!("The bodies are: {}.", names.join(", "))
         }));
     }
-    Ok(Output::new(json!({
+    // the same numbers as the person reads them in the document's units (the numbers above stay
+    // in mm, mm3 and degrees)
+    let system = sf_core::units::UnitSystem::of(&units);
+    let shown: Vec<Value> = bodies
+        .iter()
+        .map(|b| {
+            let text = |key: &str, f: &dyn Fn(f64) -> String| {
+                b[key].as_f64().map_or(Value::Null, |x| json!(f(x)))
+            };
+            json!({
+                "name": b["name"],
+                "volume": text("volume", &|x| system.volume(x, 1)),
+                "area": text("area", &|x| system.area(x)),
+            })
+        })
+        .collect();
+    let mut out = Output::new(json!({
         "doc": id, "units": units, "length_unit": "mm", "bodies": bodies, "total_volume": total_volume,
         "density_g_per_cm3": density,
-    })))
+        "display": {
+            "length_unit": system.length.key(), "angle_unit": system.angle.key(),
+            "total_volume": system.volume(total_volume, 1), "bodies": shown,
+        },
+    }));
+    if !meshes.is_empty() {
+        out.value["meshes"] = Value::Array(meshes);
+    }
+    Ok(out)
 }
 
 fn regions(s: &mut Session, i: RegionsInput) -> CommandResult {
@@ -353,8 +536,17 @@ pub fn register(r: &mut CommandRegistry) {
         |s: &mut Session, i: NewInput| {
             let mut doc = Document::new(DocKind::Part);
             doc.model = new_part_model(i.title.as_deref());
+            let (material, warning) = start_material(s, &mut doc.model);
             let id = s.add_document(doc, None);
-            Ok(Output::new(json!({"doc": id, "kind": "part"})))
+            let mut answer = json!({"doc": id, "kind": "part"});
+            if let Some(m) = material {
+                answer["material"] = json!(m);
+            }
+            let out = Output::new(answer);
+            Ok(match warning {
+                Some(w) => out.with_warning(w),
+                None => out,
+            })
         });
     r.add(MODULE, "part.rebuild", CommandKind::Read,
         "Build the part from its features and report what came out: the bodies with volume, area, centre of mass and box, the status of every feature, and the error of each one that failed. A failing feature does not stop the ones after it.",
@@ -363,14 +555,14 @@ pub fn register(r: &mut CommandRegistry) {
         "Measure the part: for each body its volume (mm3), surface area (mm2), centre of mass, bounding box, mass in grams from the part's density, and counts of solids, faces and edges.",
         measure);
     r.add(MODULE, "part.export_step", CommandKind::Session,
-        "Write the part's solids to a STEP file, for another program to open. All the bodies in one file, or one by name.",
+        "Write the part's solids to a STEP file, for another program to open, with the part's name and each body's colour (one body: one product named after the part; several: an assembly of a product per body). All the bodies in one file, or one by name. In the document's unit (mm or inch) unless units is given. Colours painted on single faces are not written.",
         export_step);
     r.mark_writes_files("part.export_step");
     r.add(MODULE, "material.list", CommandKind::Read,
         "List the materials the program knows, with their density in g/cm3, and the appearances (colours) a part can be given.",
         material_list);
     r.add(MODULE, "part.set_material", CommandKind::Write,
-        "Say what a part is made of: a material from material.list (its density is used), or any name with a density in g/cm3. Mass in part.measure follows the density.",
+        "Say what a part is made of: a material from material.list, library or your own (its density is used, and its look: colour, roughness, pattern), or any name with a density in g/cm3. Mass in part.measure follows the density.",
         set_material);
     r.add(MODULE, "part.set_appearance", CommandKind::Write,
         "Say how a whole part looks: a colour like #9aa7b6, a name from the `appearances` of material.list, or an empty text for the one its material comes in. Changes no mass. Names from appearance.list (Brushed steel, woods, glass ...) are for part.set_surface, which paints a body or a face; this command refuses them and says so.",

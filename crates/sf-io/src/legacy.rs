@@ -179,7 +179,7 @@ pub fn read(path: &Path) -> Result<LegacyFile, IoError> {
                 .cloned()
                 .unwrap_or_default(),
             model,
-            extra,
+            extra: extra.into(),
             unknown_members: IndexMap::new(),
             manifest_extra,
             thumbnail,

@@ -78,6 +78,25 @@ struct DocInput {
 fn part_threads(s: &mut Session, i: DocInput) -> CommandResult {
     let (id, r) = rebuilt(s, i.doc.as_deref())?;
     let (_, entry) = s.entry(Some(&id))?;
+    let cosmetic = crate::cosmetic::of_rebuilt(&r);
+    // what the hand, the starts and the cosmetic thread of a feature say, beside the table's
+    let extra = |v: &mut Value, f: &Value| {
+        v["left_hand"] = json!(f.get("left_hand").and_then(Value::as_bool) == Some(true));
+        v["starts"] = f
+            .get("starts")
+            .and_then(|s| {
+                s.as_i64()
+                    .or_else(|| s.as_str().and_then(|t| t.trim().parse().ok()))
+            })
+            .map_or(json!(1), |n| json!(n));
+        v["cosmetic"] = json!(
+            cosmetic
+                .iter()
+                .filter(|(fid, _)| *fid == feature_id(f))
+                .map(|(_, t)| t.to_json())
+                .collect::<Vec<_>>()
+        );
+    };
     let mut out = Vec::new();
     for f in features(&entry.doc.model) {
         if f.get("suppressed").and_then(Value::as_bool) == Some(true) {
@@ -85,19 +104,30 @@ fn part_threads(s: &mut Session, i: DocInput) -> CommandResult {
         }
         if feature_type(f) == "thread" {
             // a thread put on a round face: noted with the face it is on
-            if let Some(t) = Thread::find(
+            if let Some((t, _)) = crate::thread_form::resolve(
                 f.get("standard")
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .trim(),
             ) {
                 let mut v = thread_json(&t);
+                // the form it was built with: class and limits, taper, the diameters at the start
+                let fid = feature_id(f);
+                if let Some((_, rep)) = r
+                    .reports
+                    .iter()
+                    .find(|(id, rep)| *id == fid && rep.get(crate::thread_form::FORM_KEY).is_some())
+                {
+                    v["form"] = rep[crate::thread_form::FORM_KEY].clone();
+                }
+                v["tolerance_class"] = f.get("tolerance_class").cloned().unwrap_or(Value::Null);
                 v["feature"] = json!(feature_id(f));
                 v["name"] = json!(feature_name(f));
                 v["purpose"] = json!("face");
                 v["modelled"] = json!(f.get("modelled").and_then(Value::as_bool) == Some(true));
                 v["thread_length"] = f.get("length").cloned().unwrap_or(Value::Null);
                 v["face"] = f.get("face_ref").cloned().unwrap_or(Value::Null);
+                extra(&mut v, f);
                 out.push(v);
             }
             continue;
@@ -147,9 +177,12 @@ fn part_threads(s: &mut Session, i: DocInput) -> CommandResult {
                 Some("coarse") => sf_standards::Fit::Coarse,
                 _ => sf_standards::Fit::Medium,
             };
-            sf_standards::clearance_hole(t.major, fit)
+            crate::features::hole::clearance_diameter(&t, fit)
         });
         v["centres"] = json!(centres);
+        if purpose == "tapped" {
+            extra(&mut v, f);
+        }
         out.push(v);
     }
     Ok(Output::new(json!({"doc": id, "threads": out})))
@@ -167,7 +200,7 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "part.threads",
         CommandKind::Read,
-        "List the holes of the part that were made for a thread (a `standard` in feature.add_hole): the thread, whether the hole is tapped or a clearance hole, whether the thread is cut as geometry, and where the holes are.",
+        "List the threads of the part: the holes made for a thread (a `standard` in feature.add_hole) and the threads put on round faces (feature.add_thread). For each: the thread, whether the hole is tapped or a clearance hole, whether the thread is cut as geometry, its hand (`left_hand`) and `starts`, where the holes are, for a thread on a face its `tolerance_class` and under `form` what it was built with (`callout`, `limits` of the class in mm, `tapered`, `taper_per_length`, the diameters at its start, `internal`, `length`), and under `cosmetic` each thread that is only noted, as the view and a drawing draw it (`start` on the axis, `axis`, `length`, `face_radius`, `line_radius`, `internal`, `callout`).",
         part_threads,
     );
 }

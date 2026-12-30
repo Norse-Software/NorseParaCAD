@@ -1,9 +1,7 @@
 //! Where every flange is, folded and flat, and the flat pattern that comes out of it.
 
 use crate::geom::{self, P2};
-use crate::model::{
-    Direction, EdgeSel, Flange, ReliefKind, SheetError, Tree, bend_allowance, edge_geometry, fail,
-};
+use crate::model::{Direction, EdgeSel, Flange, ReliefKind, SheetError, Tree, edge_geometry, fail};
 
 /// The number of straight pieces a round relief's half-round bottom is drawn with.
 pub const RELIEF_ARC_SEGMENTS: usize = 24;
@@ -125,6 +123,8 @@ pub struct Layout {
     pub forms: Vec<crate::FormPlaced>,
     /// The reliefs cut at corners where two flanges meet.
     pub corner_reliefs: Vec<crate::CornerReliefCut>,
+    /// The tabs overlapping corners add to the legs of their flanges.
+    pub corner_tabs: Vec<crate::CornerTab>,
 }
 
 /// A bend as a line in the flat pattern.
@@ -189,11 +189,15 @@ impl Tree {
             holes: Vec::new(),
             forms: Vec::new(),
             corner_reliefs: Vec::new(),
+            corner_tabs: Vec::new(),
         };
         layout.reliefs = self.relief_cuts(&layout)?;
         layout.check_overlaps(self)?;
         layout.corner_reliefs = self.place_corner_reliefs(&layout)?;
+        layout.corner_tabs = self.place_corner_tabs(&layout)?;
         layout.holes = self.place_cutouts(&layout)?;
+        let cuts = self.place_sheet_cuts(&layout)?;
+        layout.holes.extend(cuts);
         layout.forms = self.place_forms(&layout)?;
         Ok(layout)
     }
@@ -307,7 +311,7 @@ impl Tree {
 
         let th = f.angle.to_radians();
         let (sn, cs) = th.sin_cos();
-        let allowance = bend_allowance(f.angle, r, self.def.k_factor, t);
+        let allowance = self.allowance_of(f.angle, r);
         // the bend turns the frame about its u axis
         let (bend_end, tip) = match f.direction {
             Direction::Up => {
@@ -531,14 +535,15 @@ impl Tree {
         let n = self.base.points.len();
         let mut path: Vec<P2> = Vec::new();
         let mut at_point: Vec<usize> = Vec::with_capacity(n);
-        for i in 0..n {
+        for (i, &corner) in self.base.points.iter().enumerate() {
             at_point.push(path.len());
-            path.push(self.base.points[i]);
+            path.push(corner);
             for c in layout.children(None, i) {
                 layout.detour(c, &mut path);
             }
         }
         let path = with_corner_reliefs(&path, &at_point, &layout.corner_reliefs)?;
+        let path = crate::corner_overlap::with_corner_tabs(&path, &layout)?;
         let outline = geom::ccw(&geom::tidy(&path));
 
         let mut pieces = vec![self.base.points.clone()];
@@ -564,6 +569,7 @@ impl Tree {
         area -= layout.reliefs.iter().map(|c| c.area).sum::<f64>();
         area -= layout.holes.iter().map(|h| h.area).sum::<f64>();
         area -= layout.corner_reliefs.iter().map(|c| c.area).sum::<f64>();
+        area += layout.corner_tabs.iter().map(|c| c.area).sum::<f64>();
         let mut min = [f64::INFINITY; 2];
         let mut max = [f64::NEG_INFINITY; 2];
         for q in &outline {

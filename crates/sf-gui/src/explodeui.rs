@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use eframe::egui::{self, Color32, Pos2, RichText, Stroke, WidgetInfo, WidgetType, pos2};
+use eframe::egui::{self, Pos2, Stroke, WidgetInfo, WidgetType, pos2};
 use serde_json::{Value, json};
 use sf_viewport::Body;
 
@@ -110,6 +110,9 @@ pub struct ExploUi {
     pub draw_trail: bool,
     /// Whether the dashed trails are drawn over the 3D view.
     pub show_trails: bool,
+    /// The note of each step that has one, by (view, step): the assembly instructions
+    /// (`presentation.set_note`, see `presentspecs`).
+    pub step_notes: std::collections::HashMap<(i64, i64), String>,
 }
 
 impl Default for ExploUi {
@@ -130,6 +133,7 @@ impl Default for ExploUi {
             distance: "30".to_owned(),
             draw_trail: true,
             show_trails: true,
+            step_notes: std::collections::HashMap::new(),
         }
     }
 }
@@ -282,6 +286,7 @@ impl Shell {
         match name {
             "explode.list" => {
                 self.explo.loaded = true;
+                self.explo.step_notes = crate::presentspecs::notes_of(r);
                 self.explo.views = r["explosions"]
                     .as_array()
                     .into_iter()
@@ -442,9 +447,9 @@ impl Shell {
             self.explo.loaded = true;
             self.assembly_command("explode.list", json!({}));
         }
-        ui.add_space(8.0);
+        ui.add_space(crate::theme::space::MD);
         ui.separator();
-        ui.label(RichText::new("Exploded views").weak());
+        crate::theme::panel::section(ui, "Exploded views");
         let mut cmd: Option<(&'static str, Value)> = None;
         ui.horizontal_wrapped(|ui| {
             let b = ui.button("New exploded view");
@@ -464,7 +469,10 @@ impl Shell {
             }
         });
         if self.explo.views.is_empty() {
-            ui.label("None yet. Make one, then add steps that pull parts apart.");
+            crate::theme::panel::empty(
+                ui,
+                "None yet. Make one, then add steps that pull parts apart.",
+            );
         }
         if let Some(sel) = self.explo.sel {
             let names: Vec<(i64, String)> = self
@@ -491,7 +499,10 @@ impl Shell {
             // the slider and play
             ui.horizontal(|ui| {
                 let mut t = self.explo.t;
-                let r = ui.add(egui::Slider::new(&mut t, 0.0..=1.0).text("Explode"));
+                let r = crate::theme::paint::slider(
+                    ui,
+                    egui::Slider::new(&mut t, 0.0..=1.0).text("Explode"),
+                );
                 r.widget_info(|| WidgetInfo::slider(true, t, "Explode"));
                 if r.changed() {
                     self.explo.t = t;
@@ -512,7 +523,7 @@ impl Shell {
                 }
             });
             // the steps
-            ui.label(RichText::new("Steps").weak());
+            crate::theme::panel::section(ui, "Steps");
             let steps = self
                 .explo
                 .views
@@ -521,20 +532,14 @@ impl Shell {
                 .map(|v| v.steps.clone())
                 .unwrap_or_default();
             if steps.is_empty() {
-                ui.label("No steps yet.");
+                crate::theme::panel::empty(ui, "No steps yet.");
             }
             for (n, s) in steps.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(format!("{}. {}", n + 1, step_text(s)));
-                    let x = ui.small_button("x");
-                    x.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::Button,
-                            true,
-                            format!("Remove step {}", n + 1),
-                        )
-                    });
-                    if crate::tips::on(x, "explode:Remove step", "Remove the step", None).clicked()
+                    let name = format!("Remove step {}", n + 1);
+                    if crate::dialogshell::remove_button_for(ui, &name, "explode:Remove step", None)
+                        .clicked()
                     {
                         cmd = Some((
                             "explode.remove_step",
@@ -543,12 +548,14 @@ impl Shell {
                     }
                 });
             }
+            // the same steps turned round: the order the parts go together in, with notes
+            self.assembly_order_panel(ui);
             // a new step
-            ui.label(RichText::new("A new step").weak());
+            crate::theme::panel::section(ui, "A new step");
             ui.horizontal_wrapped(|ui| {
                 for c in info.components.iter().filter(|c| !c.suppressed) {
                     let mut on = self.explo.ticked.contains(&c.name);
-                    let r = ui.checkbox(&mut on, &c.name);
+                    let r = crate::theme::paint::checkbox(ui, &mut on, &c.name);
                     r.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -591,9 +598,13 @@ impl Shell {
                     WidgetInfo::labeled(WidgetType::TextEdit, true, "Step distance (mm)")
                 });
             });
-            let r = ui.checkbox(&mut self.explo.draw_trail, "Draw a trail");
+            let r = crate::theme::paint::checkbox(ui, &mut self.explo.draw_trail, "Draw a trail");
             crate::tips::on(r, "explode:Draw a trail", "Draw a trail", None);
-            let r = ui.checkbox(&mut self.explo.show_trails, "Show trails in the view");
+            let r = crate::theme::paint::checkbox(
+                ui,
+                &mut self.explo.show_trails,
+                "Show trails in the view",
+            );
             crate::tips::on(r, "explode:Show trails", "Show trails in the view", None);
             let distance = self.explo.distance.trim().parse::<f64>().ok();
             let can = !self.explo.ticked.is_empty() && distance.is_some_and(|d| d >= 0.0);
@@ -631,7 +642,7 @@ impl Shell {
             });
         }
         if !self.explo.note.is_empty() {
-            ui.colored_label(Color32::from_rgb(235, 140, 60), self.explo.note.clone());
+            ui.colored_label(crate::theme::tokens_of(ui).warning, self.explo.note.clone());
         }
         if let Some((name, args)) = cmd {
             self.assembly_command(name, args);
@@ -663,7 +674,7 @@ impl Shell {
                 .map(|(x, y, _)| pos2(view.left() + x as f32, view.top() + y as f32))
         };
         let painter = ui.painter_at(view);
-        let ink = Color32::from_rgb(255, 170, 60);
+        let ink = crate::theme::tokens_of(ui).warning;
         let faint = ink.gamma_multiply(0.4);
         let dashed = |a: Pos2, b: Pos2, stroke: Stroke| {
             for (p, q) in dashes([a.x, a.y], [b.x, b.y], 7.0, 4.0) {

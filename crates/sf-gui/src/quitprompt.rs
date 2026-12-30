@@ -141,33 +141,51 @@ impl Shell {
         let title = self.docs[i].title.clone();
         let more = open.len() - 1;
         let (mut save, mut skip, mut skip_all, mut cancel) = (false, false, false, false);
-        self.centred(egui::Window::new("Save changes?"))
-            .id(egui::Id::new("quit-save-changes"))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+        let head = crate::dialogshell::Head::new("Save changes?");
+        crate::dialogshell::show(
+            ctx,
+            egui::Id::new("quit-save-changes"),
+            self.centred(egui::Window::new("Save changes?"))
+                .resizable(false),
+            &head,
+            |ui| {
                 ui.label(format!("Save changes to {title}?"));
                 if more > 0 {
-                    let s = if more == 1 { "" } else { "s" };
-                    ui.label(format!("{more} more document{s} with changes are open."));
+                    let (s, are) = if more == 1 { ("", "is") } else { ("s", "are") };
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "{more} more document{s} with changes {are} open."
+                        ))
+                        .color(crate::theme::tokens_of(ui).text_muted),
+                    );
                 }
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    let button = |ui: &mut egui::Ui, text: &str, name: &str, key: &str| {
-                        let b = ui.button(text);
+                // the primary at the right, then the others from the right
+                crate::dialogshell::footer(ui, Some(crate::dialogshell::ESC_HINT), |ui| {
+                    let button = |ui: &mut egui::Ui, text: &str, name: &str, key: &str, main| {
+                        let b = if main {
+                            crate::dialogshell::primary_button(ui, text, true)
+                        } else {
+                            crate::dialogshell::secondary_button(ui, text, true)
+                        };
                         let name = name.to_owned();
                         b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
                         crate::tips::on(b, key, text, None).clicked()
                     };
-                    save = button(ui, "Save", SAVE, "quit:Save");
-                    skip = button(ui, "Don't save", DONT_SAVE, "quit:Dont save");
+                    save = button(ui, "Save", SAVE, "quit:Save", true);
+                    skip = button(ui, "Don't save", DONT_SAVE, "quit:Dont save", false);
                     if more > 0 {
-                        skip_all =
-                            button(ui, "Don't save any", DONT_SAVE_ANY, "quit:Dont save any");
+                        skip_all = button(
+                            ui,
+                            "Don't save any",
+                            DONT_SAVE_ANY,
+                            "quit:Dont save any",
+                            false,
+                        );
                     }
-                    cancel = button(ui, "Cancel", CANCEL, "quit:Cancel");
+                    cancel = button(ui, "Cancel", CANCEL, "quit:Cancel", false);
                 });
-            });
+            },
+        );
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             cancel = true;
         }

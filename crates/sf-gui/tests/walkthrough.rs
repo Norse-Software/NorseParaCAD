@@ -4,6 +4,8 @@
 //! is rounded. The faces and the edge are picked by clicking in the 3D view, not by setting the
 //! selection. What is made is compared with the volume the formulas give. (F13.0.)
 
+mod dialog_reach;
+use dialog_reach::reach;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -75,7 +77,9 @@ fn volume(h: &Harness<'static, App>) -> f64 {
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -122,6 +126,7 @@ fn on_screen(h: &Harness<'static, App>, p: [f64; 3]) -> egui::Pos2 {
 }
 
 fn type_in(h: &mut Harness<'static, App>, label: &str, text: &str) {
+    reach(h, Some(egui::accesskit::Role::TextInput), label);
     // the panel may scroll: with larger text the field can be below the fold
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label)
         .scroll_to_me();
@@ -234,6 +239,11 @@ fn a_plate_with_a_hole_and_a_rounded_edge_is_made_with_the_mouse_alone() {
         "a click on an edge selects it, got {sel:?}"
     );
     button(&mut h, 1, "Fillet");
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected edge",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected edge")
         .click();
     h.run_steps(3);
@@ -288,6 +298,11 @@ fn a_box_is_hollowed_open_at_the_face_that_was_clicked() {
         h.state().shell.docs[0].selected
     );
     button(&mut h, 1, "Shell");
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected face",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
         .click();
     h.run_steps(3);
@@ -629,11 +644,9 @@ fn every_drop_down_list_in_a_window_has_a_name() {
 }
 
 /// The folder the test's file dialogs open in, so nothing is written anywhere else.
-/// The box for a file's name in the file dialog: the last one (the one at the top searches).
+/// The box for a file's name in the file dialog.
 fn name_box<'a>(h: &'a Harness<'static, App>) -> egui_kittest::Node<'a> {
-    h.query_all_by_role(egui::accesskit::Role::TextInput)
-        .last()
-        .expect("a box for the name")
+    h.get_by_label(sf_gui::filebrowser::NAME_FIELD)
 }
 
 fn work_folder(h: &mut Harness<'static, App>, name: &str) -> std::path::PathBuf {
@@ -650,7 +663,7 @@ fn a_part_is_saved_through_the_file_dialog_closed_and_opened_again_through_it() 
     let dir = work_folder(&mut h, "save");
     button(&mut h, 0, "Save As");
     h.run_steps(8);
-    // the name is typed in the box at the bottom (the one at the top searches)
+    // the name is typed in the box at the bottom
     name_box(&h).click();
     h.run_steps(2);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -685,9 +698,9 @@ fn a_part_is_saved_through_the_file_dialog_closed_and_opened_again_through_it() 
         .find(|n| {
             n.accesskit_node()
                 .label()
-                // the dialog's entry has the file mark in front (the Home screen's list of
-                // recent files has the same name without it)
-                .is_some_and(|l| l.contains("walk.sforge") && l.starts_with('\u{1F5CB}'))
+                // the dialog's entry is called "File walk.sforge" (the Home screen's list of
+                // recent files has the same name without "File")
+                .is_some_and(|l| l == "File walk.sforge")
         })
         .expect("the file in the list")
         .click();
@@ -841,6 +854,20 @@ fn a_drawing_of_the_part_that_is_open_takes_it_from_the_list_of_open_documents()
 
 /// Pick an entry of a drop-down list by its name and the words of the entry.
 fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
+    // (Operation is a row of picture buttons, named "Operation: <what it does>")
+    let picture = format!("{list}: {entry}");
+    if h.query_by_role_and_label(egui::accesskit::Role::Button, &picture)
+        .is_some()
+    {
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &picture)
+            .scroll_to_me();
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &picture)
+            .click();
+        h.run_steps(3);
+        return;
+    }
+    reach(h, Some(egui::accesskit::Role::ComboBox), list);
     // the panel may scroll: with larger text the box can be below the fold
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list)
         .scroll_to_me();
@@ -990,6 +1017,11 @@ fn a_thread_is_put_on_a_shaft_by_clicking_its_round_face() {
         h.state().shell.docs[0].selected
     );
     button(&mut h, 1, "Thread");
+    reach(
+        &mut h,
+        Some(egui::accesskit::Role::Button),
+        "Add selected face",
+    );
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Add selected face")
         .click();
     h.run_steps(3);

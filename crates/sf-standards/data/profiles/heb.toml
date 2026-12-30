@@ -1,0 +1,34 @@
+# H-beams HEB (standard series, parallel flanges) with their root radius, sizes 100 to 300 (the same sizes are in EN 10365).
+# Modelled with the root radius r; the flange tips are sharp.
+# Values typed by the program's makers from memory of the standard named (facts re-keyed into our
+# own columns; no text, figure or table layout of the standard is copied). Not compared with the
+# document by a person and not with a second open source: every row is "unverified"
+# (docs/CATALOGUE-DATA.md).
+id = "heb"
+name = "H-beam HEB (parallel flanges, with root radius)"
+standard = "EN 10365"
+group = "Profiles"
+lengths = "free"
+length_series = "profile_lengths"
+
+columns = [
+  { name = "h", unit = "mm", what = "height" },
+  { name = "b", unit = "mm", what = "flange width" },
+  { name = "tw", unit = "mm", what = "web thickness" },
+  { name = "tf", unit = "mm", what = "flange thickness" },
+  { name = "r", unit = "mm", what = "root radius" },
+]
+
+rows = [
+  { size = "100", h = 100.0, b = 100.0, tw = 6.0, tf = 10.0, r = 12.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "120", h = 120.0, b = 120.0, tw = 6.5, tf = 11.0, r = 12.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "140", h = 140.0, b = 140.0, tw = 7.0, tf = 12.0, r = 12.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "160", h = 160.0, b = 160.0, tw = 8.0, tf = 13.0, r = 15.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "180", h = 180.0, b = 180.0, tw = 8.5, tf = 14.0, r = 15.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "200", h = 200.0, b = 200.0, tw = 9.0, tf = 15.0, r = 18.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "220", h = 220.0, b = 220.0, tw = 9.5, tf = 16.0, r = 18.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "240", h = 240.0, b = 240.0, tw = 10.0, tf = 17.0, r = 21.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "260", h = 260.0, b = 260.0, tw = 10.0, tf = 17.5, r = 24.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "280", h = 280.0, b = 280.0, tw = 10.5, tf = 18.0, r = 24.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+  { size = "300", h = 300.0, b = 300.0, tw = 11.0, tf = 19.0, r = 27.0, source = ["en10365"], licence = "facts", verified = "unverified" },
+]

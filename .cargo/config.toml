@@ -1,8 +1,16 @@
 # Find the OpenCASCADE shared libraries at run time without LD_LIBRARY_PATH.
-# Paths are relative to the executable: binaries sit in target/<profile>/ or in
-# target/<profile>/deps/. Packaging (AppImage) sets its own relative path.
+# Paths are relative to the executable (so no folder of whoever built it is stored in it).
+# Several depths are listed because the program sits at different places under target/:
+#   target/<profile>/                        (the program itself)
+#   target/<profile>/deps/                   (older cargo: test programs)
+#   target/<profile>/build/<pkg>/<hash>/out/ (cargo 1.100: test programs and build outputs)
+# and the same one level deeper when a --target is given. A folder that does not exist in the
+# path list does no harm. Packaging (AppImage) replaces the list with its own relative path
+# (`patchelf --set-rpath` in tools/appdir.sh), so none of these reach the shipped program.
 [target.x86_64-unknown-linux-gnu]
 rustflags = [
     "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../third_party/occt/install/lib",
     "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../../third_party/occt/install/lib",
+    "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../../../../../third_party/occt/install/lib",
+    "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../../../../../../third_party/occt/install/lib",
 ]

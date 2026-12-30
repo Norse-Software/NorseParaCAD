@@ -4,7 +4,7 @@
 //! (`sheetmetal.flat_pattern`, the command an agent gives); the window works out nothing itself
 //! except the flat plate it shows.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 use sf_viewport::Body;
 
@@ -38,6 +38,10 @@ pub struct SheetUi {
     pub bend_lines_drawn: std::sync::atomic::AtomicUsize,
     /// The window of the sheet styles.
     pub styles: crate::sheetstyleui::StyleWin,
+    /// The rows of the bend deduction table (what `sheetmetal.deduction_list` answered).
+    pub deductions: Vec<Value>,
+    /// The fields of a new row as typed: inner radius (blank: the sheet's), angle, deduction.
+    pub deduction_text: [String; 3],
     revision: u64,
 }
 
@@ -67,43 +71,33 @@ pub fn weight_text(kg: f64) -> String {
 
 /// The flat blank as a plate of the sheet's thickness, to show in the view.
 fn flat_body(p: &Value, revision: u64) -> Option<Body> {
-    let z = num(&p["z"]);
-    let t = num(&p["sheet"]["thickness"]);
-    let points: Vec<[f64; 3]> = p["outline"]
-        .as_array()?
-        .iter()
-        .filter_map(|q| Some([q[0].as_f64()?, q[1].as_f64()?, z]))
-        .collect();
-    if points.len() < 3 || t <= 0.0 {
-        return None;
-    }
     sf_kernel::init();
-    // the cut-outs are holes in the blank
-    let holes: Vec<Vec<[f64; 3]>> = p["holes"]
-        .as_array()
-        .map(|l| {
-            l.iter()
-                .map(|h| {
-                    h["polygon"]
-                        .as_array()
-                        .map(|q| {
-                            q.iter()
-                                .filter_map(|c| Some([c[0].as_f64()?, c[1].as_f64()?, z]))
-                                .collect()
-                        })
-                        .unwrap_or_default()
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let hole_refs: Vec<&[[f64; 3]]> = holes.iter().map(Vec::as_slice).collect();
-    let face = if hole_refs.is_empty() {
-        sf_kernel::polygon_face(&points).ok()?
-    } else {
-        sf_kernel::polygon_face_with_holes(&points, &hole_refs).ok()?
-    };
-    let plate = sf_kernel::extrude(&face, [0.0, 0.0, 1.0], t).ok()?;
+    let plate = sf_part::flat_blank::blank_of(p).ok()?;
     Body::from_shape(FLAT_ID, "Flat pattern", FLAT_COLOUR, revision, &plate).ok()
+}
+
+/// What the flat pattern leaves out, in the window: a DXF saved from it is short of these.
+fn notes_ui(ui: &mut egui::Ui, p: &Value) {
+    let notes: Vec<&str> = p["notes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| n["text"].as_str())
+        .collect();
+    if notes.is_empty() {
+        return;
+    }
+    let colour = crate::theme::tokens_of(ui).warning;
+    ui.add_space(6.0);
+    ui.label(RichText::new("Check before cutting").strong().color(colour));
+    egui::ScrollArea::vertical()
+        .id_salt("sheet_flat_notes")
+        .max_height(110.0)
+        .show(ui, |ui| {
+            for n in notes {
+                ui.add(egui::Label::new(RichText::new(n).color(colour)).wrap());
+            }
+        });
 }
 
 impl Shell {
@@ -127,6 +121,7 @@ impl Shell {
         };
         if let Some(l) = &self.live {
             l.command("sheetmetal.flat_pattern", json!({"doc": id}));
+            l.command("sheetmetal.deduction_list", json!({"doc": id}));
             self.sheet.asked = Some((id, gen_));
         }
     }
@@ -155,6 +150,30 @@ impl Shell {
                 }
                 // the flat plate shown is of the old pattern: it is made again from the new
                 self.sheet_unshow();
+                true
+            }
+            "sheetmetal.deduction_list" => {
+                if ok {
+                    self.sheet.deductions = result["result"]["rows"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                }
+                true
+            }
+            "sheetmetal.deduction_set" | "sheetmetal.deduction_remove" => {
+                if ok {
+                    self.sheet.error = None;
+                    // the bends have new allowances: read the pattern and the table again
+                    self.sheet_request();
+                } else {
+                    self.sheet.error = Some(
+                        result["error"]["message"]
+                            .as_str()
+                            .unwrap_or("The deduction table could not be changed.")
+                            .to_owned(),
+                    );
+                }
                 true
             }
             "sheetmetal.export_dxf" => {
@@ -288,9 +307,9 @@ impl Shell {
             };
             let down = b["direction"].as_str() == Some("down");
             let colour = if down {
-                Color32::from_rgb(40, 110, 230)
+                crate::theme::tokens_of(ui).info
             } else {
-                Color32::from_rgb(235, 120, 20)
+                crate::theme::tokens_of(ui).accent
             };
             painter.extend(egui::Shape::dashed_line(
                 &[a, c],
@@ -323,6 +342,11 @@ impl Shell {
             self.sheet_unshow();
             return;
         }
+        // it is a window of parts: over an assembly or a drawing it waits, and is back when a
+        // part is in front again
+        if !self.unfold_in_front() {
+            return;
+        }
         // the part changed under the window (another feature, an undo, another tab): ask again
         let now = self
             .docs
@@ -334,6 +358,13 @@ impl Shell {
         let mut close = false;
         let mut toggle = false;
         let mut save = false;
+        let mut deduction: Option<(&'static str, Value)> = None;
+        let doc_id = self.docs.get(self.active).and_then(|d| d.id.clone());
+        let unit = self
+            .docs
+            .get(self.active)
+            .map(|d| d.units)
+            .unwrap_or_default();
         self.at_view_bottom_right(egui::Window::new("Flat pattern"))
             .id(egui::Id::new(WINDOW))
             .collapsible(false)
@@ -341,14 +372,22 @@ impl Shell {
             .show(ctx, |ui| {
                 ui.set_min_width(420.0);
                 if let Some(p) = &self.sheet.pattern {
-                    summary_ui(ui, p);
+                    summary_ui(ui, p, unit);
                     ui.add_space(6.0);
                     bend_table_ui(ui, p);
+                    notes_ui(ui, p);
                 } else if self.sheet.error.is_none() {
                     ui.label("Reading the part...");
                 }
+                deductions_ui(
+                    ui,
+                    &self.sheet.deductions,
+                    &mut self.sheet.deduction_text,
+                    &doc_id,
+                    &mut deduction,
+                );
                 if let Some(e) = &self.sheet.error {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+                    ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
                 }
                 if let Some(path) = &self.sheet.saved {
                     ui.label(RichText::new(format!("Saved as {path}")).weak());
@@ -399,36 +438,67 @@ impl Shell {
                 self.sheet_sync_view();
             }
         }
+        if let Some((name, args)) = deduction {
+            match &self.live {
+                Some(l) => l.command(name, args),
+                None => self.sheet.error = Some("The session is not running.".to_owned()),
+            }
+        }
         if save {
             self.ask_file(crate::files::Purpose::ExportFlat);
         }
         if close {
-            self.sheet.open = false;
-            if self.sheet.unfolded {
-                self.sheet.unfolded = false;
-                self.sheet_unshow();
-                self.sheet_fit(false);
-            }
+            self.sheet_close();
         }
+    }
+
+    /// Close the window (its Close button, Esc): the part is shown folded again.
+    pub fn sheet_close(&mut self) {
+        self.sheet.open = false;
+        if self.sheet.unfolded {
+            self.sheet.unfolded = false;
+            self.sheet_unshow();
+            self.sheet_fit(false);
+        }
+    }
+
+    /// Whether the window is drawn (it is not over an assembly or a drawing).
+    pub fn unfold_in_front(&self) -> bool {
+        !self.home
+            && self.docs.get(self.active).is_some_and(|d| {
+                d.session_kind
+                    .is_none_or(|k| k == sf_core::model::DocKind::Part)
+            })
     }
 }
 
-fn summary_ui(ui: &mut egui::Ui, p: &Value) {
+fn summary_ui(ui: &mut egui::Ui, p: &Value, unit: sf_core::units::LengthUnit) {
+    // in the document's unit: millimetres as before (two decimals), inches with four
+    let l = |mm: f64| match unit {
+        sf_core::units::LengthUnit::Mm => nice(mm),
+        u => sf_core::units::plain_number(u.from_mm(mm), u),
+    };
+    let sym = unit.symbol();
     let s = &p["sheet"];
     let material = s["material"].as_str().filter(|m| !m.is_empty());
     ui.label(format!(
-        "Sheet: {} mm{}, inner radius {} mm, K-factor {}",
-        nice(num(&s["thickness"])),
+        "Sheet: {} {sym}{}, inner radius {} {sym}, K-factor {}",
+        l(num(&s["thickness"])),
         material.map(|m| format!(" {m}")).unwrap_or_default(),
-        nice(num(&s["radius"])),
+        l(num(&s["radius"])),
         nice(num(&s["k_factor"])),
     ));
     ui.label(format!(
-        "Blank size: {} x {} mm",
-        nice(num(&p["blank"]["width"])),
-        nice(num(&p["blank"]["height"])),
+        "Blank size: {} x {} {sym}",
+        l(num(&p["blank"]["width"])),
+        l(num(&p["blank"]["height"])),
     ));
-    ui.label(format!("Blank area: {} mm2", nice(num(&p["area"]))));
+    let a = num(&p["area"]);
+    let a = match unit {
+        sf_core::units::LengthUnit::Mm => nice(a),
+        u => sf_core::units::plain_number(u.from_mm(u.from_mm(a)), u),
+    };
+    ui.label(format!("Blank area: {a} {sym}2"));
     let holes = p["holes"].as_array().map_or(0, Vec::len);
     let forms = p["form_marks"].as_array().map_or(0, Vec::len);
     if holes + forms > 0 {
@@ -470,9 +540,95 @@ fn bend_table_ui(ui: &mut egui::Ui, p: &Value) {
                 ui.label(format!("{}\u{b0}", nice(num(&b["angle"]))));
                 ui.label(nice(num(&b["radius"])));
                 ui.label(b["direction"].as_str().unwrap_or("up").to_owned());
-                ui.label(nice(num(&b["allowance"])));
+                // a bend that takes its allowance from the deduction table says so
+                if b["rule"].as_str() == Some("deduction") {
+                    ui.label(format!("{} (table)", nice(num(&b["allowance"]))));
+                } else {
+                    ui.label(nice(num(&b["allowance"])));
+                }
                 ui.label(nice(num(&b["length"])));
                 ui.end_row();
             }
+        });
+}
+
+/// The bend deduction table: closed by default. The rows of the table, three fields for a new row
+/// (inner radius, angle, deduction) and the buttons that set a row and clear the table. What is
+/// asked goes out through `deduction`; the session checks the numbers.
+fn deductions_ui(
+    ui: &mut egui::Ui,
+    rows: &[Value],
+    text: &mut [String; 3],
+    doc: &Option<String>,
+    deduction: &mut Option<(&'static str, Value)>,
+) {
+    egui::CollapsingHeader::new("Bend deductions")
+        .id_salt("sheet_deductions")
+        .default_open(false)
+        .show(ui, |ui| {
+            let used = rows.iter().filter(|r| r["applies"] == json!(true)).count();
+            if rows.is_empty() {
+                ui.label("No rows: every bend uses the K-factor.");
+            } else {
+                ui.label(format!(
+                    "{} rows, {used} for this sheet. A bend with a row uses it, the others use the K-factor.",
+                    rows.len()
+                ));
+                egui::Grid::new("sheet_deduction_rows")
+                    .striped(true)
+                    .num_columns(5)
+                    .show(ui, |ui| {
+                        for h in ["Material", "Thickness", "Radius", "Angle", "Deduction"] {
+                            ui.label(RichText::new(h).strong());
+                        }
+                        ui.end_row();
+                        for r in rows {
+                            let m = r["material"].as_str().filter(|m| !m.is_empty());
+                            ui.label(m.unwrap_or("any"));
+                            ui.label(nice(num(&r["thickness"])));
+                            ui.label(nice(num(&r["radius"])));
+                            ui.label(format!("{}\u{b0}", nice(num(&r["angle"]))));
+                            ui.label(nice(num(&r["deduction"])));
+                            ui.end_row();
+                        }
+                    });
+            }
+            const LABELS: [&str; 3] = ["Inner radius (blank: the sheet's)", "Angle", "Deduction"];
+            const KEYS: [&str; 3] = [
+                "sheet:Deduction radius",
+                "sheet:Deduction angle",
+                "sheet:Deduction value",
+            ];
+            egui::Grid::new("sheet_deduction_fields")
+                .num_columns(2)
+                .show(ui, |ui| {
+                    for i in 0..3 {
+                        ui.label(LABELS[i]);
+                        let e = ui.add(egui::TextEdit::singleline(&mut text[i]).desired_width(70.0));
+                        e.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, LABELS[i]));
+                        crate::tips::on(e, KEYS[i], LABELS[i], None);
+                        ui.end_row();
+                    }
+                });
+            ui.horizontal(|ui| {
+                let b = ui.button("Set deduction");
+                b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Set deduction"));
+                if crate::tips::on(b, "sheet:Set deduction", "Set deduction", None).clicked() {
+                    let n = |i: usize| text[i].trim().parse::<f64>().ok();
+                    let mut args = json!({"doc": doc, "angle": n(1), "deduction": n(2)});
+                    if !text[0].trim().is_empty() {
+                        args["radius"] = json!(n(0));
+                    }
+                    *deduction = Some(("sheetmetal.deduction_set", args));
+                }
+                let b = ui.add_enabled(!rows.is_empty(), egui::Button::new("Clear deductions"));
+                b.widget_info(|| {
+                    WidgetInfo::labeled(WidgetType::Button, !rows.is_empty(), "Clear deductions")
+                });
+                if crate::tips::on(b, "sheet:Clear deductions", "Clear deductions", None).clicked()
+                {
+                    *deduction = Some(("sheetmetal.deduction_remove", json!({"doc": doc, "all": true})));
+                }
+            });
         });
 }

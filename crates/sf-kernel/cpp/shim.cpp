@@ -19,6 +19,7 @@
 #include <BRep_Tool.hxx>
 #include <Precision.hxx>
 #include <BRepTopAdaptor_FClass2d.hxx>
+#include <limits>
 #include <ElSLib.hxx>
 #include <GCPnts_QuasiUniformDeflection.hxx>
 #include <GCPnts_UniformDeflection.hxx>
@@ -1488,6 +1489,10 @@ std::unique_ptr<Shape> check(const Shape& a, rust::Str what) {
   return guarded([&] { return wrap(checked(a.s, std::string(what))); });
 }
 
+double solid_volume(const Shape& a) {
+  return guarded([&] { return valid(a.s) ? volume_of(a.s) : 0.0; });
+}
+
 bool is_valid_shape(const Shape& a) { return valid(a.s) && is_valid_solid(a.s); }
 
 std::unique_ptr<Shape> fillet(const Shape& a, rust::Slice<const std::int32_t> edges, double radius) {
@@ -1736,6 +1741,46 @@ std::unique_ptr<Shape> shell_signed(const Shape& a, rust::Slice<const std::int32
         if (!maker.IsDone()) continue;
         TopoDS_Shape result = maker.Shape();
         if (!valid(result) || explore(result, TopAbs_SOLID).Extent() == 0) continue;
+        return wrap(checked(result, "Shell"));
+      } catch (const Standard_Failure& e) {
+        const char* text = e.GetMessageString();
+        last_error = text != nullptr ? text : "";
+      } catch (const std::runtime_error& e) {
+        last_error = e.what();
+      }
+    }
+    fail("shell failed - the wall is probably too thick for the smallest feature on the body" +
+         (last_error.empty() ? std::string() : ": " + last_error));
+  });
+}
+
+// The whole body offset (negative: inwards), as a solid of its own: the other skin of a shell
+// with no face open. `special` faces are offset by their own signed amounts.
+std::unique_ptr<Shape> offset_solid(const Shape& a, double offset,
+                                    rust::Slice<const std::int32_t> special,
+                                    rust::Slice<const double> special_offsets) {
+  return guarded([&] {
+    auto own = pick(a.s, TopAbs_FACE, special, "face");
+    const GeomAbs_JoinType joins[] = {GeomAbs_Intersection, GeomAbs_Arc};
+    std::string last_error;
+    for (const auto join : joins) {
+      try {
+        BRepOffset_MakeOffset maker;
+        maker.Initialize(a.s, offset, 1e-4, BRepOffset_Skin, true, false, join, false, false);
+        for (std::size_t i = 0; i < own.size(); ++i)
+          maker.SetOffsetOnFace(TopoDS::Face(own[i]), special_offsets[i]);
+        maker.MakeOffsetShape();
+        if (!maker.IsDone()) continue;
+        TopoDS_Shape result = maker.Shape();
+        if (!valid(result)) continue;
+        if (explore(result, TopAbs_SOLID).Extent() == 0) {
+          const TopTools_IndexedMapOfShape shells = explore(result, TopAbs_SHELL);
+          if (shells.Extent() != 1) continue;
+          BRepBuilderAPI_MakeSolid solid(TopoDS::Shell(shells.FindKey(1)));
+          if (!solid.IsDone()) continue;
+          result = solid.Shape();
+        }
+        if (volume_of(result) < 0.0) result.Reverse();
         return wrap(checked(result, "Shell"));
       } catch (const Standard_Failure& e) {
         const char* text = e.GetMessageString();
@@ -2317,6 +2362,161 @@ rust::Vec<std::uint32_t> face_uv_triangles(const Shape& a, std::size_t index) {
       out.push_back(static_cast<std::uint32_t>(n2 - 1));
       out.push_back(static_cast<std::uint32_t>(n3 - 1));
     }
+    return out;
+  });
+}
+
+}  // namespace sf
+
+// ------------------------------------------------------------ face parameters, many at once
+// The same answers as face_eval, face_project and face_contains, for many places of one face in
+// one call: what does not depend on the place (the face's surface, its parameter box, its
+// classifier) is made once. For the skin of a sculpt on a body, which asks this of every one of
+// its points.
+
+namespace sf {
+
+namespace {
+
+// Whether a surface's own evaluation can be shared between places without changing a bit of the
+// answer: the elementary surfaces (their formulas have no cached spans, unlike a B-spline).
+bool shareable(GeomAbs_SurfaceType t) {
+  return t == GeomAbs_Plane || t == GeomAbs_Cylinder || t == GeomAbs_Cone || t == GeomAbs_Sphere ||
+         t == GeomAbs_Torus;
+}
+
+// face_eval's numbers at (u, v) on an adaptor of the face.
+void eval_into(const TopoDS_Face& f, const BRepAdaptor_Surface& surface, double u, double v,
+               rust::Vec<double>& out) {
+  gp_Pnt p;
+  gp_Vec du, dv;
+  surface.D1(u, v, p, du, dv);
+  gp_Vec n = du.Crossed(dv);
+  bool singular = false;
+  const double scale = std::max(du.Magnitude() * dv.Magnitude(), 1e-300);
+  const double shortest = std::min(du.Magnitude(), dv.Magnitude());
+  const double longest = std::max(du.Magnitude(), dv.Magnitude());
+  if (n.Magnitude() < 1e-9 * scale || shortest < 1e-9 * longest || n.Magnitude() < 1e-300) {
+    singular = true;
+    double u0, u1, v0, v1;
+    BRepTools::UVBounds(f, u0, u1, v0, v1);
+    const double k = 1e-6;
+    const double us = u + k * ((u0 + u1) / 2.0 - u);
+    const double vs = v + k * ((v0 + v1) / 2.0 - v);
+    gp_Pnt p2;
+    gp_Vec du2, dv2;
+    surface.D1(us, vs, p2, du2, dv2);
+    n = du2.Crossed(dv2);
+  }
+  if (n.Magnitude() > 0.0) n.Normalize();
+  if (f.Orientation() == TopAbs_REVERSED) n.Reverse();
+  for (double d : {p.X(), p.Y(), p.Z(), du.X(), du.Y(), du.Z(), dv.X(), dv.Y(), dv.Z(), n.X(), n.Y(),
+                   n.Z(), singular ? 1.0 : 0.0})
+    out.push_back(d);
+}
+
+}  // namespace
+
+// face_eval at many places (u v pairs): 13 numbers each, in order.
+rust::Vec<double> face_eval_many(const Shape& face, rust::Slice<const double> uv) {
+  return guarded([&] {
+    if (face.s.IsNull() || face.s.ShapeType() != TopAbs_FACE) fail("not a face");
+    const TopoDS_Face f = TopoDS::Face(face.s);
+    rust::Vec<double> out;
+    out.reserve(uv.size() / 2 * 13);
+    const BRepAdaptor_Surface shared(f);
+    const bool share = shareable(shared.GetType());
+    for (std::size_t k = 0; k + 1 < uv.size(); k += 2) {
+      if (share) {
+        eval_into(f, shared, uv[k], uv[k + 1], out);
+      } else {
+        // a surface with cached spans is looked at afresh for every place, as face_eval does
+        const BRepAdaptor_Surface surface(f);
+        eval_into(f, surface, uv[k], uv[k + 1], out);
+      }
+    }
+    return out;
+  });
+}
+
+// face_project for many points (x y z each): 6 numbers each (u, v, distance, the point), or six
+// NaNs for a point that could not be projected.
+rust::Vec<double> face_project_many(const Shape& face, rust::Slice<const double> xyz) {
+  return guarded([&] {
+    if (face.s.IsNull() || face.s.ShapeType() != TopAbs_FACE) fail("not a face");
+    const TopoDS_Face f = TopoDS::Face(face.s);
+    double u0, u1, v0, v1;
+    BRepTools::UVBounds(f, u0, u1, v0, v1);
+    const BRepAdaptor_Surface surface(f);
+    rust::Vec<double> out;
+    out.reserve(xyz.size() / 3 * 6);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    for (std::size_t k = 0; k + 2 < xyz.size(); k += 3) {
+      const TopoDS_Vertex vert = BRepBuilderAPI_MakeVertex(gp_Pnt(xyz[k], xyz[k + 1], xyz[k + 2]));
+      BRepExtrema_DistShapeShape dist(vert, f);
+      if (!dist.IsDone() || dist.NbSolution() < 1) {
+        for (int i = 0; i < 6; ++i) out.push_back(nan);
+        continue;
+      }
+      const gp_Pnt q = dist.PointOnShape2(1);
+      double u = 0.0, v = 0.0;
+      bool have = false;
+      if (dist.SupportTypeShape2(1) == BRepExtrema_IsInFace) {
+        dist.ParOnFaceS2(1, u, v);
+        have = true;
+      }
+      if (!have) {
+        const Handle(Geom_Surface) s = BRep_Tool::Surface(f);
+        ShapeAnalysis_Surface analysis(s);
+        const gp_Pnt2d p = analysis.ValueOfUV(q, 1e-9);
+        u = p.X();
+        v = p.Y();
+      }
+      if (surface.IsUPeriodic()) {
+        const double period = surface.UPeriod();
+        while (u < u0 - 1e-9) u += period;
+        while (u > u1 + 1e-9) u -= period;
+      }
+      if (surface.IsVPeriodic()) {
+        const double period = surface.VPeriod();
+        while (v < v0 - 1e-9) v += period;
+        while (v > v1 + 1e-9) v -= period;
+      }
+      for (double d : {u, v, dist.Value(), q.X(), q.Y(), q.Z()}) out.push_back(d);
+    }
+    return out;
+  });
+}
+
+// face_contains for many points (x y z each) of a planar face: 1 inside or on, 0 outside.
+rust::Vec<std::uint8_t> face_contains_many(const Shape& face, rust::Slice<const double> xyz) {
+  return guarded([&] {
+    const TopoDS_Face f = TopoDS::Face(face.s);
+    BRepTopAdaptor_FClass2d classifier(f, 1e-6);
+    BRepAdaptor_Surface surface(f);
+    const gp_Pln plane = surface.Plane();
+    rust::Vec<std::uint8_t> out;
+    out.reserve(xyz.size() / 3);
+    for (std::size_t k = 0; k + 2 < xyz.size(); k += 3) {
+      double u = 0.0, v = 0.0;
+      ElSLib::Parameters(plane, pnt(xyz[k], xyz[k + 1], xyz[k + 2]), u, v);
+      out.push_back(classifier.Perform(gp_Pnt2d(u, v)) != TopAbs_OUT ? 1 : 0);
+    }
+    return out;
+  });
+}
+
+// For many places (u v pairs) of a face: 1 where the place is inside the face's trimmed area (not
+// on its boundary and not outside it), by the face's own classifier.
+rust::Vec<std::uint8_t> face_inside_uv_many(const Shape& face, rust::Slice<const double> uv) {
+  return guarded([&] {
+    if (face.s.IsNull() || face.s.ShapeType() != TopAbs_FACE) fail("not a face");
+    const TopoDS_Face f = TopoDS::Face(face.s);
+    BRepTopAdaptor_FClass2d classifier(f, 1e-6);
+    rust::Vec<std::uint8_t> out;
+    out.reserve(uv.size() / 2);
+    for (std::size_t k = 0; k + 1 < uv.size(); k += 2)
+      out.push_back(classifier.Perform(gp_Pnt2d(uv[k], uv[k + 1])) == TopAbs_IN ? 1 : 0);
     return out;
   });
 }

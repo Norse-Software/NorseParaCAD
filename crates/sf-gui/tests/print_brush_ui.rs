@@ -88,6 +88,7 @@ fn regions(h: &Harness<'static, App>) -> Vec<Value> {
 fn show_print(h: &mut Harness<'static, App>) {
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;
@@ -124,8 +125,9 @@ fn look_down(h: &mut Harness<'static, App>) {
         f64::from(rect.width()) / f64::from(rect.height()),
         2.2,
     );
-    // to the left, clear of the Print window (which grows with the region list)
-    d.camera.pan(-250.0, 0.0, f64::from(rect.height()));
+    // a little to the left, clear of the cards over the middle of the view (the view is narrower
+    // now that the Print tab's right-hand panel is open: a pan of 250 put the model off its edge)
+    d.camera.pan(-80.0, 0.0, f64::from(rect.height()));
     d.dirty = true;
     h.run_steps(3);
 }
@@ -145,8 +147,8 @@ fn drag_px(h: &mut Harness<'static, App>, from: egui::Pos2, to: egui::Pos2) {
     h.drag_at(from);
     h.step();
     assert_eq!(
-        h.ctx.layer_id_at(from).map(|l| l.order),
-        Some(egui::Order::Background),
+        h.ctx.layer_id_at(from),
+        Some(egui::LayerId::background()),
         "a window is over {from:?}"
     );
     for k in 1..=12 {

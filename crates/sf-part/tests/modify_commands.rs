@@ -486,8 +486,8 @@ fn a_shell_open_at_the_top_leaves_the_walls_and_the_floor() {
 }
 
 #[test]
-fn a_shell_with_no_open_face_shrinks_the_body_instead_of_hollowing_it() {
-    // what the kernel does with nothing to leave open, and what the old program did too
+fn a_shell_with_no_open_face_is_a_wall_round_a_closed_hollow() {
+    // the old program gave the hollow in place of the wall
     let (r, mut s) = setup();
     block(&r, &mut s);
     ok(&run(
@@ -496,7 +496,10 @@ fn a_shell_with_no_open_face_shrinks_the_body_instead_of_hollowing_it() {
         "feature.add_shell",
         json!({"thickness": 2}),
     ));
-    assert!(near(volume(&r, &mut s), 36.0 * 26.0 * 16.0));
+    assert!(near(
+        volume(&r, &mut s),
+        40.0 * 30.0 * 20.0 - 36.0 * 26.0 * 16.0
+    ));
 }
 
 #[test]

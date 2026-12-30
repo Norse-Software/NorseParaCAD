@@ -26,8 +26,12 @@ fn an_agent_asks_where_the_numbers_come_from() {
         "catalog_dimensions",
         json!({"kind": "iso4762", "size": "M5", "length": 20}),
     );
-    assert_eq!(d["verified"], "unverified");
-    assert_eq!(d["source"]["summary"], "ISO 4762 (values re-keyed)");
+    // compared with the second, open source in catalogue phase P2
+    assert_eq!(d["verified"], "cross-checked");
+    assert_eq!(
+        d["source"]["summary"],
+        "ISO 4762 (values re-keyed), cross-checked with Independent open fastener tables"
+    );
     c.finish();
     let mut r = Client::start(&["--read-only"]);
     assert!(r.tool_names().contains(&"catalog_sources".to_owned()));

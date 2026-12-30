@@ -22,6 +22,7 @@ pub enum Button {
     AutoConstrain,
     /// Colour the geometry that is not yet held.
     FreeColour,
+    ShowFormulas,
     Delete,
     Finish,
     ImportDxf,
@@ -93,6 +94,7 @@ pub fn button(label: &str) -> Option<Button> {
         "Show Grid" => Button::ShowGrid,
         "Auto-constrain" => Button::AutoConstrain,
         "Free Colour" => Button::FreeColour,
+        "Show Formulas" => Button::ShowFormulas,
         "Delete" => Button::Delete,
         "Finish Sketch" => Button::Finish,
         "Import DXF" => Button::ImportDxf,
@@ -142,6 +144,12 @@ pub fn look_of(e: &SketchEdit, label: &str) -> Look {
         Button::Constraint(k @ ("angle" | "radius" | "arc_length" | "distance_sym")) => {
             look.selected = e.dim.armed && e.dim.only == Some(k);
         }
+        // a constraint button can be pressed first, and the objects clicked after: it is
+        // pressed in while it waits for them
+        Button::Constraint(kind) if crate::sketchedit::constraint_wants(kind).is_some() => {
+            look.selected = e.constrain == Some(kind);
+            look.enabled = e.view.is_some();
+        }
         Button::Constraint(kind) => match e.constraint_fit(kind) {
             Some(Ok(_)) => {}
             Some(Err(why)) => {
@@ -155,6 +163,7 @@ pub fn look_of(e: &SketchEdit, label: &str) -> Look {
         Button::ShowGrid => look.selected = e.show_grid,
         Button::AutoConstrain => look.selected = e.auto_constrain,
         Button::FreeColour => look.selected = e.free_colour,
+        Button::ShowFormulas => look.selected = e.show_formulas,
         Button::ExportDxf => {
             look.enabled = false;
             look.why_not = Some(EXPORT_NOT_YET.to_owned());
@@ -195,7 +204,7 @@ impl Shell {
             Button::Constraint(k @ ("angle" | "radius" | "arc_length" | "distance_sym")) => {
                 e.press_dimension_kind(k)
             }
-            Button::Constraint(kind) => e.apply_constraint(kind),
+            Button::Constraint(kind) => e.press_constraint(kind),
             Button::Construction => {
                 e.construction = !e.construction;
                 None
@@ -228,6 +237,18 @@ impl Shell {
                         "Geometry that can still move is coloured"
                     } else {
                         "All geometry has one colour"
+                    }
+                    .to_owned(),
+                )
+            }
+            Button::ShowFormulas => {
+                e.show_formulas = !e.show_formulas;
+                self.sketch_formulas = e.show_formulas;
+                Some(
+                    if e.show_formulas {
+                        "Dimensions show their formula"
+                    } else {
+                        "Dimensions show only their number"
                     }
                     .to_owned(),
                 )

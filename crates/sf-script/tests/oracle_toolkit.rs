@@ -201,6 +201,14 @@ fn close(a: f64, b: f64, rel: f64, abs: f64) -> bool {
     (a - b).abs() <= abs.max(rel * a.abs().max(b.abs()))
 }
 
+/// One recipe where the old toolkit handed back loose faces as if they were built: a fillet of 8
+/// on a box 10 high left 0 solids in a box from -39 to 69. It is refused here, with the reason.
+fn a_blend_that_left_no_solid(name: &str, want: &Value) -> bool {
+    let is = name == "fillet_too_big";
+    assert!(!is || want["solids"] == 0, "the fixture changed: {want}");
+    is
+}
+
 #[test]
 fn every_recipe_builds_what_the_old_toolkit_built_and_refuses_what_it_refused() {
     sf_kernel::init();
@@ -211,6 +219,13 @@ fn every_recipe_builds_what_the_old_toolkit_built_and_refuses_what_it_refused() 
         let name = c["name"].as_str().unwrap();
         let want = &c["result"];
         let got = build(&c["recipe"]);
+        if a_blend_that_left_no_solid(name, want) {
+            refused += 1;
+            if !matches!(&got, Err(e) if format!("{e:?}").contains("too large for these edges")) {
+                bad.push(format!("{name}: should be refused as too large"));
+            }
+            continue;
+        }
         if want.get("error").is_some() {
             refused += 1;
             if got.is_ok() {
@@ -347,6 +362,12 @@ fn the_same_recipes_written_as_scripts_build_the_same_solids() {
         let want = &c["result"];
         let source = format!("result({});", script(&c["recipe"]));
         let got = host.build_solid(&source, &[]);
+        if a_blend_that_left_no_solid(name, want) {
+            if !matches!(&got, Err(e) if e.to_string().contains("too large for these edges")) {
+                bad.push(format!("{name}: should be refused as too large"));
+            }
+            continue;
+        }
         if want.get("error").is_some() {
             if let Ok(b) = &got
                 && b.solid.is_some()

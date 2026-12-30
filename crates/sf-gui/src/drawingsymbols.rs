@@ -393,7 +393,7 @@ impl Shell {
                                 }
                                 Kind::Check => {
                                     let mut on = value == "true";
-                                    let c = ui.checkbox(&mut on, "");
+                                    let c = crate::theme::paint::checkbox(ui, &mut on, "");
                                     let name = r.label.to_owned();
                                     c.widget_info(move || {
                                         WidgetInfo::selected(
@@ -441,7 +441,7 @@ impl Shell {
                         }
                     });
                 if let Some(why) = &form.error {
-                    ui.colored_label(egui::Color32::from_rgb(220, 70, 60), why);
+                    ui.colored_label(crate::theme::tokens_of(ui).danger, why);
                 }
                 ui.horizontal(|ui| {
                     let ok = ui.add_enabled(form.sent.is_none(), egui::Button::new("OK"));
@@ -518,7 +518,11 @@ impl Shell {
             why = format!("{why} {hint}");
         }
         form.error = Some(why);
-        self.status = crate::actions::said(name, result);
+        // (written in the window, so no toast card repeats it and stays after the fix)
+        self.notify_in_place(
+            crate::messages::Severity::Error,
+            crate::actions::said(name, result),
+        );
         true
     }
 }

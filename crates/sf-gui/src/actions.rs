@@ -17,6 +17,8 @@ pub enum Needs {
     Session,
     /// A part or an assembly (a view, a measure, a material ...).
     PartOrAssembly,
+    /// A part or a drawing (a picture of it).
+    PartOrDrawing,
     /// A drawing.
     Drawing,
     /// A drawing or a cutting sheet.
@@ -33,6 +35,7 @@ impl Needs {
             Needs::Part => kind == DocKind::Part,
             Needs::Assembly => kind == DocKind::Assembly,
             Needs::PartOrAssembly => matches!(kind, DocKind::Part | DocKind::Assembly),
+            Needs::PartOrDrawing => matches!(kind, DocKind::Part | DocKind::Drawing),
             Needs::Drawing => kind == DocKind::Drawing,
             Needs::DrawingOrCam => matches!(kind, DocKind::Drawing | DocKind::Cam),
             Needs::Cam => kind == DocKind::Cam,
@@ -46,6 +49,7 @@ impl Needs {
             Needs::Part => "Needs a part: open or make one",
             Needs::Assembly => "Needs an assembly: open or make one",
             Needs::PartOrAssembly => "Needs a part or an assembly: open or make one",
+            Needs::PartOrDrawing => "Needs a part or a drawing: open or make one",
             Needs::Drawing => "Needs a drawing: open or make one",
             Needs::DrawingOrCam => "Needs a drawing or a cutting sheet: open or make one",
             Needs::Cam => "Needs a cutting sheet: open or make one",
@@ -112,6 +116,7 @@ pub fn needs_of(label: &str) -> Option<Needs> {
         | "Contour Flange"
         | "Corner"
         | "Cut-out"
+        | "Sheet Cut"
         | "Form"
         | "Convert to Sheet Metal"
         | "Sheet Styles"
@@ -133,33 +138,49 @@ pub fn needs_of(label: &str) -> Option<Needs> {
         | "Save Template"
         | "Insert Template"
         | "Derive Part"
-        | "Mass Properties"
-        | "Export STEP"
-        | "Export PNG" => Needs::Part,
+        | "Export STL" => Needs::Part,
+        // the 3D picture of a part, or a drawing sheet
+        "Export PNG" => Needs::PartOrDrawing,
+        // a part, or an assembly as a STEP product structure
+        "Export STEP" => Needs::PartOrAssembly,
         "Stress check" | "Draft Analysis" | "Curvature" | "Min Radius" | "Wall Thickness" => {
             Needs::Part
         }
+        // the natural frequencies of the part as a beam (wave 6)
+        "Frequencies" => Needs::Part,
+        // a tolerance stack-up is typed in its window: a part or an assembly may be in front
+        "Tolerance Stack" => Needs::PartOrAssembly,
         "Part Family" => Needs::Part,
+        "Assembly Variants" => Needs::Assembly,
+        "Document Properties" => Needs::PartOrAssembly,
+        "Print File" => Needs::PartOrAssembly,
+        "Drawing Standards" => Needs::Drawing,
         "Variant" | "Change Size" | "Similar Part" | "Representations" | "Simplify" => {
             Needs::Assembly
         }
-        "Move Body" | "Material" | "Appearance" | "Measure" | "Section" | "Section Analysis"
-        | "Render" | "Animate" => Needs::PartOrAssembly,
+        "Move Body" | "Material" | "Appearance" | "Measure" | "Mass Properties" | "Section"
+        | "Section Analysis" | "Render" | "Animate" | "Saved Views" => Needs::PartOrAssembly,
+        // the Look tab (F14.3)
+        "Lights" | "Environment" | "Camera" => Needs::PartOrAssembly,
         // the Assembly tab
         "Place" | "Ground" | "Drag" | "Mate" | "Flush" | "Angle" | "Tangent" | "Insert"
         | "Pattern" | "Copy" | "Mirror Parts" | "Replace" | "Replace All" | "Joint"
         | "Interference" | "Bill of Materials" => Needs::Assembly,
         "Parallel" | "Perpendicular" | "Distance" | "Symmetric" | "Gear" | "Rack" | "Drive"
-        | "Conflicts" | "Flexible" | "Path" | "Cam" => Needs::Assembly,
+        | "Conflicts" | "Flexible" | "Path" | "Cam" | "Adaptive" | "Motion" | "Bolt" => {
+            Needs::Assembly
+        }
         // the drawing tools of the Manage tab
         "Base View" | "Projected" | "Section View" | "Detail View" | "Auxiliary View"
         | "Parts List" | "Balloon" | "Dimension" | "Angular" | "Radius" | "Diameter" | "Note"
         | "Centre Mark" | "Auto Centre Marks" | "Centre Line" | "Hole Note"
         | "Chamfer Dimension" | "Baseline" | "Chain" | "Ordinate" | "Hole Table"
-        | "Revision Table" | "Custom Table" | "Export PDF" | "Export SVG" => Needs::Drawing,
+        | "Leader Note" | "Import Table" | "Edit Table" | "Revision Table" | "Custom Table"
+        | "Export PDF" | "Export SVG" | "Print Drawing" => Needs::Drawing,
         "Surface Texture" | "Weld Symbol" | "Edge Symbol" | "Feature Frame" | "Datum Feature"
         | "Datum Target" | "Broken View" | "Crop View" | "Broken-out Section" | "Shading"
-        | "Exploded View" => Needs::Drawing,
+        | "Exploded View" | "Hatching" | "Section Parts" | "Edge Display" => Needs::Drawing,
+        "Flat Pattern View" | "Bend Table" | "Assembly Steps" => Needs::Drawing,
         "Export DXF" => Needs::DrawingOrCam,
         // the cutting sheet
         "Sheet" | "Tool" | "Nest" | "Toolpath" | "G-code" => Needs::Cam,
@@ -236,6 +257,7 @@ pub fn creates_cad(label: &str) -> bool {
             | "Contour Flange"
             | "Corner"
             | "Cut-out"
+            | "Sheet Cut"
             | "Form"
             | "Convert to Sheet Metal"
             | "Bend"
@@ -288,17 +310,18 @@ pub fn action(label: &str) -> Option<Do> {
         | "SpaceMouse" | "Edition" | "Settings" | "About" | "Keyboard shortcuts" | "Exit"
         | "Parameters" | "Orthographic" | "Material" | "Appearance" | "Start 2D Sketch"
         | "Start 3D Sketch" | "Drag" | "Grid" | "Measure" | "Section" | "Section Analysis"
-        | "New" | "Open" | "Save" | "Save As" | "Import" | "Export STEP" | "Export DXF"
-        | "Export PNG" | "Export PDF" | "Export SVG" => Do::Local,
+        | "New" | "Open" | "Save" | "Save As" | "Import" | "Export STEP" | "Export STL"
+        | "Export DXF" | "Export PNG" | "Export PDF" | "Export SVG" => Do::Local,
         // the wireframe, in the Sculpt and View tabs (and the Z key)
         "Wireframe" => Do::Local,
+        "Visual Style" => Do::Local,
         // on the session
         "Box" => primitive("box", 40.0, 30.0, 20.0),
         "Cylinder" => primitive("cylinder", 10.0, 30.0, 0.0),
         "Sphere" => primitive("sphere", 15.0, 0.0, 0.0),
         "Cone" => primitive("cone", 15.0, 5.0, 30.0),
         "Torus" => primitive("torus", 20.0, 5.0, 0.0),
-        "Mass Properties" => cmd("part.measure", json!({}), Needs::Part),
+        "Mass Properties" => Do::Local,
         "Interference" => cmd("assembly.interference", json!({}), Needs::Assembly),
         "Bill of Materials" => cmd("assembly.bom", json!({}), Needs::Assembly),
         "Undo" => cmd("session.undo", json!({}), Needs::Session),
@@ -361,26 +384,30 @@ pub fn action(label: &str) -> Option<Do> {
         "Contour Flange"
         | "Corner"
         | "Cut-out"
+        | "Sheet Cut"
         | "Form"
         | "Convert to Sheet Metal"
         | "Sheet Styles" => Do::Local,
         // the Sculpt tab (F14.2): windows, brushes and the sculpt.* commands
         "Create Sculpt" | "Draw" | "Smooth" | "Pinch" | "Inflate" | "Flatten" | "Grab" | "Mask"
         | "Layers" | "Heat map" | "Stretched areas" | "Re-bake" | "Retarget" | "Loose anchors"
-        | "Resize frame" | "Health & Export" => Do::Local,
+        | "Voxel Remesh" | "Resize frame" | "Health & Export" => Do::Local,
         "Place" | "Ground" => Do::Local,
         "Pattern" | "Copy" | "Mirror Parts" | "Replace" | "Replace All" | "Joint" => Do::Local,
         "Mate" | "Flush" | "Angle" | "Tangent" | "Insert" => Do::Local,
         "Parallel" | "Perpendicular" | "Distance" | "Symmetric" | "Gear" | "Rack" | "Drive"
-        | "Conflicts" | "Flexible" | "Path" | "Cam" => Do::Local,
+        | "Conflicts" | "Flexible" | "Path" | "Cam" | "Adaptive" | "Motion" | "Bolt" => Do::Local,
         "Base View" | "Projected" | "Section View" | "Detail View" | "Auxiliary View"
         | "Parts List" | "Balloon" | "Dimension" | "Angular" | "Radius" | "Diameter" | "Note"
         | "Centre Mark" | "Auto Centre Marks" | "Centre Line" | "Hole Note"
         | "Chamfer Dimension" | "Baseline" | "Chain" | "Ordinate" | "Hole Table"
-        | "Revision Table" | "Custom Table" => Do::Local,
+        | "Leader Note" | "Import Table" | "Edit Table" | "Revision Table" | "Custom Table" => {
+            Do::Local
+        }
         "Surface Texture" | "Weld Symbol" | "Edge Symbol" | "Feature Frame" | "Datum Feature"
         | "Datum Target" | "Broken View" | "Crop View" | "Broken-out Section" | "Shading"
-        | "Exploded View" => Do::Local,
+        | "Exploded View" | "Hatching" | "Section Parts" | "Edge Display" => Do::Local,
+        "Flat Pattern View" | "Bend Table" | "Assembly Steps" => Do::Local,
         "Sheet" | "Tool" | "Nest" | "Toolpath" => Do::Local,
         "Machining" | "Machine Setup" | "Tool Library" | "Facing" | "Pocket"
         | "Adaptive Clearing" | "Contour" | "Drilling" | "Trace" | "Parallel Finish"
@@ -388,17 +415,31 @@ pub fn action(label: &str) -> Option<Do> {
         // the sheet's cuts as G-code: a dialog of the machining windows (cam.sheet_post)
         "G-code" => Do::Local,
         "Rules" => Do::Local,
-        "Part Family" | "Variant" | "Change Size" | "Similar Part" | "Representations"
-        | "Simplify" => Do::Local,
+        "Document Properties" => Do::Local,
+        "Print File" => Do::Local,
+        "Drawing Standards" => Do::Local,
+        "Part Family" | "Assembly Variants" | "Variant" | "Change Size" | "Similar Part"
+        | "Representations" | "Simplify" => Do::Local,
+        // the saved views and user cameras of the document: their window sends the view.* commands
+        "Saved Views" => Do::Local,
+        // the Look tab: its window sends the look.* commands
+        "Lights" | "Environment" | "Camera" => Do::Local,
         // the indicative stress check (F17): its window sends the analysis.* commands
         "Stress check" => Do::Local,
+        // natural frequencies and tolerance stack-up (wave 6): their windows send analysis.*
+        "Frequencies" | "Tolerance Stack" => Do::Local,
         // the shape analysis (draft, curvature, smallest radius, wall thickness): their windows send the inspect.* commands
         "Draft Analysis" | "Curvature" | "Min Radius" | "Wall Thickness" => Do::Local,
         "Catalogue" => Do::Local,
+        "Own Catalogue" => Do::Local,
         "Scripts" => Do::Local,
         // files among files, and macros: their windows send the document.* and macro.* commands
         "Save a Copy" | "Pack and Go" | "References" | "Document History" | "Record Macro"
         | "Stop Recording" | "Play Macro" | "Macros" => Do::Local,
+        // the Project window sends the project.* commands
+        "Project" => Do::Local,
+        // the Print Drawing window sends drawing.print_plan and drawing.print
+        "Print Drawing" => Do::Local,
         _ => return None,
     })
 }
@@ -437,25 +478,37 @@ pub fn said(name: &str, result: &Value) -> String {
         if let Some(plain) = script_wait_words(message) {
             return plain;
         }
-        return format!("{name}: {message}");
+        return format!("{}: {message}", failure_phrase(name));
     }
     let r = &result["result"];
+    // a shape drawn with the constraints inferred while drawing says what became of them
+    if let Some(s) = crate::sketchinfer::said(&command_phrase(name), &r["inferred"]) {
+        return s;
+    }
     // a new dimension that would have over-constrained the sketch only reports
     if name == "sketch.constrain" && r["made_reference"] == json!(true) {
         return crate::sketchui::OVER_TO_REFERENCE.into();
+    }
+    // a new dimension kept driving in the place of the constraints it repeated or fought
+    if name == "sketch.constrain"
+        && let Some(said) = crate::overconstrain::replaced_words(r)
+    {
+        return said;
     }
     // what a command did, but with something to say about it: the first thing it said
     if let Some(w) = result["warnings"][0].as_str() {
         if let Some(plain) = script_wait_words(w) {
             return plain;
         }
-        return format!("{name}: {w}");
+        return format!("{}. Note: {w}", command_phrase(name));
     }
     match name {
         "part.measure" => {
             let b = &r["bodies"][0];
             if b.is_null() {
-                return "Mass Properties: nothing to measure".into();
+                let system = sf_core::units::UnitSystem::of(r["units"].as_str().unwrap_or("mm"));
+                return crate::meshui::measured(r, system)
+                    .unwrap_or_else(|| "Mass Properties: nothing to measure".into());
             }
             format!(
                 "{}: volume {:.0} mm³, area {:.0} mm², mass {:.1} g",
@@ -468,20 +521,23 @@ pub fn said(name: &str, result: &Value) -> String {
                 b["mass_g"].as_f64().or(b["mass"].as_f64()).unwrap_or(0.0)
             )
         }
-        "assembly.interference" => {
-            crate::assemblyui::overlap_summary(&crate::assemblyui::overlaps_from(r))
-        }
+        "assembly.interference" => crate::assemblyui::overlap_report(r),
         "assembly.bom" => {
             let n = r["rows"].as_array().map_or(0, Vec::len);
             format!("Bill of materials: {n} line(s)")
         }
         "document.open" => "Opened".into(),
+        "example.open" => "Opened a copy of the example".into(),
         "document.save" => format!("Saved {}", r["path"].as_str().unwrap_or("")),
         "document.close" => "Closed".into(),
         "document.activate" => "Document shown".into(),
         "part.new" | "assembly.new" | "drawing.new" | "cam.new" => "Made a new document".into(),
         "feature.add_import" => "Brought the file in".into(),
-        "part.export_step" | "view.save_image" | "drawing.export_pdf" | "drawing.export_svg"
+        "feature.add_mesh" => crate::meshui::brought_in(r),
+        "part.export_step" | "assembly.export_step" | "part.export_mesh" => {
+            crate::exportui::written(name, r)
+        }
+        "view.save_image" | "drawing.export_png" | "drawing.export_pdf" | "drawing.export_svg"
         | "drawing.export_dxf" | "cam.export_dxf" => {
             format!("Wrote {}", r["path"].as_str().unwrap_or("the file"))
         }
@@ -538,6 +594,433 @@ pub fn said(name: &str, result: &Value) -> String {
             "Added a {}",
             r["feature"]["kind"].as_str().unwrap_or("solid")
         ),
-        other => format!("{other}: done"),
+        other => command_phrase(other),
     }
 }
+
+/// Plain words for commands whose generated phrase would read poorly, or where a more exact one
+/// can be given: the name, what the status line says when it worked ("View added"), and the action
+/// it says after "Could not" when it did not ("add the view"). The command names stay in the log and in the agent's world; the status line is
+/// for the person at the window.
+const PHRASES: &[(&str, &str, &str)] = &[
+    ("drawing.add_view", "View added", "add the view"),
+    ("drawing.set_view", "View changed", "change the view"),
+    (
+        "drawing.set_properties",
+        "Drawing properties saved",
+        "save the drawing properties",
+    ),
+    (
+        "drawing.set_annotation",
+        "Annotation changed",
+        "change the annotation",
+    ),
+    ("drawing.set_break", "Break changed", "change the break"),
+    ("drawing.set_crop", "Crop changed", "change the crop"),
+    (
+        "drawing.set_shading",
+        "Shading changed",
+        "change the shading",
+    ),
+    (
+        "drawing.update",
+        "Drawing brought up to date",
+        "bring the drawing up to date",
+    ),
+    (
+        "drawing.add_standard_views",
+        "Standard views added",
+        "add the standard views",
+    ),
+    (
+        "drawing.add_broken_out_section",
+        "Broken-out section added",
+        "add the broken-out section",
+    ),
+    (
+        "drawing.add_gdt_frame",
+        "Tolerance frame added",
+        "add the tolerance frame",
+    ),
+    (
+        "feature.add_mould_split",
+        "Mould split made",
+        "make the mould split",
+    ),
+    (
+        "feature.add_workplane",
+        "Work plane added",
+        "add the work plane",
+    ),
+    (
+        "feature.add_work_axis",
+        "Work axis added",
+        "add the work axis",
+    ),
+    (
+        "feature.add_work_point",
+        "Work point added",
+        "add the work point",
+    ),
+    (
+        "feature.add_ucs",
+        "Coordinate system added",
+        "add the coordinate system",
+    ),
+    (
+        "feature.add_code",
+        "Code feature added",
+        "add the code feature",
+    ),
+    ("feature.add_face_edit", "Face changed", "change the face"),
+    (
+        "feature.add_sheet_base",
+        "Sheet base added",
+        "add the sheet base",
+    ),
+    (
+        "feature.add_sheet_cutout",
+        "Sheet cut-out added",
+        "add the sheet cut-out",
+    ),
+    (
+        "feature.add_sheet_cut",
+        "Sheet cut added",
+        "add the sheet cut",
+    ),
+    (
+        "feature.add_sheet_form",
+        "Sheet form added",
+        "add the sheet form",
+    ),
+    (
+        "feature.convert_to_sheet_metal",
+        "Converted to sheet metal",
+        "convert the part to sheet metal",
+    ),
+    ("feature.get", "Feature read", "read the feature"),
+    (
+        "feature.template_delete",
+        "Template deleted",
+        "delete the template",
+    ),
+    (
+        "feature.template_list",
+        "Templates listed",
+        "list the templates",
+    ),
+    ("part.set_title", "Title set", "set the title"),
+    ("part.surfaces", "Surfaces listed", "list the surfaces"),
+    (
+        "part.clear_surface",
+        "Surface finish cleared",
+        "clear the surface finish",
+    ),
+    (
+        "part.set_surface",
+        "Surface finish set",
+        "set the surface finish",
+    ),
+    (
+        "part.import_texture",
+        "Texture brought in",
+        "bring in the texture",
+    ),
+    (
+        "part.nc",
+        "Machining program made",
+        "make the machining program",
+    ),
+    (
+        "sheet.nc",
+        "Machining program made",
+        "make the machining program",
+    ),
+    (
+        "sheetmetal.flat_pattern",
+        "Flat pattern made",
+        "make the flat pattern",
+    ),
+    (
+        "sheetmetal.export_dxf",
+        "Flat pattern written",
+        "write the flat pattern",
+    ),
+    (
+        "sheetmetal.deduction_set",
+        "Bend deduction set",
+        "set the bend deduction",
+    ),
+    (
+        "sheetmetal.deduction_remove",
+        "Bend deductions cleared",
+        "clear the bend deductions",
+    ),
+    (
+        "sheetmetal.style_set",
+        "Sheet style set",
+        "set the sheet style",
+    ),
+    ("sculpt.create", "Sculpt made", "make the sculpt"),
+    (
+        "sculpt.rebake",
+        "Sculpt baked again",
+        "bake the sculpt again",
+    ),
+    ("sculpt.remesh", "Sculpt remeshed", "remesh the sculpt"),
+    (
+        "sculpt.stroke",
+        "Brush stroke made",
+        "make the brush stroke",
+    ),
+    ("print.check", "Print check done", "check the print"),
+    ("print.export", "Print file written", "write the print file"),
+    ("script.check", "Rules checked", "check the rules"),
+    ("script.help", "Help shown", "show the help"),
+    (
+        "script.status",
+        "Rules status read",
+        "read the rules status",
+    ),
+    ("cam.simulate", "Simulation made", "make the simulation"),
+    ("cam.toolpath", "Toolpath made", "make the toolpath"),
+    ("cam.post", "Program made", "make the program"),
+    ("cam.sheet_post", "Program made", "make the program"),
+    ("update.check", "Update checked", "check for updates"),
+    ("update.install", "Update installed", "install the update"),
+    (
+        "view.render_realistic",
+        "Picture rendered",
+        "render the picture",
+    ),
+    ("catalog.make", "Part made", "make the part"),
+    ("catalog.list", "Catalogue read", "read the catalogue"),
+    ("catalog.dimensions", "Sizes read", "read the sizes"),
+    (
+        "document.set_read_only",
+        "Read-only setting changed",
+        "change the read-only setting",
+    ),
+    (
+        "document.set_state",
+        "State of the document changed",
+        "change the state of the document",
+    ),
+    ("document.set_user_name", "Name set", "set the name"),
+    ("document.pack", "Files packed", "pack the files"),
+    (
+        "document.recover",
+        "Document recovered",
+        "recover the document",
+    ),
+    (
+        "document.update_references",
+        "References brought up to date",
+        "bring the references up to date",
+    ),
+    (
+        "document.revision_save",
+        "Revision saved",
+        "save the revision",
+    ),
+    (
+        "document.revision_open",
+        "Revision opened",
+        "open the revision",
+    ),
+    (
+        "document.revision_restore",
+        "Revision restored",
+        "restore the revision",
+    ),
+    (
+        "session.begin_group",
+        "Started a group of steps",
+        "start the group of steps",
+    ),
+    (
+        "session.end_group",
+        "Ended the group of steps",
+        "end the group of steps",
+    ),
+];
+
+/// The English word for what a command did, from the first word of its name.
+fn past_of(verb: &str) -> Option<&'static str> {
+    Some(match verb {
+        "add" => "added",
+        "set" => "set",
+        "remove" => "removed",
+        "update" => "updated",
+        "export" => "written",
+        "move" => "moved",
+        "save" => "saved",
+        "delete" => "deleted",
+        "create" => "made",
+        "place" => "placed",
+        "assign" => "set",
+        "use" => "chosen",
+        "rename" => "renamed",
+        "replace" => "replaced",
+        "import" => "brought in",
+        "link" => "linked",
+        "unlink" => "unlinked",
+        "refresh" => "refreshed",
+        "clear" => "cleared",
+        "open" => "opened",
+        "activate" => "shown",
+        "list" | "get" | "info" => "read",
+        "drive" => "driven",
+        _ => return None,
+    })
+}
+
+/// What the status line says after a command that has nothing to report, in words for the person
+/// at the window: a phrase from the table above, or one built from the command's name
+/// (`feature.add_mould_split` becomes "Mould split added", `weld.report` becomes "Report done").
+/// Never the dotted name itself.
+pub fn command_phrase(name: &str) -> String {
+    if let Some((_, p, _)) = PHRASES.iter().find(|(n, _, _)| *n == name) {
+        return (*p).to_owned();
+    }
+    let rest = name.split_once('.').map_or(name, |(_, r)| r);
+    let (first, tail) = rest.split_once('_').unwrap_or((rest, ""));
+    let (object, done) = match past_of(first) {
+        Some(past) if !tail.is_empty() => (tail.replace('_', " "), past.to_owned()),
+        Some(past) => (String::new(), past.to_owned()),
+        None => (rest.replace('_', " "), "done".to_owned()),
+    };
+    let mut s = if object.is_empty() {
+        let ns = name.split_once('.').map_or("", |(n, _)| n);
+        format!("{ns} {done}")
+    } else {
+        format!("{object} {done}")
+    };
+    if let Some(c) = s.get_mut(0..1) {
+        c.make_ascii_uppercase();
+    }
+    s
+}
+
+/// The English action for a verb at the start of a command name, as after "Could not".
+fn base_of(verb: &str) -> Option<&'static str> {
+    Some(match verb {
+        "add" => "add",
+        "set" | "assign" => "set",
+        "remove" => "remove",
+        "update" => "update",
+        "export" => "write",
+        "move" => "move",
+        "save" => "save",
+        "delete" => "delete",
+        "create" => "make",
+        "place" => "place",
+        "use" => "choose",
+        "rename" => "rename",
+        "replace" => "replace",
+        "import" => "bring in",
+        "link" => "link",
+        "unlink" => "unlink",
+        "refresh" => "refresh",
+        "clear" => "clear",
+        "open" => "open",
+        "activate" => "show",
+        "list" | "get" | "info" => "read",
+        "drive" => "drive",
+        _ => return None,
+    })
+}
+
+/// What the status line says when a command failed, before the reason: "Could not open the
+/// document", "Could not remove the parameter", "Could not add foo bar". A phrase from the table
+/// above, or one built from the command's name. Never the dotted name itself.
+pub fn failure_phrase(name: &str) -> String {
+    if let Some((_, _, f)) = PHRASES.iter().find(|(n, _, _)| *n == name) {
+        return format!("Could not {f}");
+    }
+    let (ns, rest) = name.split_once('.').unwrap_or(("", name));
+    let words = |s: &str| s.replace('_', " ");
+    let (first, tail) = rest.split_once('_').unwrap_or((rest, ""));
+    let what = match base_of(first) {
+        Some(v) if !tail.is_empty() => format!("{v} {}", words(tail)),
+        Some(v) => {
+            let noun = match ns {
+                "param" => "parameter",
+                "" => "item",
+                n => n,
+            };
+            format!("{v} the {}", words(noun))
+        }
+        None if ns.is_empty() => format!("run {}", words(rest)),
+        None => format!("run {} {}", words(ns), words(rest)),
+    };
+    format!("Could not {what}")
+}
+
+/// Whether the status line holds only what `command_phrase` says for a sketch command (the
+/// sketch may then put its freedom there).
+pub fn is_sketch_phrase(status: &str) -> bool {
+    SKETCH_COMMANDS
+        .iter()
+        .any(|c| command_phrase(&format!("sketch.{c}")) == status)
+}
+
+const SKETCH_COMMANDS: &[&str] = &[
+    "add_arc",
+    "add_arc_slot",
+    "add_arc_slot_three_points",
+    "add_arc_tangent",
+    "add_arc_three_points",
+    "add_circle",
+    "add_ellipse",
+    "add_elliptic_arc",
+    "add_hyperbola",
+    "add_line",
+    "add_parabola",
+    "add_point",
+    "add_polygon",
+    "add_polyline",
+    "add_rectangle",
+    "add_rectangle_center",
+    "add_slot",
+    "add_space_arc",
+    "add_space_line",
+    "add_space_point",
+    "add_space_spline",
+    "add_spline",
+    "add_text",
+    "add_underlay",
+    "chamfer",
+    "constrain",
+    "constrain_space",
+    "copy",
+    "extend",
+    "fillet",
+    "import_dxf",
+    "info",
+    "mirror",
+    "move",
+    "move_point",
+    "move_space_point",
+    "new",
+    "new_space",
+    "offset",
+    "pattern_circular",
+    "pattern_linear",
+    "project_edges",
+    "remove_constraint",
+    "remove_entity",
+    "remove_space_entity",
+    "remove_underlay",
+    "rotate",
+    "scale",
+    "scale_underlay",
+    "set_dimension",
+    "set_driving",
+    "set_text",
+    "set_underlay",
+    "space_info",
+    "split",
+    "trim",
+    "underlay_data",
+];

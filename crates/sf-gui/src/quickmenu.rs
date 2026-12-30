@@ -36,6 +36,49 @@ const LABEL_RADIUS: f32 = 90.0;
 pub const SHOW_AFTER: f64 = 0.15;
 /// How many sectors a menu has.
 pub const SECTORS: usize = 8;
+/// The key that brings the ring up while it is held, when the setting says so.
+pub const KEY: egui::Key = egui::Key::Space;
+
+/// What brings the ring up (the setting "Open the radial menu with"). In every way a right drag
+/// that starts on a figure opens it; the other two add one more way.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Opening {
+    /// A right drag that starts on a figure (or anywhere with Ctrl).
+    #[default]
+    Drag,
+    /// That, and holding the right button still for a moment anywhere: on nothing the ring of
+    /// empty space (of the open sketch in the sketch) comes.
+    Hold,
+    /// That, and holding the Space key over the view: the ring comes at once round the pointer,
+    /// moving the pointer picks the sector, letting go of the key (or a left click) runs it.
+    Key,
+}
+
+impl Opening {
+    pub const ALL: [Opening; 3] = [Opening::Drag, Opening::Hold, Opening::Key];
+
+    /// The words in Settings.
+    pub fn label(self) -> &'static str {
+        match self {
+            Opening::Drag => "Right drag on a figure",
+            Opening::Hold => "Right drag, or hold the right button",
+            Opening::Key => "Right drag, or hold Space",
+        }
+    }
+
+    /// The word in the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Opening::Drag => "drag",
+            Opening::Hold => "hold",
+            Opening::Key => "key",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Opening> {
+        Opening::ALL.into_iter().find(|o| o.key() == k)
+    }
+}
 
 /// What is under the pointer when the button goes down: which set of commands the menu holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,16 +92,19 @@ pub enum Context {
     Body,
     /// Nothing (the set a Ctrl + right drag brings up in the 3D view).
     Empty,
+    /// A component of an assembly (a placed part).
+    Component,
 }
 
 impl Context {
-    pub const ALL: [Context; 6] = [
+    pub const ALL: [Context; 7] = [
         Context::Sketch,
         Context::SketchEntity,
         Context::Face,
         Context::Edge,
         Context::Body,
         Context::Empty,
+        Context::Component,
     ];
 
     pub fn name(self) -> &'static str {
@@ -69,6 +115,7 @@ impl Context {
             Context::Edge => "Edge",
             Context::Body => "Body",
             Context::Empty => "Empty space",
+            Context::Component => "Component",
         }
     }
 }
@@ -90,6 +137,28 @@ pub enum Act {
     SelectChain,
     /// Does not exist yet; the words say what is missing.
     Later(&'static str),
+    /// Hide every body but the selected ones; given again, show them all (`contextmenu.rs`).
+    Isolate,
+    /// Show everything that is hidden.
+    ShowAll,
+    /// Select nothing.
+    ClearSelection,
+    /// Suppress the selected component, or take the suppression off.
+    ComponentSuppress,
+    /// Take the selected component out of the assembly.
+    ComponentRemove,
+    /// Open the part file of the selected component in a tab of its own.
+    OpenPart,
+    /// Something done to the feature that made the selected face (asked of the session first).
+    Owner(crate::contextmenu::Owner),
+    /// Hide the selected component in the assembly's file, or show it again (`compvis.rs`).
+    ComponentHide,
+    /// Isolate the selected component in the assembly's file; given again, end it.
+    ComponentIsolateSaved,
+    /// Make the selected component see-through, or solid again.
+    ComponentSeeThrough,
+    /// Show every component of the assembly again.
+    ComponentShowAll,
 }
 
 /// One sector: the words on it, and what it does.
@@ -125,7 +194,7 @@ const fn later(label: &'static str, what: &'static str) -> Option<Slot> {
 
 /// THE table: for each context, the eight sectors, clockwise from straight up (up, up and right,
 /// right, down and right, down, down and left, left, up and left). `None` is an empty sector.
-pub const TABLE: [(Context, Row); 6] = [
+pub const TABLE: [(Context, Row); 7] = [
     (
         Context::Sketch,
         [
@@ -202,6 +271,19 @@ pub const TABLE: [(Context, Row); 6] = [
             rb_as("Create sketch", "Start 2D Sketch"),
             slot("Show/Hide", Act::ShowHide),
             rb("Settings"),
+        ],
+    ),
+    (
+        Context::Component,
+        [
+            slot("Isolate", Act::Isolate),
+            rb("Ground"),
+            slot("Hide", Act::HideSelected),
+            rb("Mate"),
+            slot("Suppress", Act::ComponentSuppress),
+            slot("Open part", Act::OpenPart),
+            rb("Measure"),
+            rb_as("Properties", "Properties panel"),
         ],
     ),
 ];
@@ -363,6 +445,7 @@ impl Shell {
                 _ => Err("Select an edge first".into()),
             },
             Act::Later(what) => Err(format!("Not made yet: {what}")),
+            a => self.menu_state(a),
         }
     }
 
@@ -453,6 +536,10 @@ impl Shell {
                 self.note_last(Last::Special(act));
             }
             Act::Later(what) => self.status = format!("Not made yet: {what}"),
+            a => {
+                self.menu_run(a);
+                self.note_last(Last::Special(a));
+            }
         }
     }
 
@@ -478,25 +565,69 @@ impl Shell {
         ctrl_set: Context,
         under: impl FnOnce(&mut Shell) -> Option<Context>,
     ) {
-        if !self.radial_menu
-            || self.quick.is_some()
-            || !resp.drag_started_by(PointerButton::Secondary)
-        {
+        if !self.radial_menu || self.quick.is_some() {
             return;
         }
-        let (mods, press, now, t0) = ui.input(|i| {
+        let opening = self.menus.opening;
+        let click_dist = ui.ctx().options(|o| o.input_options.max_click_dist);
+        let (mods, press, now, t0, latest, held_right, still) = ui.input(|i| {
+            let press = i.pointer.press_origin();
+            let latest = i.pointer.latest_pos();
+            let still = match (press, latest) {
+                (Some(a), Some(b)) => (b - a).length() <= click_dist,
+                _ => true,
+            };
             (
                 i.modifiers,
-                i.pointer.press_origin(),
+                press,
                 i.time,
                 i.pointer.press_start_time(),
+                latest,
+                i.pointer.button_down(PointerButton::Secondary),
+                still,
             )
         });
+        // the key: held over the view, the ring comes at once round the pointer
+        if opening == Opening::Key
+            && resp.hovered()
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input(|i| i.key_pressed(KEY) && !i.modifiers.alt)
+            && let Some(at) = latest
+        {
+            let ctx = if mods.ctrl || mods.command {
+                ctrl_set
+            } else {
+                under(self).unwrap_or(ctrl_set)
+            };
+            self.menus.by_key = true;
+            self.quick = Some(Quick {
+                scope,
+                ctx,
+                press: at,
+                t0: now - SHOW_AFTER,
+                shown: true,
+                cancelled: false,
+                hot: None,
+            });
+            return;
+        }
+        // holding the right button still: egui calls it a drag once it is too long for a click
+        // (`max_click_duration`); until then the window has to look again by itself
+        if opening == Opening::Hold && held_right && still && resp.contains_pointer() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        if !resp.drag_started_by(PointerButton::Secondary) {
+            return;
+        }
         let Some(press) = press.or_else(|| resp.interact_pointer_pos()) else {
             return;
         };
+        let held_still = opening == Opening::Hold && still;
         let ctx = if mods.ctrl || mods.command {
             Some(ctrl_set)
+        } else if held_still {
+            Some(under(self).unwrap_or(ctrl_set))
         } else {
             under(self)
         };
@@ -506,12 +637,18 @@ impl Shell {
         if mods.shift && matches!(ctx, Context::Face | Context::Edge) {
             ctx = Context::Body;
         }
+        self.menus.by_key = false;
         self.quick = Some(Quick {
             scope,
             ctx,
             press,
-            t0: t0.unwrap_or(now),
-            shown: false,
+            // a ring opened by holding still is shown at once
+            t0: if held_still {
+                now - SHOW_AFTER
+            } else {
+                t0.unwrap_or(now)
+            },
+            shown: held_still,
             cancelled: false,
             hot: None,
         });
@@ -526,13 +663,19 @@ impl Shell {
         if q.scope != scope {
             return false;
         }
+        let by_key = self.menus.by_key;
         let (now, pos, down, released) = ui.input(|i| {
-            (
-                i.time,
-                i.pointer.latest_pos(),
-                i.pointer.button_down(PointerButton::Secondary),
-                i.pointer.button_released(PointerButton::Secondary),
-            )
+            let (down, released) = if by_key {
+                // a left click chooses too, so the key can be let go of anywhere
+                let click = i.pointer.button_pressed(PointerButton::Primary);
+                (i.key_down(KEY) && !click, i.key_released(KEY) || click)
+            } else {
+                (
+                    i.pointer.button_down(PointerButton::Secondary),
+                    i.pointer.button_released(PointerButton::Secondary),
+                )
+            };
+            (i.time, i.pointer.latest_pos(), down, released)
         });
         let pos = pos.unwrap_or(q.press);
         q.hot = sector_at(pos - q.press);
@@ -550,6 +693,7 @@ impl Shell {
             return true;
         }
         // the button is up
+        self.menus.by_key = false;
         let Some(q) = self.quick.take() else {
             return true;
         };
@@ -727,12 +871,12 @@ impl Shell {
             ));
             return;
         }
-        let _ = egui::Tooltip::always_open(
+        let _ = crate::tips::frameless(egui::Tooltip::always_open(
             ctx.clone(),
             ui.layer_id(),
             Id::new("quick-tip"),
             egui::PopupAnchor::Pointer,
-        )
+        ))
         .show(|ui| crate::tips::fill(ui, &title, short, long, open, why.as_deref()));
     }
 
@@ -745,6 +889,10 @@ impl Shell {
         let h = d.hovered?;
         if !d.selected_set().contains(&h) {
             d.select(Some(h));
+        }
+        // in an assembly a body is a placed part
+        if d.kind == crate::docs::Kind::Assembly && d.assembly.is_some() {
+            return Some(Context::Component);
         }
         Some(match h.1 {
             Some(Element::Face(_)) => Context::Face,

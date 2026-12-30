@@ -1,14 +1,16 @@
 //! The commands that change a sculpt: make and delete it, its layers, strokes, the frame,
 //! loose offsets, re-bake, retarget and remesh.
 
+use super::live;
 use super::store::{
     self, Entry, Store, check_new_layer_name, edit, edit_rig, finite3, layer_index, layer_json,
-    layer_targets, mesh_of, place, positive, resolution, rig_for, summary,
+    layer_targets, mesh_of, place, positive, resolution, rig_for, summary, summary_of,
 };
 use crate::brush::{BrushKind, BrushSpec, Falloff, Symmetry, apply_with};
+use crate::collide::Guard;
 use crate::frame::{BodyFrame, BoxFrame, CylinderFrame, FrameSpec, SphereFrame};
 use crate::layer::Reach;
-use crate::rig::{Rig, brep_hooks};
+use crate::rig::{Rig, brep_hooks, reach_of};
 use crate::{Document as Sculpt, Layer, Region, StretchMode};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -158,7 +160,7 @@ pub fn create(s: &mut Session, i: CreateInput) -> CommandResult {
                 n,
             );
             let skin = std::rc::Rc::new(binding.skin(n));
-            sculpt.brep = Some(binding);
+            sculpt.brep = Some(binding.into());
             (sculpt, Rig { frame, skin })
         }
     };
@@ -380,6 +382,11 @@ pub struct BrushInput {
     falloff: Option<Falloff>,
     /// A factor from 0 to 1 on the whole effect (default 1).
     strength: Option<f64>,
+    /// Stop at surfaces (default true): the stroke is held back where it would push the skin
+    /// through another part of itself (a wing bent into the body, a thin wall dented through),
+    /// so no triangles cross and none turns inside out. The reply says how much was kept.
+    /// false makes the stroke in full whatever it crosses.
+    collide: Option<bool>,
 }
 
 /// Repeat the stroke at mirror images and turns of its centre.
@@ -482,6 +489,7 @@ fn make_stroke(
     e: &mut Entry,
     rig: &Rig,
     reach: &Reach,
+    guard: &mut Option<Guard>,
     a: &StrokeArgs<'_>,
 ) -> Result<StrokeDone, CommandError> {
     let at = layer_index(&e.sculpt, a.layer)?;
@@ -524,6 +532,7 @@ fn make_stroke(
         ));
     }
     let centre = place(&e.sculpt, rig, a.centre, a.point.or(a.at_point))?;
+    let collide = b.collide.unwrap_or(true);
     let spec = BrushSpec {
         kind,
         radius,
@@ -531,7 +540,12 @@ fn make_stroke(
         strength,
         falloff: b.falloff.unwrap_or_default(),
         drag,
+        collide,
     };
+    // the skin as it is, made once for a run of strokes and kept up to date by each of them
+    if collide && guard.is_none() {
+        *guard = Some(Guard::new(&rig.skin, &*rig.frame, &e.sculpt.layers));
+    }
     let applied = apply_with(
         &mut e.sculpt.layers,
         at,
@@ -541,6 +555,7 @@ fn make_stroke(
         &spec,
         &sym,
         Some(reach),
+        guard.as_mut(),
     );
     Ok(StrokeDone {
         layer_at: at,
@@ -551,35 +566,48 @@ fn make_stroke(
 }
 
 pub fn stroke(s: &mut Session, i: StrokeInput) -> CommandResult {
-    edit_rig(s, i.doc.as_deref(), i.sculpt.as_deref(), |e, rig| {
-        let before = mesh_of(&e.sculpt, rig).signed_volume();
-        let reach = Reach::of(&rig.skin, &*rig.frame);
-        let done = make_stroke(
-            e,
-            rig,
-            &reach,
-            &StrokeArgs {
-                layer: &i.layer,
-                centre: i.centre,
-                point: i.point,
-                at_point: i.at_point,
-                radius: i.radius,
-                depth: i.depth,
-                drag: i.drag,
-                brush: i.brush.as_ref(),
-                symmetry: i.symmetry.as_ref(),
-            },
-        )?;
-        let mut out = summary(&e.name, &e.sculpt, rig);
-        out["stroke"] = json!({
-            "layer": i.layer, "kind": done.kind.name(), "centre": done.centre,
-            "affected_anchors": done.applied.affected, "instances": done.applied.instances,
-            "volume_before": before,
-            "volume_change": out["volume"].as_f64().unwrap_or(0.0) - before,
-            "strokes_on_layer": e.sculpt.layers[done.layer_at].strokes().len(),
-        });
-        Ok(Output::new(out))
-    })
+    let rig = rig_for(s, i.doc.as_deref(), i.sculpt.as_deref())?;
+    let reach = reach_of(s, &rig);
+    live::brush_edit(
+        s,
+        i.doc.as_deref(),
+        i.sculpt.as_deref(),
+        &rig,
+        true,
+        true,
+        |e, rig, guard| {
+            make_stroke(
+                e,
+                rig,
+                &reach,
+                guard,
+                &StrokeArgs {
+                    layer: &i.layer,
+                    centre: i.centre,
+                    point: i.point,
+                    at_point: i.at_point,
+                    radius: i.radius,
+                    depth: i.depth,
+                    drag: i.drag,
+                    brush: i.brush.as_ref(),
+                    symmetry: i.symmetry.as_ref(),
+                },
+            )
+        },
+        |done, e, rig, v| {
+            let v = v.expect("asked for the volumes");
+            let mut out = summary_of(&e.name, &e.sculpt, rig, v.triangles, v.after);
+            out["stroke"] = json!({
+                "layer": i.layer, "kind": done.kind.name(), "centre": done.centre,
+                "affected_anchors": done.applied.affected, "instances": done.applied.instances,
+                "volume_before": v.before,
+                "volume_change": out["volume"].as_f64().unwrap_or(0.0) - v.before,
+                "strokes_on_layer": e.sculpt.layers[done.layer_at].strokes().len(),
+                "stopped": done.applied.stopped > 0, "kept": done.applied.kept,
+            });
+            Output::new(out)
+        },
+    )
 }
 
 /// The most strokes one `sculpt.strokes` call takes.
@@ -638,16 +666,18 @@ pub fn strokes(s: &mut Session, i: StrokesInput) -> CommandResult {
         )
         .with_hint("Split them over several calls."));
     }
-    edit_rig(s, i.doc.as_deref(), i.sculpt.as_deref(), |e, rig| {
-        let before = mesh_of(&e.sculpt, rig).signed_volume();
-        let (mut affected, mut instances) = (0usize, 0usize);
-        // the places of the anchors are the same for every stroke: look them up once
-        let reach = Reach::of(&rig.skin, &*rig.frame);
+    // the places of the anchors are the same for every stroke: look them up once
+    let rig = rig_for(s, i.doc.as_deref(), i.sculpt.as_deref())?;
+    let reach = reach_of(s, &rig);
+    let change = |e: &mut Entry, rig: &Rig, guard: &mut Option<Guard>| {
+        let (mut affected, mut instances, mut stopped) = (0usize, 0usize, 0usize);
+        let mut kept = 1.0f64;
         for (n, item) in i.strokes.iter().enumerate() {
             let done = make_stroke(
                 e,
                 rig,
                 &reach,
+                guard,
                 &StrokeArgs {
                     layer: &item.layer,
                     centre: item.centre,
@@ -669,15 +699,34 @@ pub fn strokes(s: &mut Session, i: StrokesInput) -> CommandResult {
             })?;
             affected += done.applied.affected;
             instances += done.applied.instances;
+            if done.applied.stopped > 0 {
+                stopped += 1;
+                kept = kept.min(done.applied.kept);
+            }
         }
-        let mut out = summary(&e.name, &e.sculpt, rig);
-        out["strokes"] = json!({
-            "count": i.strokes.len(), "affected_anchors": affected, "instances": instances,
-            "volume_before": before,
-            "volume_change": out["volume"].as_f64().unwrap_or(0.0) - before,
-        });
-        Ok(Output::new(out))
-    })
+        Ok((affected, instances, stopped, kept))
+    };
+    let count = i.strokes.len();
+    live::brush_edit(
+        s,
+        i.doc.as_deref(),
+        i.sculpt.as_deref(),
+        &rig,
+        true,
+        true,
+        change,
+        |(affected, instances, stopped, kept), e, rig, v| {
+            let v = v.expect("asked for the volumes");
+            let mut out = summary_of(&e.name, &e.sculpt, rig, v.triangles, v.after);
+            out["strokes"] = json!({
+                "count": count, "affected_anchors": affected, "instances": instances,
+                "stopped": stopped, "kept": kept,
+                "volume_before": v.before,
+                "volume_change": out["volume"].as_f64().unwrap_or(0.0) - v.before,
+            });
+            Output::new(out)
+        },
+    )
 }
 
 // ------------------------------------------------------------------ masks
@@ -715,7 +764,8 @@ pub struct MaskInput {
 }
 
 pub fn mask_set(s: &mut Session, i: MaskInput) -> CommandResult {
-    edit_rig(s, i.doc.as_deref(), i.sculpt.as_deref(), |e, rig| {
+    let rig = rig_for(s, i.doc.as_deref(), i.sculpt.as_deref())?;
+    let change = |e: &mut Entry, rig: &Rig| {
         let at = layer_index(&e.sculpt, &i.layer)?;
         let changed = match i.action {
             MaskAction::Set => {
@@ -744,19 +794,31 @@ pub fn mask_set(s: &mut Session, i: MaskInput) -> CommandResult {
             MaskAction::Invert => e.sculpt.layers[at].mask_invert(&rig.skin, &*rig.frame),
             MaskAction::Clear => e.sculpt.layers[at].mask_clear(),
         };
-        let l = &e.sculpt.layers[at];
-        let (lo, hi) = rig
-            .skin
-            .anchors
-            .iter()
-            .map(|&a| l.mask_at(a))
-            .fold((1.0f64, 0.0f64), |(lo, hi), m| (lo.min(m), hi.max(m)));
-        Ok(Output::new(json!({
-            "sculpt": e.name, "layer": layer_json(l, rig), "changed": changed,
-            "masked": l.masked_count(), "anchors": rig.skin.len(),
-            "mask_min": lo, "mask_max": hi,
-        })))
-    })
+        Ok((at, changed))
+    };
+    live::brush_edit(
+        s,
+        i.doc.as_deref(),
+        i.sculpt.as_deref(),
+        &rig,
+        false,
+        false,
+        |e, rig, _| change(e, rig),
+        |(at, changed), e, rig, _| {
+            let l = &e.sculpt.layers[at];
+            let (lo, hi) = rig
+                .skin
+                .anchors
+                .iter()
+                .map(|&a| l.mask_at(a))
+                .fold((1.0f64, 0.0f64), |(lo, hi), m| (lo.min(m), hi.max(m)));
+            Output::new(json!({
+                "sculpt": e.name, "layer": layer_json(l, rig), "changed": changed,
+                "masked": l.masked_count(), "anchors": rig.skin.len(),
+                "mask_min": lo, "mask_max": hi,
+            }))
+        },
+    )
 }
 
 // ------------------------------------------------------------------ the frame
@@ -1091,7 +1153,7 @@ fn region_of(e: &Entry, rig: &Rig, i: &RegionInput) -> Result<Region, CommandErr
 fn declare_rest(e: &mut Entry, rig: &Rig) {
     e.sculpt.rest = None;
     if let Some(b) = &mut e.sculpt.brep {
-        b.rest = rig.skin.bare(&*rig.frame);
+        b.make_mut().rest = rig.skin.bare(&*rig.frame);
     }
 }
 
@@ -1123,6 +1185,112 @@ pub fn retarget(s: &mut Session, i: RegionInput) -> CommandResult {
         }
         let mut out = summary(&e.name, &e.sculpt, rig);
         out["retargeted_anchors"] = json!(with_offset);
+        Ok(Output::new(out))
+    })
+}
+
+// ------------------------------------------------------------------ voxel remesh
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VoxelRemeshInput {
+    doc: Option<String>,
+    sculpt: Option<String>,
+    /// Voxels along the longest side of the shape (4 to 192). Default: the cells of the skin now.
+    resolution: Option<u32>,
+}
+
+/// A number for a new skin that no skin made before it in this run has (the caches are keyed
+/// by it).
+fn fresh_uid(old: u64) -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |d| d.as_nanos() as u64);
+    let mut last = LAST.load(Ordering::Relaxed);
+    loop {
+        let next = now.max(last + 1).max(old + 1);
+        match LAST.compare_exchange(last, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return next,
+            Err(seen) => last = seen,
+        }
+    }
+}
+
+/// Voxel remesh: a new, even skin over the volume the sculpt encloses now (the frame plus the
+/// visible layers), made from a grid of voxels, so that parts that overlap or were pushed into
+/// each other become one volume with no walls inside. The new skin is anchored to the body where
+/// the old one was (each new point at the place of the old shape nearest to it), and every
+/// layer is carried over by that place. Only for a sculpt on a body.
+pub fn voxel_remesh(s: &mut Session, i: VoxelRemeshInput) -> CommandResult {
+    let old = rig_for(s, i.doc.as_deref(), i.sculpt.as_deref())?;
+    if !old.is_body() {
+        return Err(
+            CommandError::new("not_on_body", "Voxel remesh works on a sculpt on a body.")
+                .with_hint("For a sculpt on a box, cylinder or sphere use sculpt.remesh."),
+        );
+    }
+    let id = s.resolve(i.doc.as_deref())?;
+    let (name, binding, layers, n_now) = {
+        let (_, entry) = s.entry(Some(&id))?;
+        let st = Store::read(&entry.doc)?;
+        let e = &st.sculpts[st.find(i.sculpt.as_deref())?];
+        let b = e.sculpt.brep.clone().ok_or_else(|| {
+            CommandError::new("bad_sculpt_data", "The sculpt has no binding to its body.")
+        })?;
+        (e.name.clone(), b, e.sculpt.layers.clone(), e.sculpt.n)
+    };
+    let cells = i.resolution.unwrap_or(n_now.max(4));
+    if !(4..=crate::remesh::voxel::MAX_CELLS).contains(&cells) {
+        return Err(CommandError::new(
+            "invalid_input",
+            format!(
+                "`resolution` must be from 4 to {}, not {cells}.",
+                crate::remesh::voxel::MAX_CELLS
+            ),
+        ));
+    }
+    let shape = crate::layer::evaluate(&old.skin, &*old.frame, &layers);
+    let surface = crate::remesh::voxel::voxel_surface(&shape, &old.skin.triangles, cells)
+        .ok_or_else(|| {
+            CommandError::new(
+                "nothing_inside",
+                format!("The sculpt `{name}` encloses no volume to remesh."),
+            )
+        })?;
+    let carry = crate::remesh::VoxelCarry::new(&old.skin, &*old.frame, &layers, &surface.points)
+        .ok_or_else(|| {
+            CommandError::new(
+                "nothing_inside",
+                format!("The skin of the sculpt `{name}` has no place left on its body."),
+            )
+        })?;
+    let new_binding = crate::rig::BrepBinding {
+        body: binding.body.clone(),
+        uid: fresh_uid(binding.uid),
+        edge_mm: surface.voxel,
+        faces: binding.faces.clone(),
+        places: carry.params.iter().map(|p| vec![*p]).collect(),
+        triangles: surface.triangles.clone(),
+        rest: carry.params.iter().map(|&p| old.frame.at(p)).collect(),
+    };
+    let frame = (brep_hooks()?.frame)(s, &id, &name, &new_binding)?;
+    let skin = std::rc::Rc::new(new_binding.skin(cells));
+    let carried = carry.layers(&old.skin, &*old.frame, &layers, &skin, &*frame);
+    let (was_points, was_triangles) = (old.skin.len(), old.skin.triangles.len());
+    edit(s, i.doc.as_deref(), i.sculpt.as_deref(), |e| {
+        e.sculpt.layers = carried;
+        e.sculpt.frame = FrameSpec::Brep(BodyFrame {
+            edge_mm: new_binding.edge_mm,
+        });
+        e.sculpt.brep = Some(new_binding.into());
+        e.sculpt.n = cells;
+        let rig = Rig { frame, skin };
+        let mut out = summary(&e.name, &e.sculpt, &rig);
+        out["voxel_mm"] = json!(surface.voxel);
+        out["previous_points"] = json!(was_points);
+        out["previous_triangles"] = json!(was_triangles);
         Ok(Output::new(out))
     })
 }
@@ -1193,7 +1361,7 @@ pub fn remesh(s: &mut Session, i: RemeshInput) -> CommandResult {
                 e.sculpt.frame = FrameSpec::Brep(BodyFrame {
                     edge_mm: binding.edge_mm,
                 });
-                e.sculpt.brep = Some(binding);
+                e.sculpt.brep = Some(binding.into());
                 e.sculpt.n = n;
                 Rig { frame, skin }
             }

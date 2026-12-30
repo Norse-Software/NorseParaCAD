@@ -343,6 +343,9 @@ pub fn system() -> String {
 pub struct DiagUi {
     /// What the status line said last frame (a change is put in the log).
     pub last_status: String,
+    /// Where the status line's words were said: the document in front, the ribbon tab and
+    /// whether Home was in front ([`Shell::status_scope_tick`]).
+    pub status_at: Option<(usize, usize, bool)>,
     /// What the last Copy diagnostics or Save did.
     pub note: String,
 }
@@ -435,13 +438,29 @@ impl Shell {
         )
     }
 
-    /// Each frame: a new status line goes into the log.
+    /// Each frame: the status line's words go when their place is left
+    /// ([`Shell::status_scope_tick`]), and a new status line goes into the log.
     pub fn diagnostics_tick(&mut self) {
+        self.status_scope_tick();
         if self.status != self.diag.last_status {
             self.diag.last_status.clone_from(&self.status);
             if !self.status.is_empty() {
                 log(&format!("status: {}", self.status));
             }
+        }
+    }
+
+    /// The status line speaks of where it was said: "Selected Solid1" of the document then in
+    /// front, a tab's long hint of that tab. When another document comes in front, another
+    /// ribbon tab is chosen or Home is opened or left (and the words have not changed in that
+    /// same frame), the old words go (run 3 found them still there).
+    pub fn status_scope_tick(&mut self) {
+        let here = (self.active, self.ribbon_tab, self.home);
+        if self.status != self.diag.last_status {
+            self.diag.status_at = Some(here);
+        } else if self.diag.status_at.is_some_and(|at| at != here) {
+            self.diag.status_at = None;
+            self.status.clear();
         }
     }
 

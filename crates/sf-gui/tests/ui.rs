@@ -368,9 +368,11 @@ fn every_icon_a_button_asks_for_is_in_the_set() {
         "file",
         "box",
     ]);
+    // in the set: a house icon (`sf_icons::house`, painted first) or, for a name the house set
+    // has none for yet, the old drawing (`sf_icons::set`)
     let missing: Vec<&&str> = names
         .iter()
-        .filter(|n| sf_icons::set().get(n).is_none())
+        .filter(|n| sf_icons::house::source(n).is_none())
         .collect();
     assert!(missing.is_empty(), "no such icon: {missing:?}");
 }

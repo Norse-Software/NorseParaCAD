@@ -1,12 +1,16 @@
 # Regular type. b is approximate in the standards. The lugs with their holes are not here.
+# Shafts 3 to 100 mm.
 # Values typed by the program's makers from the standard named (facts re-keyed into our own
-# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
-# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+# columns; no text, figure or table layout of the standard is copied).
+# A row marked "cross-checked" was compared, column by column as its `checked` says, with an
+# independent openly licensed table (`xcheck-open-tables` in sources.toml); nothing was copied
+# from it. No row has been compared with the document by a person (docs/CATALOGUE-DATA.md).
 id = "din471"
-name = "Retaining ring for shafts (circlip)"
+name = "Retaining ring for shafts"
 standard = "DIN 471"
 group = "Rings"
 lengths = "none"
+aliases = ["circlip", "external circlip", "snap ring", "seeger ring", "shaft ring"]
 
 columns = [
   { name = "d1", unit = "mm", what = "nominal diameter of the shaft or bore" },
@@ -17,12 +21,47 @@ columns = [
 ]
 
 rows = [
-  { size = "10", d1 = 10.0, s = 1.0, d3 = 9.3, b = 1.8, d2 = 9.6, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "12", d1 = 12.0, s = 1.0, d3 = 11.0, b = 1.8, d2 = 11.5, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "15", d1 = 15.0, s = 1.0, d3 = 13.8, b = 2.2, d2 = 14.3, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "20", d1 = 20.0, s = 1.2, d3 = 18.5, b = 2.6, d2 = 19.0, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "25", d1 = 25.0, s = 1.2, d3 = 23.2, b = 3.0, d2 = 23.9, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "30", d1 = 30.0, s = 1.5, d3 = 27.9, b = 3.5, d2 = 28.6, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "35", d1 = 35.0, s = 1.5, d3 = 32.2, b = 3.9, d2 = 33.0, source = ["din471"], licence = "facts", verified = "unverified" },
-  { size = "40", d1 = 40.0, s = 1.75, d3 = 36.5, b = 4.4, d2 = 37.5, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "3", d1 = 3.0, s = 0.4, d3 = 2.7, b = 0.8, d2 = 2.8, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "4", d1 = 4.0, s = 0.4, d3 = 3.7, b = 0.9, d2 = 3.8, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "5", d1 = 5.0, s = 0.6, d3 = 4.7, b = 1.1, d2 = 4.8, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "6", d1 = 6.0, s = 0.7, d3 = 5.6, b = 1.3, d2 = 5.7, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "7", d1 = 7.0, s = 0.8, d3 = 6.5, b = 1.4, d2 = 6.7, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "8", d1 = 8.0, s = 0.8, d3 = 7.4, b = 1.5, d2 = 7.6, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "9", d1 = 9.0, s = 1.0, d3 = 8.4, b = 1.7, d2 = 8.6, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "10", d1 = 10.0, s = 1.0, d3 = 9.3, b = 1.8, d2 = 9.6, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "11", d1 = 11.0, s = 1.0, d3 = 10.2, b = 1.8, d2 = 10.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "12", d1 = 12.0, s = 1.0, d3 = 11.0, b = 1.8, d2 = 11.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "13", d1 = 13.0, s = 1.0, d3 = 11.9, b = 2.0, d2 = 12.4, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "14", d1 = 14.0, s = 1.0, d3 = 12.9, b = 2.1, d2 = 13.4, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "15", d1 = 15.0, s = 1.0, d3 = 13.8, b = 2.2, d2 = 14.3, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "16", d1 = 16.0, s = 1.0, d3 = 14.7, b = 2.2, d2 = 15.2, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "17", d1 = 17.0, s = 1.0, d3 = 15.7, b = 2.3, d2 = 16.2, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "18", d1 = 18.0, s = 1.2, d3 = 16.5, b = 2.4, d2 = 17.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "19", d1 = 19.0, s = 1.2, d3 = 17.5, b = 2.5, d2 = 18.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "20", d1 = 20.0, s = 1.2, d3 = 18.5, b = 2.6, d2 = 19.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "22", d1 = 22.0, s = 1.2, d3 = 20.5, b = 2.8, d2 = 21.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "24", d1 = 24.0, s = 1.2, d3 = 22.2, b = 3.0, d2 = 22.9, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "25", d1 = 25.0, s = 1.2, d3 = 23.2, b = 3.0, d2 = 23.9, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "26", d1 = 26.0, s = 1.2, d3 = 24.2, b = 3.1, d2 = 24.9, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "28", d1 = 28.0, s = 1.5, d3 = 25.9, b = 3.2, d2 = 26.6, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "30", d1 = 30.0, s = 1.5, d3 = 27.9, b = 3.5, d2 = 28.6, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "32", d1 = 32.0, s = 1.5, d3 = 29.6, b = 3.6, d2 = 30.3, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "35", d1 = 35.0, s = 1.5, d3 = 32.2, b = 3.9, d2 = 33.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "36", d1 = 36.0, s = 1.75, d3 = 33.2, b = 4.0, d2 = 34.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "38", d1 = 38.0, s = 1.75, d3 = 35.2, b = 4.2, d2 = 36.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "40", d1 = 40.0, s = 1.75, d3 = 36.5, b = 4.4, d2 = 37.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "42", d1 = 42.0, s = 1.75, d3 = 38.5, b = 4.5, d2 = 39.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "45", d1 = 45.0, s = 1.75, d3 = 41.5, b = 4.7, d2 = 42.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "48", d1 = 48.0, s = 1.75, d3 = 44.5, b = 5.0, d2 = 45.5, source = ["din471"], licence = "facts", verified = "unverified" },
+  { size = "50", d1 = 50.0, s = 2.0, d3 = 45.8, b = 5.1, d2 = 47.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "55", d1 = 55.0, s = 2.0, d3 = 50.8, b = 5.4, d2 = 52.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "60", d1 = 60.0, s = 2.0, d3 = 55.8, b = 5.8, d2 = 57.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "65", d1 = 65.0, s = 2.5, d3 = 60.8, b = 6.3, d2 = 62.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "70", d1 = 70.0, s = 2.5, d3 = 65.5, b = 6.6, d2 = 67.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "75", d1 = 75.0, s = 2.5, d3 = 70.5, b = 7.0, d2 = 72.0, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "80", d1 = 80.0, s = 2.5, d3 = 74.5, b = 7.4, d2 = 76.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "85", d1 = 85.0, s = 3.0, d3 = 79.5, b = 7.8, d2 = 81.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "90", d1 = 90.0, s = 3.0, d3 = 84.5, b = 8.2, d2 = 86.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "95", d1 = 95.0, s = 3.0, d3 = 89.5, b = 8.6, d2 = 91.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
+  { size = "100", d1 = 100.0, s = 3.0, d3 = 94.5, b = 9.0, d2 = 96.5, source = ["din471", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, d3, b, d2 agree with xcheck-open-tables" },
 ]

@@ -316,6 +316,26 @@ command, a window, a tooltip, a test written independently of the code, and a mu
 * Partial: automatic even resolution when a region is stretched (remesh by itself) is not built;
   there is a **Remesh** button.
 * Not built: a free-deformation cage.
+* Bodies that touch or overlap (a wing that pokes into the body) share one skin over their union;
+  the union is made on the exact bodies. When the union fails, each body keeps a skin of its own,
+  and the reply of the sculpt commands lists the bodies it could not join as `not_fused`. A body
+  that lies entirely inside another one is taken in by the union and disappears.
+* Not built: a volumetric (voxel) remesh of the sculpted shape itself, which would weld parts that
+  were sculpted into each other and change the shape's topology (join two fingers, close a
+  hole). The skin stays tied to the faces of the CAD bodies, so that a change in 3D Model still
+  carries the sculpt; a voxel mesh would cut that link. Instead brushes stop at surfaces (next
+  point), so sculpted parts do not pass through each other.
+* Brushes stop at surfaces (**Stop at surfaces**, on by default): a stroke is held back where it
+  would make triangles cross or turn inside out, so two parts pressed together stop just before
+  they touch; they are not welded together. The check covers the triangles under the brush and
+  their neighbourhood; crossings made earlier with the setting off are not removed (Health counts
+  them as self-intersections). A stroke that is held back is stored with the share of its
+  strength it kept, so a replay (retarget) makes the same shape. Each dab costs more on a fine
+  skin; most of the time is spent only when a dab is held back.
+* Known rough spot: the Print tab still treats every body on its own: a body that a skin covers
+  with another one (the wing under the body's skin) is drawn and printed as its CAD shape next to
+  the skin, where the sculpt has not pushed the skin out over it. The 3D view and the realistic
+  pictures hide such bodies.
 
 ## Analysis
 
@@ -494,7 +514,7 @@ Details are in [`CAM.md`](CAM.md).
 ## Print preparation
 
 Norse ParaCAD is **not a slicer**. It places, turns and colours bodies, checks them and writes a 3MF.
-The Print tab is a preview feature: turn on **Show Print (preview)** in Settings to see it. See
+The Print tab is a preview feature, shown by default; **Show Print (preview)** in Settings turns it off. See
 [`PRINT.md`](PRINT.md).
 
 * Nothing has been printed. Supports, brims, rafts and colour regions were checked by opening the
@@ -522,6 +542,18 @@ The Print tab is a preview feature: turn on **Show Print (preview)** in Settings
 * Partial: exchange in STEP, STL, 3MF, DXF, PDF, SVG and PNG exists, but the
   export is partial. glTF export of the normal 3D view is not built (OBJ and GLB come from the sculpt
   export window).
+* STEP export (File > Export STEP): a part keeps its name and each body's name and colour (a part
+  of several bodies is written as an assembly of one product per body). **Colours painted on
+  single faces are not written**: the body's colour is. An assembly is written as a product
+  structure (each distinct part once, every visible component an instance with its placement);
+  a sub-assembly is written as one part holding its solids, not as a nested assembly, and a
+  mirrored component as a mirrored copy of its part. Hidden and suppressed components are left
+  out. The file is in the document's unit (mm or inch).
+* STL and 3MF export (File > Export STL): the solids of a part, at Coarse (0.1 mm), Normal
+  (0.025 mm) or Fine (0.005 mm) from the surface; at every quality the facets also
+  differ by no more than 8 degrees, so a small round detail meshes the same in all three. STL has no unit: the numbers are millimetres
+  whatever the document shows. Sculpt skins are not used here (Sculpt > Health & Export writes
+  those); an assembly as a mesh is `assembly.export_mesh` for agents, not yet a window.
 * Partial: several documents in tabs, a window layout that can be saved, and a project (a working
   folder with shared libraries) are listed as partial.
 * Autosave: the copies live in the settings folder of this machine (not beside the document), only
@@ -538,7 +570,10 @@ The Print tab is a preview feature: turn on **Show Print (preview)** in Settings
 
 ## Interface
 
-* Partial: context menus (right click) exist in the 3D view, not on the model tree, faces or edges.
+* Partial: context menus (right click) exist in the 3D view and on the **model tree**: a feature row
+  has Edit sketch / Edit, Suppress or Unsuppress, Rename, Roll back to here and Delete; a body row
+  has Show or Hide and Select; the "roll back" marker row has Roll forward (`shell.rs`, model
+  panel). There is none on faces or edges in the 3D view itself.
 * Partial: the ribbon cannot be changed by the user. Keyboard shortcuts can.
 * Partial: **accessibility** (screen reader, keyboard only) uses the AccessKit library but no person
   has tried it with a screen reader. The input-method (IME) editor, SpaceMouse and multiple
@@ -549,6 +584,52 @@ The Print tab is a preview feature: turn on **Show Print (preview)** in Settings
 * The button with a square and arrow at the top left of the window, next to Undo and Redo, was not
   identified in a test session (it did nothing visible). Use **Fit** in the View tab to fit the
   model to the window.
+* Partial: **the new look** (Settings, Look Frost, Navy or Rose, Mode dark or light) is in place for the
+  panels, buttons, fields, menus, text, the accent mark and line tabs, the keyboard focus ring, the
+  tooltips and the dialog frame (title row, purpose line, footer with one primary button) of the
+  windows that use the shared dialog shell. About 40 second-tier windows (Rules, Scripts, Render,
+  Animate, Video, Surface, Inspect, Sculpt tools, Files windows, shortcut sheet) still have the
+  theme's colours on egui's plain window frame, and the file prompts (Close without saving?,
+  Replace the file?), Recover documents, the assembly operations and Part Family are not yet in the
+  shell. Parts that paint their own colours still use them and do not all follow Navy: the sketch
+  canvas and grid, the drawing and cutting-sheet surrounds and the Measure overlay. Selection in
+  lists is still the older filled row, not the raised row with an accent mark. The new icon set is
+  in for the ribbon's main buttons; about 150 older drawings remain, and the Navy icons are weak at
+  ribbon size.
+* The **Rose** look (soft plum and blush surfaces with a pink accent, added on 21 Nov 2026) is
+  held by the same contrast tests as Frost and Navy but has not been seen in a real window yet.
+  Under red-green colour blindness its pink accent reads as a quiet grey-blue (every accent use
+  also has a shape: a mark, an underline, a ring or a switch position).
+* **Floating layout** (Settings, Layout: Floating) exists and is remembered between runs: the 3D
+  view fills the window and the Model, Properties and Agent panels float over it as cards that move,
+  resize, fold to a pill and dock back, with the document tabs and the command search in the top
+  bar. It has been looked at in a real window (run 5) but a few placements are still being fixed:
+  a window can open over a card, and a model framed after a feature is kept clear of the cards only
+  through the test harness's measure. Classic stays the default.
+* **Messages**: the status line has a severity mark (information, done, warning, error). Warnings
+  and errors also appear as a card at the bottom right of the view (a warning goes by itself after
+  six seconds, an error stays until you close it, three at most). Click the status line to see the
+  list of earlier messages with the time (UTC). Not every message in the program has its severity
+  set by hand: those written as plain text are read for words such as "failed" and "could not", so a
+  mistaken guess is possible (an error shown as information, or the reverse).
+  What is wrong now is also listed: the status bar counts the errors and warnings (a mark and a
+  number), and a click opens the **Problems** view (the Messages window's other view is
+  **History**). Only two kinds of problem are listed so far: a feature that does not build and the
+  sketch being edited when it does not solve; parameters, assemblies, drawings and imports still
+  say theirs only as messages. The sketch's **Problems (n)** button lists conflicting and repeated
+  constraints and loose ends. Cards and the status line are AccessKit live regions (errors
+  assertive, the rest polite), but no one has tried that with a screen reader yet. Not yet: a
+  setting for which problems pop up as a card, "ignore this warning", and a choice when a new
+  dimension would over-constrain the sketch.
+* **View framing and the navigation cube** (changed 21 Nov 2026; checked with the test harness,
+  not yet in a real window). The view frames the model again after Finish Sketch and after a feature
+  that changes the model a lot, with a margin of 1.15 (Fit uses 1.1). The rule: a camera nobody has
+  moved is framed again; a camera the person has moved is left alone unless the model runs out of the
+  view or under the navigation cube. The frame keeps the model clear of the cube's corner, and a
+  sketch in an empty part is framed with the origin planes. The cube has four styles; the default,
+  **Match the look**, takes its colours from the theme (light cube in the light modes, raised grey in
+  the dark ones). The older three (such as Obsidian Ice) keep their own fixed colours and can still
+  look heavy in light mode.
 * Units: millimetres and inches work, but a full user unit system is basic.
 * No translations: the program is in English only.
 * **Full graphics memory** (`crates/sf-gui/src/gpumem.rs`, tests in `crates/sf-gui/tests/gpumem.rs`).

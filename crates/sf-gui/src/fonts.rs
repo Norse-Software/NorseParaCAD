@@ -14,11 +14,28 @@
 //! egui's fonts lack the geometric symbols the ribbon's icons and a few labels use, so DejaVu Sans
 //! (a free font that may be shipped; the AppImage carries it in `usr/share/fonts`) stays as the
 //! fallback behind the others when it can be found, as before.
+//!
+//! Titles and captions (`theme::text`) are set in Noto Sans Medium (the same project, version and
+//! licence, `assets/fonts/NotoSans-Medium-subset.ttf`, 0.13 MB): cut down to the Latin letters,
+//! punctuation, arrows and mathematical signs with `pyftsubset` (hinting kept), since those are
+//! the only texts that use it; any other letter falls back to Noto Sans Regular, which comes next
+//! in its family. Two families are registered, [`MEDIUM`] and [`SEMIBOLD`]; Noto Sans SemiBold is
+//! not bundled yet, so the semibold family is drawn with Medium until the file is added (one line
+//! below).
 
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily};
 
 /// Noto Sans Regular 2.015, unmodified.
 pub const NOTO_SANS: &[u8] = include_bytes!("../../../assets/fonts/NotoSans-Regular.ttf");
+
+/// Noto Sans Medium 2.015, cut down to Latin and signs (see above).
+pub const NOTO_SANS_MEDIUM: &[u8] =
+    include_bytes!("../../../assets/fonts/NotoSans-Medium-subset.ttf");
+
+/// The family name of the medium weight (`FontFamily::Name`): dialog titles.
+pub const MEDIUM: &str = "medium";
+/// The family name of the semibold weight: section titles and captions.
+pub const SEMIBOLD: &str = "semibold";
 
 /// The font definitions of the program: Noto Sans first for the proportional text, egui's own
 /// fonts after it, then DejaVu Sans (read from `$APPDIR/usr/share/fonts` or the system) for the
@@ -58,6 +75,22 @@ pub fn definitions() -> FontDefinitions {
             }
             break;
         }
+    }
+    // the weights: their own font first, then everything the proportional family falls back to
+    fonts.font_data.insert(
+        "noto-sans-medium".into(),
+        std::sync::Arc::new(FontData::from_static(NOTO_SANS_MEDIUM)),
+    );
+    let mut chain = fonts
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    chain.insert(0, "noto-sans-medium".into());
+    for name in [MEDIUM, SEMIBOLD] {
+        fonts
+            .families
+            .insert(FontFamily::Name(name.into()), chain.clone());
     }
     fonts
 }

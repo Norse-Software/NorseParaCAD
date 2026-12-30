@@ -11,17 +11,21 @@ mod faceparam;
 mod ffi;
 mod hlr;
 pub mod io;
+pub mod massprops;
 pub mod mesh;
 mod modeling;
 pub mod products;
+mod sanity;
 mod shape;
 pub mod surface;
 pub mod sweeps;
+pub mod threads;
+pub mod wrap;
 
 pub use curvature::FaceCurvature;
 pub use error::KernelError;
 pub use faceparam::{FaceEval, FaceProjection, UvMesh, UvNode};
-pub use hlr::{LineKind, ProjectedLine, behind_plane, project_lines, wire_loops};
+pub use hlr::{LineKind, ProjectedLine, behind_plane, project_lines, reaches_behind, wire_loops};
 pub use modeling::{
     BoolOp, CoilProfile, arc_edge, arc_edge_angles, boolean, box_shape, chamfer, check,
     circle_edge, circle_face, circle_wire, coil_solid, combine, compound, cone, cylinder,

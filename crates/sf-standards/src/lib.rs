@@ -14,10 +14,13 @@ pub mod drives;
 pub mod fasteners;
 pub mod gears;
 pub mod heads;
+pub mod inch;
 pub mod iso286;
 pub mod parts;
+pub mod special;
 pub mod springs;
 pub mod thread;
+pub mod tolerance;
 
 pub use heads::{Fit, Head, clearance_hole, head_recess};
 pub use thread::{Family, Profile, Thread};

@@ -5,6 +5,7 @@
 #
 #   tools/prune-target.sh          keep only the newest copy of each program in target/debug/deps
 #   tools/prune-target.sh --all    and also empty target/debug/incremental (the next build is slower)
+# NOTE: with the newer cargo layout the test programs live in target/debug/build; use tools/prune-build-dir.py.
 #
 # Nothing here is a source: everything it removes is built again when it is needed.
 set -euo pipefail

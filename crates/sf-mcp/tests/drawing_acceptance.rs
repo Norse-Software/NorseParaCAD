@@ -185,10 +185,22 @@ fn agree_with_the_old_program(name: &str, draw: impl FnOnce(&mut Client) -> Stri
     // here it is Z up (tests/drawing_fixes.rs in sf-drawing). Both DXFs are compared without the
     // entities that lie in the section's box on the sheet.
     let hole = section_box(&mut c, &doc);
-    let (a, b) = (
+    let (a, mut b) = (
         without_entities_in(&same_lines(&mine), hole),
         without_entities_in(&same_lines(&theirs), hole),
     );
+    // The parts have no material. The old program weighed them at a stand-in of 1 g/cm3 and
+    // printed that in the title block; here the block says that there is none. That one text is
+    // the only difference allowed, and it has to be there.
+    let stand_in = if name == "tote" {
+        "1359.1 g"
+    } else {
+        "329.8 g"
+    };
+    let at: Vec<usize> = (0..b.len()).filter(|&k| b[k] == stand_in).collect();
+    assert_eq!(at.len(), 1, "the old program's stand-in mass");
+    assert_eq!(a.get(at[0]).map(String::as_str), Some("no material"));
+    b[at[0]].clone_from(&a[at[0]]);
     if let Some(at) = (0..a.len().min(b.len())).find(|&k| !agree(&a[k], &b[k])) {
         let from = at.saturating_sub(6);
         panic!(

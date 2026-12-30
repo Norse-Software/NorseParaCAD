@@ -9,17 +9,21 @@
 //! changes size. Z is up.
 
 pub mod brush;
+pub mod collide;
 pub mod commands;
 pub mod document;
 pub mod eval;
 pub mod export;
 pub mod frame;
 pub mod layer;
+pub mod look;
 pub mod loose;
+pub mod pick;
 pub mod remesh;
 pub mod retarget;
 pub mod rig;
 pub mod skin;
+pub mod spatial;
 
 pub type V3 = [f64; 3];
 
@@ -32,7 +36,7 @@ pub use frame::{
 pub use layer::{Brush, Layer, StretchMode, Stroke};
 pub use remesh::{CarryReach, carry_between, remesh, remesh_between};
 pub use retarget::Region;
-pub use rig::{BrepBinding, BrepHooks, Rig, install_brep};
+pub use rig::{BrepBinding, BrepHooks, Rig, Shared, install_brep};
 pub use skin::{Anchor, Skin};
 
 pub use layer::{evaluate, stretch};

@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke, WidgetInfo, WidgetType};
+use eframe::egui::{self, Pos2, Rect, RichText, Stroke, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::printview::Shape;
@@ -497,15 +497,16 @@ fn button(
 
 /// An On/Off switch: a small button that says its state. `true` when it was pressed.
 fn switch(ui: &mut egui::Ui, on: bool, enabled: bool, name: &str, key: &str) -> bool {
-    // (white on a deep green: 5.7:1; the Off state keeps the window's own button colours)
+    // (the accent with its own text colour; the Off state keeps the window's own button colours)
+    let tk = crate::theme::tokens_of(ui);
     let (text, fill) = if on {
-        ("On", Color32::from_rgb(31, 110, 58))
+        ("On", tk.accent)
     } else {
         ("Off", ui.visuals().widgets.inactive.weak_bg_fill)
     };
     let label = RichText::new(text).small();
     let label = if on {
-        label.color(Color32::WHITE)
+        label.color(tk.text_on_accent)
     } else {
         label
     };
@@ -1014,14 +1015,15 @@ impl Shell {
         })
     }
 
-    /// The same for a point of the screen: `None` when it is not over the 3D view (or a window
-    /// is over it there).
+    /// The same for a point of the screen: `None` when it is not over the 3D view (or a window,
+    /// a popup or one of the Print tab's cards over the view is there: any layer but the
+    /// background one the view is painted on).
     pub fn print_support_snap_at(&self, ctx: &egui::Context, i: usize, p: Pos2) -> Option<Snap> {
         let rect = self.viewport_rects.get(&i).copied()?;
         if !rect.contains(p)
             || ctx
                 .layer_id_at(p)
-                .is_some_and(|l| matches!(l.order, egui::Order::Middle | egui::Order::Foreground))
+                .is_some_and(|l| l != egui::LayerId::background())
         {
             return None;
         }
@@ -1546,7 +1548,8 @@ impl Shell {
                 .map(|(x, y, _)| egui::pos2(view.left() + x as f32, view.top() + y as f32))
         };
         let painter = ui.painter_at(view);
-        let ink = Color32::from_rgb(ACCENT[0], ACCENT[1], ACCENT[2]);
+        let tk = crate::theme::tokens_of(ui);
+        let ink = tk.accent;
         if let Some(drag) = s.drag
             && let (Some(a), Some(b)) = (to(drag.from), to(drag.to))
         {
@@ -1588,7 +1591,7 @@ impl Shell {
             if let (Some(c), true) = (centre, live.is_some_and(|l| l.key == hd.key)) {
                 painter.line_segment([c, p], Stroke::new(1.0, ink));
             }
-            let fill = Color32::from_rgb(255, 255, 255);
+            let fill = tk.text_strong;
             match hd.kind {
                 HandleKind::Rotate => {
                     painter.circle_filled(p, 6.0, fill);
@@ -1793,7 +1796,7 @@ impl Shell {
                                 // wrapped box in the cell of the switch would lie over the next row),
                                 // and only while they are on
                                 ui.label("");
-                                let c = ui.add_enabled(
+                                let c = crate::theme::paint::check_enabled(ui,
                                     s.mouse_ears,
                                     egui::Checkbox::new(&mut s.ear_chamfer, "with chamfer"),
                                 );
@@ -2122,7 +2125,7 @@ impl Shell {
                     );
             }
             // what is said about them
-            let red = Color32::from_rgb(220, 80, 70);
+            let red = crate::theme::tokens_of(ui).danger;
             for w in &s.warnings {
                 ui.label(RichText::new(w).color(red).small());
             }
@@ -2137,149 +2140,7 @@ impl Shell {
                 ui.label(RichText::new(n).weak().small());
             }
 
-            // the selected one
-            if let Some(id) = s.selected
-                && let Some(x) = supports
-                    .iter()
-                    .find(|x| x["id"].as_u64() == Some(u64::from(id)))
-            {
-                ui.separator();
-                ui.label(
-                    RichText::new(format!(
-                        "Support {id}: {} under {}",
-                        kind_label(x["type"].as_str().unwrap_or("")),
-                        x["body"].as_str().unwrap_or("")
-                    ))
-                    .strong(),
-                );
-                if let Some(d) = x["detail"].as_str() {
-                    ui.label(RichText::new(d).weak().small());
-                }
-                let mut fields: Vec<(String, f64, f64, std::ops::RangeInclusive<f64>)> = vec![(
-                    "gap".into(),
-                    x["gap"].as_f64().unwrap_or(0.2),
-                    0.01,
-                    0.0..=2.0,
-                )];
-                for (k, v) in x["sizes"].as_object().into_iter().flatten() {
-                    let speed = 0.05;
-                    let top = if k == "count" { 50.0 } else { 500.0 };
-                    fields.push((k.clone(), v.as_f64().unwrap_or(0.0), speed, 0.0..=top));
-                }
-                egui::Grid::new(("support sizes", id))
-                    .num_columns(4)
-                    .show(ui, |ui| {
-                        for (n, (k, now, speed, range)) in fields.into_iter().enumerate() {
-                            ui.label(k.replace('_', " "));
-                            let mut v = *s.edits.get(&(id, k.clone())).unwrap_or(&now);
-                            let name = format!("Support {id} {}", k.replace('_', " "));
-                            let key = if k == "gap" {
-                                "print:Support gap"
-                            } else {
-                                "print:Support size"
-                            };
-                            let r = drag_value(ui, &mut v, &name, key, range, speed);
-                            if k == "count" {
-                                v = v.round().max(1.0);
-                            }
-                            if r.changed() {
-                                s.edits.insert((id, k.clone()), v);
-                            }
-                            let done = r.drag_stopped()
-                                || r.lost_focus()
-                                || (r.changed() && !r.dragged() && !r.has_focus());
-                            if done && (v - now).abs() > 1e-9 {
-                                let val = if k == "count" {
-                                    json!(v as u64)
-                                } else {
-                                    json!(v)
-                                };
-                                let mut args = json!({"id": id});
-                                args[k.as_str()] = val;
-                                send.push(("print.support_set", args));
-                            }
-                            if n % 2 == 1 {
-                                ui.end_row();
-                            }
-                        }
-                    });
-                if let Some(now) = x["removal"].as_str() {
-                    ui.horizontal(|ui| {
-                        ui.label("Removal");
-                        let mut pick = now.to_owned();
-                        let label =
-                            |w: &str| REMOVALS.iter().find(|r| r.0 == w).map_or("Plain", |r| r.1);
-                        let combo = egui::ComboBox::from_id_salt(("support removal", id))
-                            .selected_text(label(now))
-                            .width(110.0)
-                            .show_ui(ui, |ui| {
-                                for (w, l) in REMOVALS {
-                                    ui.selectable_value(&mut pick, w.to_owned(), l);
-                                }
-                            });
-                        combo.response.widget_info(|| {
-                            WidgetInfo::labeled(
-                                WidgetType::ComboBox,
-                                true,
-                                format!("Removal of support {id}"),
-                            )
-                        });
-                        crate::tips::on(combo.response, "print:Support removal", "Removal", None);
-                        if pick != now {
-                            send.push(("print.support_set", json!({"id": id, "removal": pick})));
-                        }
-                    });
-                }
-                if let Some(now) = x["chamfer"].as_bool() {
-                    let mut on = now;
-                    let c = ui.checkbox(&mut on, "Chamfer");
-                    c.widget_info(|| {
-                        WidgetInfo::selected(
-                            WidgetType::Checkbox,
-                            true,
-                            on,
-                            format!("Chamfer of support {id}"),
-                        )
-                    });
-                    if crate::tips::on(c, "print:Ear chamfer", "Chamfer", None).changed() {
-                        send.push(("print.support_set", json!({"id": id, "chamfer": on})));
-                    }
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Slot");
-                    let now = x["slot"].as_u64().map_or(0, |v| v as u32);
-                    let mut pick = now;
-                    let text = |k: u32| {
-                        if k == 0 {
-                            "The body's".to_owned()
-                        } else {
-                            format!("Slot {k}")
-                        }
-                    };
-                    let combo = egui::ComboBox::from_id_salt(("support slot", id))
-                        .selected_text(text(now))
-                        .width(90.0)
-                        .show_ui(ui, |ui| {
-                            for k in 0..=crate::printui::SLOTS {
-                                ui.selectable_value(&mut pick, k, text(k));
-                            }
-                        });
-                    combo.response.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::ComboBox,
-                            true,
-                            format!("Slot of support {id}"),
-                        )
-                    });
-                    crate::tips::on(combo.response, "print:Support slot", "Slot", None);
-                    if pick != now {
-                        send.push(("print.support_set", json!({"id": id, "slot": pick})));
-                    }
-                });
-                for n in x["notes"].as_array().into_iter().flatten() {
-                    ui.label(RichText::new(n.as_str().unwrap_or("")).weak().small());
-                }
-            }
+            // (the selected support's numbers are in the right panel: `print_support_selected_ui`)
             ui.add_space(4.0);
         }
         for e in events {
@@ -2297,6 +2158,156 @@ impl Shell {
             }
         }
         self.print_cuts_apply(cuts_ask);
+    }
+
+    /// The numbers of the selected support (gap, sizes, removal, chamfer, slot): drawn in the
+    /// right-hand panel of the Print tab.
+    pub fn print_support_selected_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        send: &mut Vec<(&'static str, Value)>,
+    ) {
+        let supports = self.print.support.supports();
+        let s = &mut self.print.support;
+        // the selected one
+        if let Some(id) = s.selected
+            && let Some(x) = supports
+                .iter()
+                .find(|x| x["id"].as_u64() == Some(u64::from(id)))
+        {
+            ui.separator();
+            ui.label(
+                RichText::new(format!(
+                    "Support {id}: {} under {}",
+                    kind_label(x["type"].as_str().unwrap_or("")),
+                    x["body"].as_str().unwrap_or("")
+                ))
+                .strong(),
+            );
+            if let Some(d) = x["detail"].as_str() {
+                ui.label(RichText::new(d).weak().small());
+            }
+            let mut fields: Vec<(String, f64, f64, std::ops::RangeInclusive<f64>)> = vec![(
+                "gap".into(),
+                x["gap"].as_f64().unwrap_or(0.2),
+                0.01,
+                0.0..=2.0,
+            )];
+            for (k, v) in x["sizes"].as_object().into_iter().flatten() {
+                let speed = 0.05;
+                let top = if k == "count" { 50.0 } else { 500.0 };
+                fields.push((k.clone(), v.as_f64().unwrap_or(0.0), speed, 0.0..=top));
+            }
+            egui::Grid::new(("support sizes", id))
+                .num_columns(4)
+                .show(ui, |ui| {
+                    for (n, (k, now, speed, range)) in fields.into_iter().enumerate() {
+                        ui.label(k.replace('_', " "));
+                        let mut v = *s.edits.get(&(id, k.clone())).unwrap_or(&now);
+                        let name = format!("Support {id} {}", k.replace('_', " "));
+                        let key = if k == "gap" {
+                            "print:Support gap"
+                        } else {
+                            "print:Support size"
+                        };
+                        let r = drag_value(ui, &mut v, &name, key, range, speed);
+                        if k == "count" {
+                            v = v.round().max(1.0);
+                        }
+                        if r.changed() {
+                            s.edits.insert((id, k.clone()), v);
+                        }
+                        let done = r.drag_stopped()
+                            || r.lost_focus()
+                            || (r.changed() && !r.dragged() && !r.has_focus());
+                        if done && (v - now).abs() > 1e-9 {
+                            let val = if k == "count" {
+                                json!(v as u64)
+                            } else {
+                                json!(v)
+                            };
+                            let mut args = json!({"id": id});
+                            args[k.as_str()] = val;
+                            send.push(("print.support_set", args));
+                        }
+                        if n % 2 == 1 {
+                            ui.end_row();
+                        }
+                    }
+                });
+            if let Some(now) = x["removal"].as_str() {
+                ui.horizontal(|ui| {
+                    ui.label("Removal");
+                    let mut pick = now.to_owned();
+                    let label =
+                        |w: &str| REMOVALS.iter().find(|r| r.0 == w).map_or("Plain", |r| r.1);
+                    let combo = egui::ComboBox::from_id_salt(("support removal", id))
+                        .selected_text(label(now))
+                        .width(110.0)
+                        .show_ui(ui, |ui| {
+                            for (w, l) in REMOVALS {
+                                ui.selectable_value(&mut pick, w.to_owned(), l);
+                            }
+                        });
+                    combo.response.widget_info(|| {
+                        WidgetInfo::labeled(
+                            WidgetType::ComboBox,
+                            true,
+                            format!("Removal of support {id}"),
+                        )
+                    });
+                    crate::tips::on(combo.response, "print:Support removal", "Removal", None);
+                    if pick != now {
+                        send.push(("print.support_set", json!({"id": id, "removal": pick})));
+                    }
+                });
+            }
+            if let Some(now) = x["chamfer"].as_bool() {
+                let mut on = now;
+                let c = crate::theme::paint::checkbox(ui, &mut on, "Chamfer");
+                c.widget_info(|| {
+                    WidgetInfo::selected(
+                        WidgetType::Checkbox,
+                        true,
+                        on,
+                        format!("Chamfer of support {id}"),
+                    )
+                });
+                if crate::tips::on(c, "print:Ear chamfer", "Chamfer", None).changed() {
+                    send.push(("print.support_set", json!({"id": id, "chamfer": on})));
+                }
+            }
+            ui.horizontal(|ui| {
+                ui.label("Slot");
+                let now = x["slot"].as_u64().map_or(0, |v| v as u32);
+                let mut pick = now;
+                let text = |k: u32| {
+                    if k == 0 {
+                        "The body's".to_owned()
+                    } else {
+                        format!("Slot {k}")
+                    }
+                };
+                let combo = egui::ComboBox::from_id_salt(("support slot", id))
+                    .selected_text(text(now))
+                    .width(90.0)
+                    .show_ui(ui, |ui| {
+                        for k in 0..=crate::printui::SLOTS {
+                            ui.selectable_value(&mut pick, k, text(k));
+                        }
+                    });
+                combo.response.widget_info(|| {
+                    WidgetInfo::labeled(WidgetType::ComboBox, true, format!("Slot of support {id}"))
+                });
+                crate::tips::on(combo.response, "print:Support slot", "Slot", None);
+                if pick != now {
+                    send.push(("print.support_set", json!({"id": id, "slot": pick})));
+                }
+            });
+            for n in x["notes"].as_array().into_iter().flatten() {
+                ui.label(RichText::new(n.as_str().unwrap_or("")).weak().small());
+            }
+        }
     }
 }
 

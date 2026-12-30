@@ -1,0 +1,405 @@
+# Norse ParaCAD interface icons: 24 grid masters (original drawings for this program, MIT licence, see ../STYLE.md).
+#
+# Format (the same as the interface icons of Norse Vecpixel, so a source can move between the two):
+#   = <id> @<category>      an icon (written to svg/<grid>/<style>/<category>/<id>.svg)
+#   = _<name>               a part that icons include with `+ _<name>`
+#   <role> <element/>       one shape; the role decides how it is painted (make_icons.py, `paint`)
+#   a:<role> <element/>     the same, and the part is the icon's subject: the accent style paints it in the accent
+# Roles: line (stroke), line2 (stroke at 50 %), faint (stroke at 32 %), body (outline; 22 % fill in duo; solid in
+# active), frame (always an outline), dot (always filled), ghost (filled at 32 %), hole (filled detail, knocked out
+# of a solid body), detail (stroke, knocked out of a solid body), edge (an inner edge of a solid: stroke at 50 %,
+# knocked out of a solid body), knock (only knocks out), cut (a gap ring that knocks out the
+# shapes before it), neg (an "off" stroke with a gap on both sides), grad (clear to full colour).
+# Style: 24 grid, stroke 2, round caps and joins, rectangle corners x 1.2, live area 3..21; points are dots of
+# r 2.2 (end points) or 1.6 (centres); solids in 2:1 pixel isometric (slopes of 1/2, vertical edges on whole pixels).
+# Meaning of the tones: what the command makes or changes is full strength (and accented); the context it works
+# on is 50 %; construction, hidden and removed geometry is 32 %.
+
+= _badge-plus
+cut <circle cx="18.2" cy="18.2" r="5.2"/>
+dot <circle cx="18.2" cy="18.2" r="3.9"/>
+knock <path d="M18.2 16.6v3.2M16.6 18.2h3.2"/>
+
+= _cube
+body <path d="M12 4L19 7.5V15.5L12 19L5 15.5V7.5Z"/>
+edge <path d="M5 7.5L12 11L19 7.5M12 11V19"/>
+
+# ---------------------------------------------------------------- sketch
+
+= line @sketch
+a:line <path d="M6.5 17.5L17.5 6.5"/>
+dot <circle cx="5.5" cy="18.5" r="2.2"/>
+dot <circle cx="18.5" cy="5.5" r="2.2"/>
+
+= rectangle @sketch
+a:line <rect x="4" y="6" width="16" height="12"/>
+dot <circle cx="4" cy="18" r="2.2"/>
+dot <circle cx="20" cy="6" r="2.2"/>
+
+= circle @sketch
+a:line <circle cx="12" cy="12" r="7.5"/>
+dot <circle cx="12" cy="12" r="1.6"/>
+
+= arc @sketch
+a:line <path d="M4 16A8 8 0 0 1 20 16"/>
+dot <circle cx="4" cy="16" r="2.2"/>
+dot <circle cx="20" cy="16" r="2.2"/>
+
+= spline @sketch
+a:line <path d="M4.5 17.5C8 4 16 20 19.5 6.5"/>
+dot <circle cx="4.5" cy="17.5" r="2.2"/>
+dot <circle cx="12" cy="12" r="1.9"/>
+dot <circle cx="19.5" cy="6.5" r="2.2"/>
+
+= polygon @sketch
+a:line <path d="M3.5 12L7.75 5H16.25L20.5 12L16.25 19H7.75Z"/>
+dot <circle cx="12" cy="12" r="1.6"/>
+
+= slot @sketch
+a:line <rect x="3.5" y="7.5" width="17" height="9" rx="4.5"/>
+faint <path d="M8 12H16"/>
+dot <circle cx="8" cy="12" r="1.6"/>
+dot <circle cx="16" cy="12" r="1.6"/>
+
+= trim @sketch
+line2 <path d="M12 3.5V20.5"/>
+a:line <path d="M3.5 12H12"/>
+line <path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+
+= offset @sketch
+line2 <path d="M4 20V13A9 9 0 0 1 13 4H20"/>
+a:line <path d="M9.5 20V14.5A5 5 0 0 1 14.5 9.5H20"/>
+
+= sketch-mirror @sketch
+faint <path d="M12 3V21" stroke-dasharray="0 3"/>
+line2 <path d="M9 6.5L3.5 17.5H9Z"/>
+a:line <path d="M15 6.5L20.5 17.5H15Z"/>
+
+= dimension @sketch
+line2 <path d="M4 5V19M20 5V19"/>
+a:line <path d="M4.5 12H19.5M7.5 9L4.5 12L7.5 15M16.5 9L19.5 12L16.5 15"/>
+
+= c-horizontal @sketch
+a:line <path d="M5 10H19"/>
+dot <circle cx="5" cy="10" r="2.2"/>
+dot <circle cx="19" cy="10" r="2.2"/>
+line2 <path d="M4 16.5H20" stroke-dasharray="0 3.2"/>
+
+= c-perpendicular @sketch
+line2 <path d="M3.5 19H20.5"/>
+a:line <path d="M8 19V4.5"/>
+line <path d="M8 12.5H14.5V19"/>
+
+= c-parallel @sketch
+a:line <path d="M4 14L14 4M10 20L20 10"/>
+
+= c-tangent @sketch
+line2 <circle cx="12" cy="14.5" r="6"/>
+a:line <path d="M3.5 8.5H20.5"/>
+dot <circle cx="12" cy="8.5" r="2"/>
+
+= c-coincident @sketch
+line2 <path d="M4 19.5L12 9.5M20.5 16L12 9.5"/>
+cut <circle cx="12" cy="9.5" r="3.2"/>
+a:dot <circle cx="12" cy="9.5" r="2.6"/>
+
+# ---------------------------------------------------------------- features
+
+= sketch @feature
+line2 <path d="M3 15L12 10.5L21 15L12 19.5Z"/>
+cut <path d="M18.5 3.5L21 6L13.5 13.5L9.5 14.5L10.5 10.5Z"/>
+a:body <path d="M18.5 3.5L21 6L13.5 13.5L9.5 14.5L10.5 10.5Z"/>
+
+= extrude @feature
+body <path d="M9.5 4L16 7.25V15.25L9.5 18.5L3 15.25V7.25Z"/>
+edge <path d="M3 7.25L9.5 10.5L16 7.25M9.5 10.5V18.5"/>
+a:line <path d="M19.5 15V3.5M17 6L19.5 3.5L22 6"/>
+
+= revolve @feature
+line2 <path d="M12 2.5V21.5" stroke-dasharray="0 3.2"/>
+a:line <rect x="14.5" y="4" width="5" height="8"/>
+line <path d="M20 16.5A8 3 0 0 1 4 16.5M2.2 18.6L4 16.5L5.8 18.6"/>
+
+= sweep @feature
+body <path d="M3 20.5C3 10 10 3 20.5 3V8.5C13 8.5 8.5 13 8.5 20.5Z"/>
+a:line <path d="M3 20.5H8.5"/>
+line2 <path d="M20.5 3V8.5"/>
+
+= loft @feature
+line <path d="M3 16.5L12 21L21 16.5L12 12Z"/>
+line <ellipse cx="12" cy="5.5" rx="4.5" ry="2.25"/>
+a:line <path d="M3 16.5L7.5 5.5M21 16.5L16.5 5.5"/>
+
+= fillet @feature
+body <path d="M4 20V4H11A9 9 0 0 1 20 13V20Z"/>
+a:line <path d="M11 4A9 9 0 0 1 20 13"/>
+
+= chamfer @feature
+body <path d="M4 20V4H12.5L20 11.5V20Z"/>
+a:line <path d="M12.5 4L20 11.5"/>
+
+= shell @feature
+body <path d="M4 4V17.5A2.5 2.5 0 0 0 6.5 20H17.5A2.5 2.5 0 0 0 20 17.5V4H16V16H8V4Z"/>
+a:line <path d="M8 4V16H16V4"/>
+
+= hole @feature
+body <path d="M2.5 10.75L12 6L21.5 10.75V14L12 18.75L2.5 14Z"/>
+edge <path d="M2.5 10.75L12 15.5L21.5 10.75M12 15.5V18.75"/>
+a:hole <ellipse cx="12" cy="10.75" rx="4.5" ry="2.25"/>
+
+= rib @feature
+body <path d="M4 4H8V16H20V20H4Z"/>
+a:ghost <path d="M8 8.5L15.5 16H8Z"/>
+a:line <path d="M8 8.5L15.5 16"/>
+
+= pattern-linear @feature
+body <rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/>
+a:line2 <rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/>
+a:line2 <rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/>
+a:line2 <rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>
+
+= pattern-circular @feature
+dot <circle cx="12" cy="5" r="2.5"/>
+a:line2 <circle cx="18.06" cy="8.5" r="2"/>
+a:line2 <circle cx="18.06" cy="15.5" r="2"/>
+a:line2 <circle cx="12" cy="19" r="2"/>
+a:line2 <circle cx="5.94" cy="15.5" r="2"/>
+a:line2 <circle cx="5.94" cy="8.5" r="2"/>
+
+= mirror @feature
+line2 <path d="M12 3V21" stroke-dasharray="0 3.2"/>
+body <rect x="3" y="7" width="5.5" height="10" rx="1.5"/>
+a:line2 <rect x="15.5" y="7" width="5.5" height="10" rx="1.5"/>
+
+= union @feature
+a:body <path d="M4 4H15V9H20V20H9V15H4Z"/>
+faint <path d="M9 15V9H15"/>
+
+= subtract @feature
+a:body <path d="M4 4H15V9H9V15H4Z"/>
+faint <path d="M9 9H20V20H9Z"/>
+
+= intersect @feature
+line2 <rect x="4" y="4" width="11" height="11" rx="1.5"/>
+line2 <rect x="9" y="9" width="11" height="11" rx="1.5"/>
+a:ghost <rect x="9" y="9" width="6" height="6"/>
+a:line <rect x="9" y="9" width="6" height="6"/>
+
+# ---------------------------------------------------------------- sheet metal
+
+= flange @sheet
+body <path d="M3 15L12 10.5L21 15L12 19.5Z"/>
+cut <path d="M3 15V8L12 3.5V10.5Z"/>
+a:body <path d="M3 15V8L12 3.5V10.5Z"/>
+
+= bend @sheet
+body <path d="M3 20.5H12A8.5 8.5 0 0 0 20.5 12V3.5H17V12A5 5 0 0 1 12 17H3Z"/>
+a:line <path d="M4.5 12A8 8 0 0 1 12 4.5M9.5 4L12 4.5L10 6.5"/>
+
+= unfold @sheet
+body <path d="M8.5 3.5H15.5V8.5H20.5V15.5H15.5V20.5H8.5V15.5H3.5V8.5H8.5Z"/>
+a:line2 <path d="M8.5 8.5H15.5V15.5H8.5Z" stroke-dasharray="1.5 3"/>
+
+# ---------------------------------------------------------------- assembly
+
+= insert @assembly
+body <path d="M10.5 3.5L17 6.75V13.75L10.5 17L4 13.75V6.75Z"/>
+edge <path d="M4 6.75L10.5 10L17 6.75M10.5 10V17"/>
++ _badge-plus
+
+= mate @assembly
+line2 <rect x="3" y="14" width="18" height="6.5" rx="1.5"/>
+body <rect x="7" y="9" width="10" height="5" rx="1"/>
+a:line <path d="M7 14H17M12 2.5V6M9.75 4.25L12 6.5L14.25 4.25"/>
+
+= flush @assembly
+body <rect x="3" y="9" width="8" height="11.5" rx="1.5"/>
+line2 <rect x="13" y="9" width="8" height="7" rx="1.5"/>
+a:line <path d="M3 4.5H21" stroke-dasharray="2.5 4"/>
+
+= concentric @assembly
+line2 <ellipse cx="12" cy="16" rx="8.5" ry="4.25"/>
+cut <path d="M8.5 5V16A3.5 1.75 0 0 0 15.5 16V5Z"/>
+a:body <path d="M8.5 5V16A3.5 1.75 0 0 0 15.5 16V5Z"/>
+a:detail <ellipse cx="12" cy="5" rx="3.5" ry="1.75"/>
+
+= mate-angle @assembly
+line2 <path d="M3.5 19H20.5"/>
+a:line <path d="M3.5 19L15 6.5"/>
+line <path d="M11 19A7.5 7.5 0 0 0 8.58 13.48"/>
+
+= explode @assembly
+body <path d="M12 8.5L16 10.5V15L12 17L8 15V10.5Z"/>
+edge <path d="M8 10.5L12 12.5L16 10.5M12 12.5V17"/>
+a:line <path d="M12 6.5V2.5M10.26 4.43L12 2.5L13.74 4.43M6.5 17.25L3 19M5.51 19.69L3 19L3.95 16.58M17.5 17.25L21 19M20.05 16.58L21 19L18.49 19.69"/>
+
+# ---------------------------------------------------------------- drawing
+
+= base-view @drawing
+frame <rect x="3" y="4.5" width="18" height="15" rx="2"/>
+a:line <path d="M7 16V9H11V12H17V16Z"/>
+
+= section-view @drawing
+body <rect x="3.5" y="5" width="6.5" height="14" rx="1"/>
+body <rect x="14" y="5" width="6.5" height="14" rx="1"/>
+a:edge <path d="M3.5 12L10 5.5M3.5 18L10 11.5M14 12L20.5 5.5M14 18L20.5 11.5"/>
+
+= detail-view @drawing
+line2 <path d="M3 21V15.5H8.5"/>
+a:line <circle cx="14" cy="10" r="6.5"/>
+line <path d="M11 14V9.5A2.5 2.5 0 0 1 13.5 7H17.5"/>
+
+= dim-angular @drawing
+line2 <path d="M4 19H20.5M4 19L14.5 6.5"/>
+a:line <path d="M15 19A11 11 0 0 0 11.07 10.58"/>
+a:dot <path d="M15 19.5L12.9 15.5L17.1 15.5Z"/>
+a:dot <path d="M11.07 10.57L15.49 11.54L12.79 14.75Z"/>
+
+= note @drawing
+a:line <path d="M10 6H20"/>
+line2 <path d="M10 10H17"/>
+line <path d="M10 6H8.5L5 16.5"/>
+dot <circle cx="4.5" cy="18" r="2.2"/>
+
+= title-block @drawing
+frame <rect x="3" y="3.5" width="18" height="17" rx="2"/>
+a:line <path d="M11 20.5V14H21"/>
+line2 <path d="M11 17.25H21M16 14V17.25"/>
+
+# ---------------------------------------------------------------- sculpt
+
+= brush-draw @sculpt
+body <circle cx="12" cy="12" r="8.5"/>
+a:detail <path d="M7 15C9 10 12.5 15.5 17 9"/>
+
+= brush-smooth @sculpt
+line2 <path d="M3 7C5 3.5 7 10.5 9 7S13 3.5 15 7S19 10.5 21 7"/>
+line <path d="M12 10.5V14M10 12.25L12 14.25L14 12.25"/>
+a:line <path d="M3 18.5H21"/>
+
+= brush-inflate @sculpt
+line <path d="M3 19.5H21"/>
+line2 <path d="M8 19.5A4 4 0 0 1 16 19.5"/>
+a:line <path d="M4 19.5A8 8 0 0 1 20 19.5"/>
+
+= brush-grab @sculpt
+a:line <path d="M3 19C8 19 9.5 11 12 11S16 19 21 19"/>
+dot <circle cx="12" cy="11" r="2.2"/>
+line <path d="M12 7.5V3M9.5 5.5L12 3L14.5 5.5"/>
+
+# ---------------------------------------------------------------- print preparation
+
+= print-bed @print
+line2 <path d="M3 13.5L12 9L21 13.5L12 18Z"/>
+cut <path d="M12 7.5L16 9.5V13.5L12 15.5L8 13.5V9.5Z"/>
+a:body <path d="M12 7.5L16 9.5V13.5L12 15.5L8 13.5V9.5Z"/>
+edge <path d="M8 9.5L12 11.5L16 9.5M12 11.5V15.5"/>
+
+= supports @print
+body <path d="M4 4H20V9H15V20H9V9H4Z"/>
+a:line <path d="M6 12V19.5M18 12V19.5" stroke-dasharray="0 3.5"/>
+line2 <path d="M3 21.5H21"/>
+
+= brim @print
+body <rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
+a:line <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+a:line2 <rect x="2.5" y="2.5" width="19" height="19" rx="4.5"/>
+
+= layers @print
+line2 <path d="M3.5 20H20.5M4.5 16.25H19.5M6 12.5H18"/>
+a:line <path d="M8.5 8.75H15.5"/>
+dot <path d="M9.5 2.5H14.5L12 5.5Z"/>
+
+# ---------------------------------------------------------------- machining
+
+= toolpath @machining
+a:line <path d="M4 5H20V9.5H4V14H20V18.5H8M10.5 16L8 18.5L10.5 21"/>
+dot <circle cx="4" cy="5" r="2.2"/>
+
+= tool @machining
+line2 <path d="M10 2.5V9M14 2.5V9"/>
+body <path d="M8.5 9H15.5V17.5L12 21.5L8.5 17.5Z"/>
+a:detail <path d="M8.5 13L15.5 10.5M8.5 17L15.5 14.5"/>
+
+# ---------------------------------------------------------------- analysis
+
+= load @analysis
+body <rect x="3" y="15" width="18" height="5" rx="1"/>
+a:line <path d="M7.5 3V11.5M4.5 8.5L7.5 11.5L10.5 8.5M16.5 3V11.5M13.5 8.5L16.5 11.5L19.5 8.5"/>
+
+= support @analysis
+a:body <path d="M12 5L18 15H6Z"/>
+line <path d="M3.5 17.5H20.5"/>
+line2 <path d="M5 21L7.5 18.5M9.5 21L12 18.5M14 21L16.5 18.5M18.5 21L20.5 19"/>
+
+= mesh @analysis
+line <rect x="4" y="4" width="16" height="16"/>
+a:line2 <path d="M12 4V20M4 12H20M4 12L12 4M12 12L20 4M4 20L12 12M12 20L20 12"/>
+
+= stress @analysis
+line <path d="M20.5 4V20"/>
+line2 <path d="M20.5 6.5L22 5M20.5 10.5L22 9M20.5 14.5L22 13M20.5 18.5L22 17"/>
+frame <rect x="3" y="9" width="17.5" height="6" rx="1.5"/>
+a:grad <rect x="4.5" y="10.5" width="14.5" height="3"/>
+line <path d="M5 2.5V6.5M3.25 4.75L5 6.75L6.75 4.75"/>
+
+# ---------------------------------------------------------------- catalogue
+
+= gear @catalogue
+body <path d="M10.97 5.48L11.31 3.23L12.69 3.23L13.03 5.48L15.88 6.66L17.72 5.31L18.69 6.28L17.34 8.12L18.52 10.97L20.77 11.31L20.77 12.69L18.52 13.03L17.34 15.88L18.69 17.72L17.72 18.69L15.88 17.34L13.03 18.52L12.69 20.77L11.31 20.77L10.97 18.52L8.12 17.34L6.28 18.69L5.31 17.72L6.66 15.88L5.48 13.03L3.23 12.69L3.23 11.31L5.48 10.97L6.66 8.12L5.31 6.28L6.28 5.31L8.12 6.66Z"/>
+detail <circle cx="12" cy="12" r="2.6"/>
+
+= spring @catalogue
+line <path d="M7 3.5H17L7 7.75L17 12L7 16.25L17 20.5H7"/>
+
+= bolt @catalogue
+body <rect x="6" y="3" width="12" height="5" rx="1"/>
+detail <path d="M10 3V8M14 3V8"/>
+body <path d="M9 8V19.5L12 21L15 19.5V8"/>
+detail <path d="M9 12L15 10.5M9 15.5L15 14M9 19L15 17.5"/>
+
+= bearing @catalogue
+body <circle cx="12" cy="12" r="8.6"/>
+detail <circle cx="12" cy="12" r="2.2"/>
+hole <circle cx="12" cy="6.6" r="1.7"/>
+hole <circle cx="16.68" cy="9.3" r="1.7"/>
+hole <circle cx="16.68" cy="14.7" r="1.7"/>
+hole <circle cx="12" cy="17.4" r="1.7"/>
+hole <circle cx="7.32" cy="14.7" r="1.7"/>
+hole <circle cx="7.32" cy="9.3" r="1.7"/>
+
+# ---------------------------------------------------------------- file, edit and view
+
+= redo @basics
+line <path d="M15 6L19.5 10.5L15 15M19 10.5H9.5A5 5 0 0 0 9.5 20.5H12"/>
+
+= orbit @basics
+line2 <path d="M21 12A9 3.5 0 0 0 3 12"/>
+cut <circle cx="12" cy="12" r="5"/>
+body <circle cx="12" cy="12" r="5"/>
+cut <path d="M3 12A9 3.5 0 0 0 21 12"/>
+a:line <path d="M3 12A9 3.5 0 0 0 21 12M11.07 13.76L13 15.5L11.07 17.24"/>
+
+= view-iso @basics
++ _cube
+
+= shaded @basics
+ghost <path d="M12 4L19 7.5V15.5L12 19L5 15.5V7.5Z"/>
+ghost <path d="M5 7.5L12 4L19 7.5L12 11Z"/>
++ _cube
+
+= wireframe @basics
+line <path d="M12 4L19 7.5V15.5L12 19L5 15.5V7.5Z"/>
+line <path d="M5 7.5L12 11L19 7.5M12 11V19"/>
+faint <path d="M5 15.5L12 12L19 15.5M12 12V4"/>
+
+= work-plane @basics
+body <path d="M3 18L8 11H21L16 18Z"/>
+cut <path d="M12 14.5V3.5"/>
+a:line <path d="M12 14.5V3.5M9.5 6L12 3.5L14.5 6"/>
+dot <circle cx="12" cy="14.5" r="1.6"/>
+
+= work-axis @basics
+line2 <ellipse cx="12" cy="8" rx="4.5" ry="2.25"/>
+line2 <path d="M7.5 8V16A4.5 2.25 0 0 0 16.5 16V8"/>
+a:line <path d="M12 2.5V21.5" stroke-dasharray="5 3 0 3"/>

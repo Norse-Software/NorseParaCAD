@@ -6,7 +6,7 @@ use eframe::egui::{
     vec2,
 };
 
-use crate::icons::{Icons, size};
+use crate::icons::{Icons, Place, size, state_of};
 
 pub use sf_core::command::{Edition, Tier};
 
@@ -110,7 +110,7 @@ pub fn tabs_for(assembly: bool) -> Vec<&'static str> {
         vec!["File", "Assembly", "Inspect", "Manage", "View"]
     } else {
         vec![
-            "File", "3D Model", "Inspect", "Manage", "View", "Sculpt", "Surface", "Design",
+            "File", "3D Model", "Inspect", "Manage", "View", "Sculpt", "Surface", "Design", "Look",
         ]
     }
 }
@@ -130,7 +130,7 @@ pub fn tabs_now(assembly: bool, sketching: bool) -> Vec<&'static str> {
 /// drawn next to 3D Model: Sketch right after it, then Sculpt, Surface and Design.
 pub fn tab_order(tabs: &[&str]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..tabs.len()).collect();
-    for name in ["Design", "Surface", "Sculpt", "Sketch"] {
+    for name in ["Design", "Surface", "Look", "Sculpt", "Sketch"] {
         if let (Some(s), Some(m)) = (
             tabs.iter().position(|t| *t == name),
             tabs.iter().position(|t| *t == "3D Model"),
@@ -140,6 +140,40 @@ pub fn tab_order(tabs: &[&str]) -> Vec<usize> {
         }
     }
     order
+}
+
+/// The space each side of a tab's name in the classic tab strip when there is room for it.
+pub const TAB_PAD: f32 = crate::theme::space::LG;
+
+/// The least space each side of a tab's name: less and the names would run together.
+pub const TAB_PAD_LEAST: f32 = crate::theme::space::SM;
+
+/// The space each side of a tab's name in the classic tab strip, so that the tabs end before the
+/// "More buttons" fold and the edge of the window (run 3: at 200 % in 1280x720 the Print tab lay
+/// half under "More buttons"). `widths` are the widths of the names, `gap` the space between two
+/// tabs and `room` the width the tabs may take. [`TAB_PAD`] when that fits, else as much as fits,
+/// never less than [`TAB_PAD_LEAST`]. The second value says whether the tabs fit on one row with
+/// it; when they do not, the strip goes on to a second row.
+pub fn tab_padding(widths: &[f32], gap: f32, room: f32) -> (f32, bool) {
+    let n = widths.len() as f32;
+    if widths.is_empty() {
+        return (TAB_PAD, true);
+    }
+    let text: f32 = widths.iter().sum();
+    let pad = (room - text - gap * (n - 1.0)) / (2.0 * n);
+    (pad.clamp(TAB_PAD_LEAST, TAB_PAD), pad >= TAB_PAD_LEAST)
+}
+
+/// The width the "More buttons" button takes in a row (its text and the padding of a button),
+/// so the tab strip can keep its room free before it is drawn.
+pub fn more_button_width(ui: &Ui) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    ui.painter()
+        .layout_no_wrap("More buttons".to_owned(), font, Color32::WHITE)
+        .size()
+        .x
+        + 2.0 * ui.spacing().button_padding.x
+        + 2.0
 }
 
 pub fn groups(tab: &str) -> Vec<Group> {
@@ -153,6 +187,9 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     big("Save", "save"),
                     small("Save As", "save"),
                     small("Save a Copy", "save"),
+                    // (here, not in Manage > Parameters: that group has room for two columns of
+                    // small buttons, and a third pushed the cutting buttons out of the strip)
+                    small("Document Properties", "properties"),
                 ],
             ),
             group(
@@ -160,8 +197,10 @@ pub fn groups(tab: &str) -> Vec<Group> {
                 vec![
                     big("Import", "import"),
                     small("Export STEP", "export"),
+                    small("Export STL", "export"),
                     small("Export DXF", "export_dxf"),
                     small("Export PNG", "export_png"),
+                    small("Print File", "export"),
                 ],
             ),
             group(
@@ -170,6 +209,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     big("New Drawing", "drawing"),
                     small("Export PDF", "export_pdf"),
                     small("Export SVG", "export_svg"),
+                    small("Print Drawing", "export_pdf"),
                 ],
             ),
             group(
@@ -178,6 +218,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     big("Pack and Go", "export"),
                     small("References", "place"),
                     small("Document History", "history"),
+                    small("Project", "open"),
                 ],
             ),
             group(
@@ -189,7 +230,14 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Macros", "code"),
                 ],
             ),
-            group("Program", vec![big("Exit", "exit")]),
+            group(
+                "Program",
+                vec![
+                    big("Exit", "exit"),
+                    small("Settings", "settings"),
+                    small("SpaceMouse", "spacemouse"),
+                ],
+            ),
         ],
         "3D Model" => vec![
             group("Sketch", vec![big("Start 2D Sketch", "sketch")]),
@@ -333,6 +381,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     sk_small("Snap to Grid", "grid", "sketch:Snap to grid"),
                     sk_small("Free Colour", "free_colour", "sketch:Free colour"),
                     sk_small("Auto-constrain", "auto", "sketch:Auto-constrain"),
+                    sk_small("Show Formulas", "dimension", "sketch:Show formulas"),
                 ],
             ),
             group(
@@ -364,10 +413,34 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Re-bake", "rebake"),
                     small("Retarget", "retarget"),
                     small("Loose anchors", "loose_anchor"),
+                    small("Voxel Remesh", "grid"),
                 ],
             ),
             group("Frame", vec![big("Resize frame", "resize_frame")]),
             group("Output", vec![big("Health & Export", "health_export")]),
+        ],
+        // the Look of the document (F14.3): materials, lights, environment and camera, kept in
+        // the document and used by the realistic pictures (`lookui.rs`)
+        "Look" => vec![
+            group(
+                "Materials",
+                vec![
+                    small("Material", "material"),
+                    small("Appearance", "appearance"),
+                ],
+            ),
+            group(
+                "Scene",
+                vec![
+                    big("Lights", "render"),
+                    big("Environment", "shaded"),
+                    big("Camera", "orbit"),
+                ],
+            ),
+            group(
+                "Output",
+                vec![big("Render", "render"), small("Saved Views", "orbit")],
+            ),
         ],
         // surface modelling (F13.6): a tab of its own next to 3D Model, as the 3D Model tab is full
         "Surface" => vec![
@@ -438,11 +511,14 @@ pub fn groups(tab: &str) -> Vec<Group> {
                 vec![
                     big("Place", "place"),
                     big("Catalogue", "catalogue"),
+                    // (Own Catalogue is in Manage > Parameters, for parts and assemblies: its
+                    // wide name here made a column wider and pushed the Joints group out at 100 %)
                     small("Ground", "ground"),
                     small("Move Body", "move"),
                     small("Drag", "move"),
                     small("Flexible", "move"),
                     small("Variant", "params"),
+                    small("Adaptive", "scale"),
                 ],
             ),
             group(
@@ -453,6 +529,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Angle", "c3d_angle"),
                     small("Tangent", "c3d_tangent"),
                     small("Insert", "c3d_insert"),
+                    small("Bolt", "catalogue"),
                     small("Parallel", "c3d_flush"),
                     small("Perpendicular", "c3d_angle"),
                     small("Distance", "c3d_mate"),
@@ -495,6 +572,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Drive", "move"),
                     small("Path", "c3d_tangent"),
                     small("Cam", "c3d_angle"),
+                    small("Motion", "animate"),
                 ],
             ),
         ],
@@ -521,7 +599,10 @@ pub fn groups(tab: &str) -> Vec<Group> {
             ),
             group(
                 "Export",
-                vec![sk_big("Export 3MF", "health_export", "print:Export 3MF")],
+                vec![
+                    sk_big("Export 3MF", "health_export", "print:Export 3MF"),
+                    sk_big("Send to Slicer", "export", "print:Send to Slicer"),
+                ],
             ),
         ],
         "Inspect" => vec![
@@ -549,6 +630,8 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Curvature", "curvature"),
                     small("Min Radius", "min_radius"),
                     small("Wall Thickness", "wall_thickness"),
+                    small("Frequencies", "spring"),
+                    small("Tolerance Stack", "dim_baseline"),
                 ],
             ),
         ],
@@ -561,6 +644,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Scripts", "code"),
                     small("Save Template", "save"),
                     small("Insert Template", "copy"),
+                    small("Own Catalogue", "catalogue"),
                     small("Derive Part", "import"),
                 ],
             ),
@@ -594,6 +678,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Centre Line", "centre_line"),
                     small("Hole Note", "hole_note"),
                     small("Chamfer Dimension", "dim_chamfer"),
+                    small("Leader Note", "note"),
                 ],
             ),
             // Cutting comes before the drawing extras: when the window is too narrow the extras (symbols,
@@ -630,6 +715,8 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Hole Table", "table_holes"),
                     small("Revision Table", "table_revisions"),
                     small("Custom Table", "table_custom"),
+                    small("Import Table", "table_custom"),
+                    small("Edit Table", "table_custom"),
                 ],
             ),
         ],
@@ -642,6 +729,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Top", "top"),
                     small("Right", "right"),
                     small("Iso", "iso"),
+                    small("Saved Views", "orbit"),
                 ],
             ),
             group(
@@ -652,6 +740,7 @@ pub fn groups(tab: &str) -> Vec<Group> {
                     small("Dark theme", "eye_off"),
                     small("Light theme", "eye"),
                     small("Section", "section"),
+                    small("Visual Style", "shaded"),
                 ],
             ),
             group(
@@ -719,22 +808,45 @@ pub fn hover_quiet(ctx: &egui::Context) -> bool {
     st.quiet
 }
 
+/// The ground of a ribbon button: (fill, edge), or `None` for none. The buttons are ghosts: no
+/// ground at rest; under the pointer (or with the keyboard focus) they rise (the raised fill with
+/// the pearl edge); pressed, the pressed fill; a button whose dialog is open or whose tool is in
+/// use keeps the soft accent (`theme` `accent_soft`).
+pub fn button_ground(
+    t: &crate::theme::Tokens,
+    pressed: bool,
+    hovered: bool,
+    selected: bool,
+) -> Option<(Color32, Stroke)> {
+    use crate::theme::stroke::HAIRLINE;
+    if pressed {
+        Some((t.pressed, Stroke::new(HAIRLINE, t.border_strong)))
+    } else if hovered {
+        Some((t.raised, Stroke::new(HAIRLINE, t.pearl)))
+    } else if selected {
+        Some((t.accent_soft, Stroke::NONE))
+    } else {
+        None
+    }
+}
+
 /// How a button is to look: highlighted, pressed, or as it lies.
 fn back(ui: &Ui, r: &egui::Response, selected: bool, rect: Rect) {
-    let v = ui.visuals();
+    let t = crate::theme::tokens_of(ui);
     // pressed only while the mouse button is down (a press whose release went elsewhere, to a
     // window that opened, must not leave the button drawn pressed)
-    let (fill, stroke) = if r.is_pointer_button_down_on() && ui.input(|i| i.pointer.any_down()) {
-        (v.widgets.active.bg_fill, v.widgets.active.bg_stroke)
-    } else if (r.hovered() && !hover_quiet(ui.ctx())) || r.has_focus() {
-        (v.widgets.hovered.bg_fill, v.widgets.hovered.bg_stroke)
-    } else if selected {
-        (v.selection.bg_fill, Stroke::NONE)
-    } else {
+    let pressed = r.is_pointer_button_down_on() && ui.input(|i| i.pointer.any_down());
+    let hovered = (r.hovered() && !hover_quiet(ui.ctx())) || r.has_focus();
+    let Some((fill, stroke)) = button_ground(&t, pressed, hovered, selected) else {
         return;
     };
-    ui.painter()
-        .rect(rect, 3.0, fill, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(
+        rect,
+        crate::theme::radius::MD,
+        fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    );
 }
 
 fn text_colour(ui: &Ui, enabled: bool) -> Color32 {
@@ -755,30 +867,16 @@ fn button_space(ui: &mut Ui, size: Vec2, key: &str, sense: Sense) -> (Rect, egui
 }
 
 /// A large button: the icon, and the text under it, in one highlighted box. Two lines of text are
-/// allowed (`Start\n2D Sketch`).
+/// allowed (`Start\n2D Sketch`). A button with a drop-down has its arrow right after its last
+/// line, the two centred together ([`arrow_centre`]).
 pub fn large_button(ui: &mut Ui, icons: &mut Icons, item: &Item, look: &Look) -> egui::Response {
     let (icon, label, enabled, selected) = (item.icon, item.label, look.enabled, look.selected);
     let font = FontId::proportional(size::CAPTION);
-    let galley =
-        ui.painter()
-            .layout_no_wrap(wrap_two(label), font.clone(), text_colour(ui, enabled));
-    // lay out each line, to know the widest
-    let lines: Vec<String> = wrap_two(label).lines().map(str::to_owned).collect();
-    let widest = lines
-        .iter()
-        .map(|l| {
-            ui.painter()
-                .layout_no_wrap(l.clone(), font.clone(), Color32::WHITE)
-                .size()
-                .x
-        })
-        .fold(0.0, f32::max);
-    let line_h = galley.size().y / lines.len().max(1) as f32;
-    let width = (widest + BUTTON_PAD).max(size::BIG + 26.0);
+    let text = LargeText::of(ui, item);
     let height = size::LARGE_BUTTON_HEIGHT;
     let (rect, r) = button_space(
         ui,
-        vec2(width, height),
+        vec2(text.width, height),
         item.key,
         if enabled {
             Sense::click()
@@ -798,23 +896,129 @@ pub fn large_button(ui: &mut Ui, icons: &mut Icons, item: &Item, look: &Look) ->
             back(ui, &r, selected, rect);
         }
         let ir = Rect::from_min_size(
-            pos2(rect.center().x - size::BIG / 2.0, rect.top() + 6.0),
+            pos2(rect.center().x - size::BIG / 2.0, rect.top() + ICON_TOP),
             Vec2::splat(size::BIG),
         );
-        icons.paint(ui, icon, ir, !enabled);
-        let mut y = ir.bottom() + 3.0;
-        for l in &lines {
+        icons.paint(
+            ui,
+            icon,
+            ir,
+            Place::Large,
+            state_of(enabled, selected, r.hovered()),
+        );
+        let last = text.lines.len().saturating_sub(1);
+        let mut y = ir.bottom() + TEXT_GAP;
+        for (i, (l, _)) in text.lines.iter().enumerate() {
+            // the last line of a button with an arrow moves left by half the arrow's room
+            let x = if i == last && text.arrow {
+                rect.center().x - ARROW_ROOM / 2.0
+            } else {
+                rect.center().x
+            };
             ui.painter().text(
-                pos2(rect.center().x, y),
+                pos2(x, y),
                 Align2::CENTER_TOP,
                 l,
                 font.clone(),
                 text_colour(ui, enabled),
             );
-            y += line_h;
+            y += text.line_h;
         }
     }
     crate::tips::on(r, item.key, label, look.why_not.as_deref())
+}
+
+/// The least room a large button gives beside its icon, both sides together: 20 (it was 26; a
+/// short name such as Hole or Weld had a wide empty box, and the 6 points went to the small-button
+/// columns, whose names touched the next column).
+const LARGE_SIDE: f32 = 20.0;
+
+/// The room of a drop-down's arrow after the last line of a large button: a gap and the arrow.
+const ARROW_ROOM: f32 = 11.0;
+
+/// The space above the icon of a large button, and between the icon and its text.
+const ICON_TOP: f32 = 6.0;
+const TEXT_GAP: f32 = 3.0;
+
+/// The text of a large button laid out: its lines with their widths, the height of a line,
+/// whether an arrow follows the last line, and the width of the button.
+struct LargeText {
+    lines: Vec<(String, f32)>,
+    line_h: f32,
+    arrow: bool,
+    width: f32,
+}
+
+impl LargeText {
+    fn of(ui: &Ui, item: &Item) -> LargeText {
+        let font = FontId::proportional(size::CAPTION);
+        let measure = |l: &str| {
+            ui.painter()
+                .layout_no_wrap(l.to_owned(), font.clone(), Color32::WHITE)
+                .size()
+                .x
+        };
+        let arrow = !drops(item).is_empty();
+        // the widest line, the arrow counted after the last one
+        let widest_of = |lines: &[(String, f32)]| {
+            let last = lines.len().saturating_sub(1);
+            lines
+                .iter()
+                .enumerate()
+                .map(|(i, (_, w))| {
+                    if i == last && arrow {
+                        w + ARROW_ROOM
+                    } else {
+                        *w
+                    }
+                })
+                .fold(0.0, f32::max)
+        };
+        let split = |text: &str| -> Vec<(String, f32)> {
+            text.lines().map(|l| (l.to_owned(), measure(l))).collect()
+        };
+        let mut lines = split(&wrap_two(item.label));
+        // a button with an arrow breaks its label where the button is narrowest with the arrow
+        // after the last line ("Start 2D / Sketch" rather than "Start / 2D Sketch"), so the
+        // arrow costs the ribbon no width
+        if arrow && lines.len() == 2 && !item.label.contains('\n') {
+            for (i, _) in item.label.char_indices().filter(|(_, c)| *c == ' ') {
+                let other = split(&format!("{}\n{}", &item.label[..i], &item.label[i + 1..]));
+                if widest_of(&other) < widest_of(&lines) {
+                    lines = other;
+                }
+            }
+        }
+        let line_h = ui
+            .painter()
+            .layout_no_wrap("Ag\nAg".to_owned(), font.clone(), Color32::WHITE)
+            .size()
+            .y
+            / 2.0;
+        // the arrow may take the button's own padding: a line with its arrow needs no more than
+        // the room it fills, so the arrow costs the ribbon no width where the padding holds it
+        let plain = lines.iter().map(|l| l.1).fold(0.0, f32::max);
+        let width = (plain + BUTTON_PAD)
+            .max(widest_of(&lines))
+            .max(size::BIG + LARGE_SIDE);
+        LargeText {
+            lines,
+            line_h,
+            arrow,
+            width,
+        }
+    }
+}
+
+/// Where the arrow of a large button's drop-down is drawn: right after its last line, on the
+/// line's middle (it was in the corner of the button, under or over the end of a second line).
+fn arrow_centre(ui: &Ui, item: &Item, rect: Rect) -> egui::Pos2 {
+    let text = LargeText::of(ui, item);
+    let n = text.lines.len().max(1) as f32;
+    let last_w = text.lines.last().map_or(0.0, |l| l.1);
+    let y = rect.top() + ICON_TOP + size::BIG + TEXT_GAP + (n - 0.5) * text.line_h;
+    let x = rect.center().x - ARROW_ROOM / 2.0 + last_w / 2.0 + ARROW_ROOM - 3.5;
+    pos2(x, y)
 }
 
 /// Break a long label over two lines at the space nearest the middle, if it has no break yet.
@@ -866,12 +1070,21 @@ pub fn small_button(
             back(ui, &r, selected, rect);
         }
         let ir = Rect::from_min_size(
-            pos2(rect.left() + 3.0, rect.center().y - size::SMALL / 2.0),
+            pos2(
+                rect.left() + SMALL_INSET,
+                rect.center().y - size::SMALL / 2.0,
+            ),
             Vec2::splat(size::SMALL),
         );
-        icons.paint(ui, icon, ir, !enabled);
+        icons.paint(
+            ui,
+            icon,
+            ir,
+            Place::Small,
+            state_of(enabled, selected, r.hovered()),
+        );
         ui.painter().text(
-            pos2(ir.right() + 5.0, rect.center().y),
+            pos2(ir.right() + SMALL_TEXT_GAP, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             font,
@@ -916,7 +1129,13 @@ pub fn icon_button_why(
             back(ui, &r, false, rect);
         }
         let ir = Rect::from_center_size(rect.center(), Vec2::splat(size::QUICK));
-        icons.paint(ui, icon, ir, !enabled);
+        icons.paint(
+            ui,
+            icon,
+            ir,
+            Place::Quick,
+            state_of(enabled, false, r.hovered()),
+        );
     }
     crate::tips::on(r, name, name, why_not)
 }
@@ -924,6 +1143,14 @@ pub fn icon_button_why(
 /// The room a button gives its text beyond the text itself, across: 14 points at the old 11-point
 /// captions, 6 at the 12-point ones, so the tabs keep fitting a 1400-point window at 100 %.
 const BUTTON_PAD: f32 = 6.0;
+
+/// A small button's room before its icon, between the icon and the text, and after the text. The
+/// column was 2 points narrower than what was drawn in it (3 + 17 + 5 + text in text + 17 + 6), so
+/// the widest name ran past its own hover ground and touched the next column's icon (run 3:
+/// "the small-button columns nearly touch"); now the parts add up to the column's width.
+const SMALL_INSET: f32 = 2.0;
+const SMALL_TEXT_GAP: f32 = 4.0;
+const SMALL_END: f32 = 3.0;
 
 fn column_width(ui: &Ui, labels: &[&str]) -> f32 {
     let font = FontId::proportional(size::CAPTION);
@@ -936,23 +1163,15 @@ fn column_width(ui: &Ui, labels: &[&str]) -> f32 {
                 .x
         })
         .fold(0.0, f32::max)
+        + SMALL_INSET
         + size::SMALL
-        + BUTTON_PAD
+        + SMALL_TEXT_GAP
+        + SMALL_END
 }
 
 /// The width a large button takes (the same as `large_button` allocates).
-fn large_width(ui: &Ui, label: &str) -> f32 {
-    let font = FontId::proportional(size::CAPTION);
-    let widest = wrap_two(label)
-        .lines()
-        .map(|l| {
-            ui.painter()
-                .layout_no_wrap(l.to_owned(), font.clone(), Color32::WHITE)
-                .size()
-                .x
-        })
-        .fold(0.0, f32::max);
-    (widest + BUTTON_PAD).max(size::BIG + 26.0)
+fn large_width(ui: &Ui, item: &Item) -> f32 {
+    LargeText::of(ui, item).width
 }
 
 /// The drop-down under a large button, as (label, icon): the other work features. They are not in
@@ -974,6 +1193,7 @@ pub fn drop_down(label: &str) -> &'static [(&'static str, &'static str)] {
             ("Contour Flange", "flange"),
             ("Corner", "flange"),
             ("Cut-out", "bend"),
+            ("Sheet Cut", "bend"),
             ("Form", "unfold"),
         ],
         "Sheet Base" => &[
@@ -1021,6 +1241,13 @@ pub fn drop_down(label: &str) -> &'static [(&'static str, &'static str)] {
             ("Broken-out Section", "view_brokenout"),
             ("Shading", "view_shading"),
             ("Exploded View", "view_exploded"),
+            ("Hatching", "view_brokenout"),
+            ("Section Parts", "view_brokenout"),
+            ("Edge Display", "view_shading"),
+            // the flat pattern with its bend table, and the assembly steps (`presentspecs`)
+            ("Flat Pattern View", "unfold"),
+            ("Bend Table", "table_holes"),
+            ("Assembly Steps", "view_exploded"),
         ],
         _ => &[],
     }
@@ -1135,10 +1362,9 @@ fn drop_arrow(
     looks: Looks,
 ) -> Option<&'static str> {
     let entries = drops(item);
-    let rect = Rect::from_min_size(
-        pos2(main.rect.right() - 15.0, main.rect.bottom() - 15.0),
-        vec2(13.0, 13.0),
-    );
+    // a small target round the arrow, inside the button
+    let rect = Rect::from_center_size(arrow_centre(ui, item, main.rect), vec2(13.0, 13.0))
+        .intersect(main.rect);
     let r = ui.interact(rect, main.id.with("drop"), Sense::click());
     let name = format!("{} menu", item.label);
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, name.clone()));
@@ -1182,10 +1408,17 @@ fn drop_arrow(
 /// The width a group takes when it is drawn in full: its large buttons, its columns of three small
 /// ones, the spaces between them and the gap after the group.
 fn group_width(ui: &Ui, g: &Group) -> f32 {
+    // a caption wider than the buttons gives the group its width: it is never drawn into the next one
+    content_width(ui, g).max(caption_span(ui, g.name)) + GROUP_GAP
+}
+
+/// The width of a group's buttons side by side: its large buttons, its columns of three small
+/// ones and the spaces between them.
+fn content_width(ui: &Ui, g: &Group) -> f32 {
     let mut w = 0.0;
     let mut parts = 0;
     for it in g.items.iter().filter(|i| i.large) {
-        w += large_width(ui, it.label);
+        w += large_width(ui, it);
         parts += 1;
     }
     let smalls: Vec<&Item> = g.items.iter().filter(|i| !i.large).collect();
@@ -1193,9 +1426,11 @@ fn group_width(ui: &Ui, g: &Group) -> f32 {
         w += column_width(ui, &col.iter().map(|i| i.label).collect::<Vec<_>>());
         parts += 1;
     }
-    // a caption wider than the buttons gives the group its width: it is never drawn into the next one
-    (w + 2.0 * (parts as f32 - 1.0).max(0.0)).max(caption_width(ui, g.name)) + GROUP_GAP
+    w + ITEM_GAP * (parts as f32 - 1.0).max(0.0)
 }
+
+/// The space between the buttons (and columns) of a group.
+const ITEM_GAP: f32 = crate::theme::space::XS;
 
 /// The width of a group's caption.
 fn caption_width(ui: &Ui, name: &str) -> f32 {
@@ -1209,8 +1444,20 @@ fn caption_width(ui: &Ui, name: &str) -> f32 {
         .x
 }
 
+/// The width a group's caption needs: its text, and on a card of its own (the floating layout)
+/// [`crate::floating::CAPTION_SIDE_ROOM`] at each side, so a card as narrow as its caption does not
+/// put the text against the card's edges.
+fn caption_span(ui: &Ui, name: &str) -> f32 {
+    let room = if cards_this_pass(ui.ctx()) {
+        2.0 * crate::floating::CAPTION_SIDE_ROOM
+    } else {
+        0.0
+    };
+    caption_width(ui, name) + room
+}
+
 /// The space between the buttons of a group and its caption.
-const CAPTION_GAP: f32 = 3.0;
+const CAPTION_GAP: f32 = crate::theme::space::SM;
 
 /// The height of a group caption's text.
 fn caption_height(ui: &Ui) -> f32 {
@@ -1233,11 +1480,22 @@ fn draw_group(
     looks: Looks,
     pressed: &mut Option<&'static str>,
     extra: f32,
+    line: bool,
 ) {
     let resp = ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
-        ui.set_min_width(caption_width(ui, g.name));
+        ui.spacing_mut().item_spacing = vec2(ITEM_GAP, 0.0);
+        let caption_w = caption_span(ui, g.name);
+        ui.set_min_width(caption_w);
+        // a caption wider than the buttons: the buttons are centred over it, as the caption is
+        // centred under the group (they were at the group's left edge, the caption not under them)
+        let pad = ((caption_w - content_width(ui, g)) / 2.0).max(0.0);
         ui.horizontal_top(|ui| {
+            // as high as a large button whatever is in the group, so every caption is on one
+            // line (a group of small buttons only had its caption 6 points higher)
+            ui.set_min_height(size::LARGE_BUTTON_HEIGHT);
+            if pad > 0.0 {
+                ui.add_space(pad);
+            }
             let (large, smalls): (Vec<&Item>, Vec<&Item>) = g.items.iter().partition(|i| i.large);
             for it in large {
                 let main = large_button(ui, icons, it, &looks(it.label));
@@ -1267,6 +1525,7 @@ fn draw_group(
         ui.add_space(CAPTION_GAP + caption_height(ui));
     });
     let r = resp.response.rect;
+    let carded = note_group(ui.ctx(), r);
     // the caption under the group, centred, in the weak colour
     let name = g.name;
     let galley = ui.painter().layout_no_wrap(
@@ -1283,13 +1542,87 @@ fn draw_group(
     // the caption is a name in the accessibility tree too, so a screen reader can say which group a button is in
     let named = ui.interact(caption, ui.id().with(("group", g.name)), Sense::hover());
     named.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, name));
-    // a thin line between groups
-    let x = r.right() + 4.0 + extra / 2.0;
-    ui.painter().line_segment(
-        [pos2(x, r.top() + 2.0), pos2(x, r.bottom())],
-        Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color),
-    );
+    // a thin line between groups, in the middle of the gap after the group (on cards the edges
+    // of the cards part the groups: no line; the place of everything is the same). The last group
+    // of the row has none (it parted nothing: a stray line at the end of the ribbon)
+    if !carded && line {
+        let x = r.right() + crate::theme::space::SM + extra / 2.0;
+        ui.painter().line_segment(
+            [
+                pos2(x, r.top() + crate::theme::space::XS),
+                pos2(x, r.bottom()),
+            ],
+            Stroke::new(
+                crate::theme::stroke::HAIRLINE,
+                crate::theme::tokens_of(ui).border,
+            ),
+        );
+    }
     ui.add_space(GROUP_AIR + extra);
+}
+
+/// The groups drawn in one pass while the floating layout puts each on a card of its own (the C
+/// design): the pass they belong to (counted from 1: 0 is none) and the rectangle of each group (its buttons and caption,
+/// without the gap after it), in the order they were drawn.
+#[derive(Clone, Default)]
+struct GroupCards {
+    pass: u64,
+    rects: Vec<Rect>,
+}
+
+fn group_cards_id() -> egui::Id {
+    egui::Id::new("ribbon-group-cards")
+}
+
+/// Ask for the groups drawn in this pass to be put on cards (the floating layout calls it before
+/// it draws the groups): they are drawn in the same places, without the thin lines between them,
+/// and [`group_rects`] gives their rectangles. Only for the pass it is called in, so the classic
+/// ribbon, which never calls it, is drawn as it always was.
+pub(crate) fn cards_round_groups(ctx: &egui::Context) {
+    let pass = ctx.cumulative_pass_nr() + 1;
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            group_cards_id(),
+            GroupCards {
+                pass,
+                rects: Vec::new(),
+            },
+        )
+    });
+}
+
+/// Whether this pass puts the groups on cards (the floating layout asked for it).
+fn cards_this_pass(ctx: &egui::Context) -> bool {
+    let pass = ctx.cumulative_pass_nr() + 1;
+    ctx.data(|d| {
+        d.get_temp::<GroupCards>(group_cards_id())
+            .is_some_and(|c| c.pass == pass)
+    })
+}
+
+/// Note a drawn group's rectangle when this pass puts the groups on cards; whether it does.
+fn note_group(ctx: &egui::Context, r: Rect) -> bool {
+    let pass = ctx.cumulative_pass_nr() + 1;
+    ctx.data_mut(
+        |d| match d.get_temp_mut_or_default::<GroupCards>(group_cards_id()) {
+            c if c.pass == pass => {
+                c.rects.push(r);
+                true
+            }
+            _ => false,
+        },
+    )
+}
+
+/// The rectangles of the groups put on cards in this pass (or, between passes, in the pass just
+/// ended): the buttons and the caption of each group, in the order drawn. Empty when the groups
+/// were not put on cards (the classic ribbon).
+pub fn group_rects(ctx: &egui::Context) -> Vec<Rect> {
+    let pass = ctx.cumulative_pass_nr() + 1;
+    ctx.data(|d| d.get_temp::<GroupCards>(group_cards_id()))
+        .filter(|c| c.pass > 0 && c.pass + 1 >= pass && c.pass <= pass)
+        .map(|c| c.rects)
+        .unwrap_or_default()
 }
 
 /// The most air that is added between groups when the window is wider than the groups need.
@@ -1325,12 +1658,22 @@ pub const ADVANCED_3D: &[&str] = &[
 
 /// Whether the tab is left out of the "Everyday tools" edition.
 pub fn tab_is_advanced(tab: &str) -> bool {
-    tab == "Sculpt"
+    tab == "Sculpt" || tab == "Look"
 }
 
 /// The groups of a tab as the edition shows them: industrial groups and advanced buttons are
 /// left out of the Basic edition.
 pub fn edition_groups(tab: &str, edition: Edition) -> Vec<Group> {
+    crate::ribboncustom::apply(
+        tab,
+        edition_groups_plain(tab, edition),
+        &crate::ribboncustom::current(),
+    )
+}
+
+/// The same as [`edition_groups`] before the person's own changes (hidden commands, Quick
+/// access): what the command search lists.
+pub fn edition_groups_plain(tab: &str, edition: Edition) -> Vec<Group> {
     groups(tab)
         .into_iter()
         .filter(|g| edition.shows(g.tier))
@@ -1366,11 +1709,13 @@ pub fn split_groups(ui: &Ui, tab: &str, edition: Edition, room: f32) -> (Vec<Gro
     (shown, hidden)
 }
 
-/// The space after the thin line between two groups (it was 8; more would push the 3D Model tab past a 1400 point window).
-const GROUP_AIR: f32 = 10.0;
+/// The space after the thin line between two groups: 8 (it was 10 for a while; the 2 points went
+/// to the small-button columns, whose names touched the next column, and more would push the 3D
+/// Model tab past a 1400 point window).
+const GROUP_AIR: f32 = crate::theme::space::MD + crate::theme::space::XS;
 
 /// The space after a group (the thin line and the gap) that `group_width` counts.
-const GROUP_GAP: f32 = GROUP_AIR + 2.0;
+const GROUP_GAP: f32 = GROUP_AIR + ITEM_GAP;
 
 /// Draw the groups of a tab that fit in `room` and return the label of a button that was
 /// pressed. The pinned group is left out (`show_pinned` draws it).
@@ -1389,8 +1734,65 @@ pub fn show_groups(
     let extra = spare_air(used, room, shown.len());
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
-        for g in &shown {
-            draw_group(ui, icons, g, looks, &mut pressed, extra);
+        // (the last group keeps its line when the pinned group follows it at the right edge)
+        let parted = pinned(tab).is_some();
+        for (i, g) in shown.iter().enumerate() {
+            let line = i + 1 < shown.len() || parted;
+            draw_group(ui, icons, g, looks, &mut pressed, extra, line);
+        }
+    });
+    pressed
+}
+
+/// The ribbon while the start screen is in front: only the groups with a button that works
+/// without a document ([`crate::home::group_works_on_home`]); in place of the others one line in
+/// plain words says where their tools are (run 4: a whole tab of greyed buttons on Home looked
+/// broken). Returns the label of a button that was pressed.
+pub fn show_home_groups(
+    ui: &mut Ui,
+    icons: &mut Icons,
+    tab: &str,
+    edition: Edition,
+    looks: Looks,
+) -> Option<&'static str> {
+    let mut pressed = None;
+    let all = edition_groups(tab, edition);
+    let total = all.len();
+    let kept: Vec<Group> = all
+        .into_iter()
+        .filter(crate::home::group_works_on_home)
+        .collect();
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing = vec2(ITEM_GAP, 0.0);
+        // as high as a ribbon with groups, so the window does not jump from tab to tab
+        ui.set_min_height(size::LARGE_BUTTON_HEIGHT + CAPTION_GAP + caption_height(ui));
+        let note = kept.len() < total;
+        for (i, g) in kept.iter().enumerate() {
+            draw_group(
+                ui,
+                icons,
+                g,
+                looks,
+                &mut pressed,
+                0.0,
+                i + 1 < kept.len() || note,
+            );
+        }
+        if note {
+            let words = crate::home::ribbon_note(tab, !kept.is_empty());
+            // level with the middle of the large buttons, in the muted text colour
+            let t = crate::theme::tokens_of(ui);
+            ui.vertical(|ui| {
+                ui.add_space(size::LARGE_BUTTON_HEIGHT / 2.0 - size::CAPTION / 2.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(crate::theme::space::MD);
+                    ui.label(
+                        egui::RichText::new(words)
+                            .size(size::CAPTION)
+                            .color(t.text_muted),
+                    );
+                });
+            });
         }
     });
     pressed
@@ -1418,7 +1820,7 @@ pub fn show_pinned(
         .into_iter()
         .filter(|g| Some(g.name) == pinned(tab))
     {
-        draw_group(ui, icons, &g, looks, &mut pressed, 0.0);
+        draw_group(ui, icons, &g, looks, &mut pressed, 0.0, false);
     }
     pressed
 }
@@ -1452,6 +1854,9 @@ pub fn more_menu(
                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
         )
         .ui(ui, |ui| {
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+                ui.close();
+            }
             ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
             // (a menu opens 400 points high at most unless it is told it needs more: the list is
             // as tall as its buttons, up to what the window allows, so nothing is hidden below)

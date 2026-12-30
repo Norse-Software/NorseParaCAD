@@ -290,6 +290,10 @@ fn a_web_film_is_offered_only_the_encoders_it_can_hold_and_a_gif_has_no_quality(
     assert!(h.query_all_by_label("VP9 (processor)").next().is_some());
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
+    assert!(
+        h.state().shell.picture_ui.open,
+        "Esc closed the list, not the window"
+    );
     choose(&mut h, "Film encoder", "VP9 (processor)");
     make(&mut h);
     assert!(

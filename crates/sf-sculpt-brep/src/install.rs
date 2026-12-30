@@ -76,17 +76,58 @@ fn model_hash(s: &Session, doc: &str) -> Result<u64, CommandError> {
     Ok(h.finish())
 }
 
-/// The valid bodies of the part, by name, each as the shape its skin is made on. Bodies that
-/// touch each other (a box made as a new body on top of another box) are one shape for the skin:
-/// every one of them is given the union of the group, so one skin covers all of them and the
-/// sculpt on one body goes on in the other. A body that touches none is its own shape.
-fn bodies(s: &mut Session, doc: &str) -> Result<Vec<(String, Shape)>, CommandError> {
+/// A body of the part as a skin sees it: the shape the skin is made on, the bodies that shape is
+/// the union of (the body itself among them) and the touching bodies whose union failed.
+#[derive(Clone)]
+pub struct Skinned {
+    pub name: String,
+    pub shape: Shape,
+    pub covers: Vec<String>,
+    pub not_fused: Vec<String>,
+}
+
+/// One shape for a body made of several solids that touch or overlap (their union), so that the
+/// skin has no inner walls. Solids that are apart are left as they are (the body is then
+/// several pieces, each with its own closed skin).
+fn solid_union(shape: &Shape) -> Shape {
+    let Ok(solids) = shape.solids() else {
+        return shape.clone();
+    };
+    if solids.len() < 2 {
+        return shape.clone();
+    }
+    let any_touch = (0..solids.len())
+        .any(|i| (i + 1..solids.len()).any(|j| bodies_touch(&solids[i], &solids[j])));
+    if !any_touch {
+        return shape.clone();
+    }
+    let refs: Vec<&Shape> = solids.iter().collect();
+    sf_kernel::fuse_all(&refs).map_or_else(|| shape.clone(), |f| sf_kernel::unify(&f))
+}
+
+/// The valid bodies of the part, each with the shape its skin is made on. Bodies that touch or
+/// overlap each other (a wing that pokes into a body, a box made as a new body on top of another
+/// box) are one shape for the skin: every one of them is given the union of the group, so one
+/// skin covers all of them, there is no inner material under it, and the sculpt on one body
+/// goes on in the other. A body that touches none is its own shape (its own solids fused).
+pub(crate) fn bodies(s: &mut Session, doc: &str) -> Result<Vec<Skinned>, CommandError> {
     let (_, built) = sf_part::commands::rebuilt(s, Some(doc))?;
     let live: Vec<(String, Shape)> = built
         .bodies
         .iter()
         .filter(|b| b.valid())
         .map(|b| (b.name.clone(), b.shape.clone()))
+        .collect();
+    Ok(skin_bodies(live))
+}
+
+/// The shapes skins are made on for the valid bodies of a part, by name, in the same order (as
+/// `bodies` gives them for an open part). For a part that is not open in a session (a component of an assembly read from
+/// its file) the same grouping and union, so its skins are found again on the same shapes.
+pub fn skin_bodies(bodies: Vec<(String, Shape)>) -> Vec<Skinned> {
+    let live: Vec<(String, Shape)> = bodies
+        .into_iter()
+        .map(|(name, shape)| (name, solid_union(&shape)))
         .collect();
     let n = live.len();
     // groups of bodies that touch, found by walking from each body not yet in a group
@@ -119,14 +160,32 @@ fn bodies(s: &mut Session, doc: &str) -> Result<Vec<(String, Shape)>, CommandErr
             united[g] = sf_kernel::fuse_all(&parts).map(|f| sf_kernel::unify(&f));
         }
     }
-    Ok(live
-        .into_iter()
+    let names: Vec<String> = live.iter().map(|(n, _)| n.clone()).collect();
+    live.into_iter()
         .enumerate()
         .map(|(i, (name, shape))| {
-            let shape = group[i].and_then(|g| united[g].clone()).unwrap_or(shape);
-            (name, shape)
+            let g = group[i].expect("every body is in a group");
+            let members: Vec<String> = groups[g].iter().map(|&k| names[k].clone()).collect();
+            match &united[g] {
+                Some(u) => Skinned {
+                    name,
+                    shape: u.clone(),
+                    covers: members,
+                    not_fused: Vec::new(),
+                },
+                None => {
+                    // alone, or the union failed: the body keeps its own shape
+                    let not_fused = members.iter().filter(|m| **m != name).cloned().collect();
+                    Skinned {
+                        covers: vec![name.clone()],
+                        name,
+                        shape,
+                        not_fused,
+                    }
+                }
+            }
         })
-        .collect())
+        .collect()
 }
 
 /// Whether two bodies meet or overlap (to within a millionth of their size).
@@ -146,7 +205,7 @@ fn bodies_touch(a: &Shape, b: &Shape) -> bool {
     sf_kernel::shapes_touch(a, b, tolerance)
 }
 
-fn body_error(names: &[(String, Shape)], what: String) -> CommandError {
+fn body_error(names: &[Skinned], what: String) -> CommandError {
     CommandError::new("unknown_body", what).with_hint(if names.is_empty() {
         "The part has no bodies yet.".to_owned()
     } else {
@@ -154,17 +213,14 @@ fn body_error(names: &[(String, Shape)], what: String) -> CommandError {
             "The bodies are: {}.",
             names
                 .iter()
-                .map(|(n, _)| n.as_str())
+                .map(|b| b.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ")
         )
     })
 }
 
-fn pick(
-    names: Vec<(String, Shape)>,
-    which: Option<&Value>,
-) -> Result<(String, Shape), CommandError> {
+fn pick(names: Vec<Skinned>, which: Option<&Value>) -> Result<Skinned, CommandError> {
     match which {
         None | Some(Value::Null) => match names.len() {
             // the one body of the part is the one the skin hangs on
@@ -173,7 +229,7 @@ fn pick(
                 &names,
                 "No 3D body found. Extrude a sketch in 3D Model first.".to_owned(),
             )),
-            _ if names.iter().all(|(_, s)| s.same_as(&names[0].1)) => {
+            _ if names.iter().all(|b| b.shape.same_as(&names[0].shape)) => {
                 // bodies that touch carry one skin: any of them names it
                 Ok(names.into_iter().next().expect("bodies"))
             }
@@ -183,7 +239,7 @@ fn pick(
                     .to_owned(),
             )),
         },
-        Some(Value::String(n)) => match names.iter().position(|(x, _)| x == n) {
+        Some(Value::String(n)) => match names.iter().position(|b| b.name == *n) {
             Some(k) => Ok(names.into_iter().nth(k).expect("found")),
             None => Err(body_error(
                 &names,
@@ -217,13 +273,13 @@ fn longest_side(shape: &Shape) -> Result<f64, CommandError> {
 fn make(
     s: &mut Session,
     doc: &str,
-    name: String,
-    shape: Shape,
+    body: Skinned,
     cells: u32,
 ) -> Result<(BrepBinding, Rc<dyn Frame>), CommandError> {
-    let edge = longest_side(&shape)? / f64::from(cells.max(1));
-    let frame = BrepFrame::new(shape, edge).map_err(kernel_error)?;
-    let binding = frame.to_binding(&name, new_uid());
+    let edge = longest_side(&body.shape)? / f64::from(cells.max(1));
+    let mut frame = BrepFrame::new(body.shape, edge).map_err(kernel_error)?;
+    frame.set_covers(body.covers, body.not_fused);
+    let binding = frame.to_binding(&body.name, new_uid());
     let hash = model_hash(s, doc)?;
     let features = features_of(s, doc)?;
     let frame = Rc::new(frame);
@@ -244,8 +300,8 @@ fn bind(
     body: Option<&Value>,
     cells: u32,
 ) -> Result<(BrepBinding, Rc<dyn Frame>), CommandError> {
-    let (name, shape) = pick(bodies(s, doc)?, body)?;
-    make(s, doc, name, shape, cells)
+    let body = pick(bodies(s, doc)?, body)?;
+    make(s, doc, body, cells)
 }
 
 fn rebind(
@@ -254,8 +310,8 @@ fn rebind(
     body: &str,
     cells: u32,
 ) -> Result<(BrepBinding, Rc<dyn Frame>), CommandError> {
-    let (name, shape) = pick(bodies(s, doc)?, Some(&Value::String(body.to_owned())))?;
-    make(s, doc, name, shape, cells)
+    let body = pick(bodies(s, doc)?, Some(&Value::String(body.to_owned())))?;
+    make(s, doc, body, cells)
 }
 
 fn frame(
@@ -271,7 +327,7 @@ fn frame(
         return Ok(Rc::clone(&c.frame) as Rc<dyn Frame>);
     }
     let names = bodies(s, doc)?;
-    let Some((_, shape)) = names.iter().find(|(n, _)| *n == b.body) else {
+    let Some(body) = names.iter().find(|x| x.name == b.body) else {
         return Err(body_error(
             &names,
             format!(
@@ -280,7 +336,8 @@ fn frame(
             ),
         ));
     };
-    let (f, _lost) = BrepFrame::restore(b, shape.clone()).map_err(kernel_error)?;
+    let (mut f, _lost) = BrepFrame::restore(b, body.shape.clone()).map_err(kernel_error)?;
+    f.set_covers(body.covers.clone(), body.not_fused.clone());
     let f = Rc::new(f);
     let features = features_of(s, doc)?;
     s.ext::<FrameCache>().map.insert(
@@ -321,9 +378,10 @@ pub(crate) fn regrow(s: &mut Session, doc: &str) -> Result<Vec<String>, CommandE
             // nothing has changed in the part, or this skin was never looked at
             _ => continue,
         };
-        let Some((_, shape)) = bodies(s, doc)?.into_iter().find(|(n, _)| *n == b.body) else {
+        let Some(body) = bodies(s, doc)?.into_iter().find(|x| x.name == b.body) else {
             continue;
         };
+        let shape = body.shape;
         let added = features_of(s, doc)?
             .iter()
             .any(|id| !old_features.contains(id));
@@ -334,9 +392,10 @@ pub(crate) fn regrow(s: &mut Session, doc: &str) -> Result<Vec<String>, CommandE
             frame(s, doc, &name, &b)?;
             continue;
         }
-        let (fresh, layers, cells) =
+        let (mut fresh, layers, cells) =
             crate::grow::grow(&old, shape, &store.sculpts[k].sculpt.layers)
                 .map_err(kernel_error)?;
+        fresh.set_covers(body.covers, body.not_fused);
         let binding = fresh.to_binding(&b.body, new_uid());
         let features = features_of(s, doc)?;
         s.ext::<FrameCache>().map.insert(
@@ -350,7 +409,7 @@ pub(crate) fn regrow(s: &mut Session, doc: &str) -> Result<Vec<String>, CommandE
         let e = &mut store.sculpts[k].sculpt;
         e.layers = layers;
         e.n = cells;
-        e.brep = Some(binding);
+        e.brep = Some(binding.into());
         notes.push(format!(
             "The sculpt `{name}` was made anew over the changed body `{}`; what was sculpted on the faces that stayed is kept.",
             b.body

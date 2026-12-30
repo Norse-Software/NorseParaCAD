@@ -7,12 +7,10 @@
 //! The list of constraints in the panel says which constraints fight each other when the solver
 //! cannot satisfy them all (`assembly.conflicts`).
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
-
-const RED: Color32 = Color32::from_rgb(220, 80, 70);
 
 /// What can be driven: a constraint (by name) or a joint.
 #[derive(Debug, Clone, PartialEq)]
@@ -383,11 +381,15 @@ impl Shell {
         let mut cancel = false;
         let mut play: Option<bool> = None;
         let mut toggle: Option<(String, bool)> = None;
-        self.centred(egui::Window::new("Drive"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+        let head = crate::dialogshell::Head::new("Drive")
+            .purpose(crate::dialogshell::purpose_of("Drive"))
+            .closable();
+        let shown = crate::dialogshell::show(
+            ctx,
+            egui::Id::new("Drive"),
+            self.centred(egui::Window::new("Drive")).resizable(false),
+            &head,
+            |ui| {
                 let shown = w
                     .target
                     .as_ref()
@@ -427,7 +429,7 @@ impl Shell {
                             ui.end_row();
                         }
                     });
-                let c = ui.checkbox(&mut w.collision, "Collision detection");
+                let c = crate::theme::paint::checkbox(ui, &mut w.collision, "Collision detection");
                 c.widget_info(|| {
                     WidgetInfo::selected(
                         WidgetType::Checkbox,
@@ -437,7 +439,8 @@ impl Shell {
                     )
                 });
                 crate::tips::on(c, "drive:Collision detection", "Collision detection", None);
-                let c = ui.add_enabled(
+                let c = crate::theme::paint::check_enabled(
+                    ui,
                     w.collision,
                     egui::Checkbox::new(&mut w.contact_only, "Contact set only"),
                 );
@@ -454,7 +457,7 @@ impl Shell {
                     ui.label(RichText::new("Contact set").weak());
                     for (name, on) in &contact {
                         let mut v = *on;
-                        let r = ui.checkbox(&mut v, name.as_str());
+                        let r = crate::theme::paint::checkbox(ui, &mut v, name.as_str());
                         let label = format!("{name} in the contact set");
                         r.widget_info(|| {
                             WidgetInfo::selected(WidgetType::Checkbox, true, *on, label.clone())
@@ -487,32 +490,36 @@ impl Shell {
                     }
                 });
                 if let Some(e) = &w.error {
-                    ui.colored_label(RED, e.as_str());
+                    ui.colored_label(crate::theme::tokens_of(ui).danger, e.as_str());
                 } else if !w.note.is_empty() {
                     let colour = if w.note.starts_with("Stopped") {
-                        RED
+                        crate::theme::tokens_of(ui).danger
                     } else {
                         ui.visuals().text_color()
                     };
                     ui.colored_label(colour, w.note.as_str());
                 }
-                ui.separator();
-                ui.horizontal(|ui| {
-                    let b =
-                        ui.add_enabled(w.target.is_some() && !w.pending, egui::Button::new("OK"));
-                    b.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, w.target.is_some(), "OK")
-                    });
-                    if crate::tips::on(b, "dialog:OK", "OK", None).clicked() {
-                        ok = true;
-                    }
-                    let c = ui.button("Cancel");
-                    c.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Cancel"));
-                    if crate::tips::on(c, "dialog:Cancel", "Cancel", None).clicked() {
-                        cancel = true;
-                    }
-                });
-            });
+                let why = if w.target.is_none() {
+                    Some("Choose what to drive first.")
+                } else if w.pending {
+                    Some("The drive is being made.")
+                } else {
+                    None
+                };
+                let answer = crate::dialogshell::ok_cancel(ui, why.is_none(), why);
+                ok |= answer.ok;
+                cancel |= answer.cancel;
+            },
+        );
+        if shown.closed {
+            open = false;
+        }
+        if shown.inner.is_some()
+            && !ok
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
+            cancel = true;
+        }
         if let Some((name, on)) = toggle {
             self.assembly_command(
                 "assembly.contact_set",
@@ -584,7 +591,7 @@ impl Shell {
         let Some((names, message)) = self.asm_more.conflicts.clone() else {
             return;
         };
-        ui.colored_label(RED, message);
+        ui.colored_label(crate::theme::tokens_of(ui).danger, message);
         for n in names {
             let r = ui.small_button(format!("Leave out {n}"));
             let label = format!("Leave out {n}");
@@ -605,7 +612,7 @@ impl Shell {
     /// (item numbers 1, 1.1, 1.1.1, indented). True when that list was drawn instead of the flat one.
     pub fn bom_levels_ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut on = self.asm_more.bom_levels.is_some();
-        let c = ui.checkbox(&mut on, "Structured");
+        let c = crate::theme::paint::checkbox(ui, &mut on, "Structured");
         c.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, "Structured"));
         if crate::tips::on(c, "bom:Structured", "Structured", None).changed() {
             if on {

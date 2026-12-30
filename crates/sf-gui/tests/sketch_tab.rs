@@ -298,7 +298,9 @@ fn the_format_buttons_switch_construction_grid_snap_and_auto_constrain_and_delet
 }
 
 #[test]
-fn the_constrain_buttons_are_grey_until_they_fit_and_grounded_fixes_a_point() {
+fn the_constrain_buttons_can_be_pressed_with_nothing_picked_and_grounded_fixes_a_point() {
+    // (until BUG-35 they were grey until the selection fitted; now a button pressed first waits
+    // for its objects to be clicked, see sketch_fixes.rs)
     let mut h = window();
     start(&mut h);
     let f = sketch(&h).feature;
@@ -315,13 +317,19 @@ fn the_constrain_buttons_are_grey_until_they_fit_and_grounded_fixes_a_point() {
         "Grounded",
     ] {
         assert!(
-            button(&h, l).accesskit_node().is_disabled(),
-            "{l} is grey with nothing picked"
+            !button(&h, l).accesskit_node().is_disabled(),
+            "{l} can be pressed with nothing picked"
         );
     }
-    // the reason is said by the look of the button
-    let why = h.state().shell.sketch_look("Horizontal").why_not;
-    assert_eq!(why.as_deref(), Some("Select a line."));
+    // what it waits for is said in the status line when it is pressed
+    press(&mut h, "Horizontal");
+    assert!(
+        h.state().shell.status.contains("Horizontal: click a line"),
+        "{}",
+        h.state().shell.status
+    );
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
     // a point of the line is picked: Grounded fits, and it is a constraint of the sketch
     click_at(&mut h, [40.0, 20.0]);
     assert!(
@@ -408,6 +416,32 @@ fn the_canvas_has_no_toolbar_of_its_own_any_more() {
     h.get_by_label("Select");
     assert!(
         h.query_by_label_contains("degrees of freedom").is_some()
+            || h.query_by_label("Fully constrained").is_some()
+            || h.query_by_label("Nothing drawn yet").is_some()
+    );
+}
+
+/// Run 4, finding 3: a new, empty sketch has no unknowns, so the solver calls it fully
+/// constrained; the status line says "Nothing drawn yet" (muted, not green) instead, and the
+/// usual words come back as soon as something is drawn.
+#[test]
+fn an_empty_sketch_says_nothing_drawn_yet_not_fully_constrained() {
+    let mut h = window();
+    start(&mut h);
+    idle(&mut h);
+    assert!(sketch(&h).view.as_ref().unwrap().entities.is_empty());
+    h.get_by_label("Nothing drawn yet");
+    assert!(h.query_by_label("Fully constrained").is_none());
+    press(&mut h, "Circle");
+    click_at(&mut h, [20.0, 20.0]);
+    click_at(&mut h, [30.0, 20.0]);
+    idle(&mut h);
+    assert_eq!(count(&h, "circle"), 1);
+    assert!(h.query_by_label("Nothing drawn yet").is_none());
+    assert!(
+        h.query_all_by_label_contains("degrees of freedom")
+            .next()
+            .is_some()
             || h.query_by_label("Fully constrained").is_some()
     );
 }

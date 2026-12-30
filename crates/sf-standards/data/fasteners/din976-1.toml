@@ -1,0 +1,46 @@
+# Threaded rod, form A: threaded over its whole length, both ends chamfered. The standard
+# gives the thread only; the lengths are the common stock and cut lengths the program
+# suggests (`rod_lengths`, its own choice).
+# Values typed by the program's makers from the standard named (facts re-keyed into our own
+# columns; no text, figure or table layout of the standard is copied).
+# Not yet compared with a second source or with the document by a person: every row is
+# "unverified" (docs/CATALOGUE-DATA.md).
+id = "din976-1"
+name = "Threaded rod"
+standard = "DIN 976-1"
+group = "Bolts"
+lengths = "series"
+length_series = "rod_lengths"
+aliases = ["studding", "all thread", "threaded bar", "stud bolt", "DIN 975"]
+property_classes = ["4.8", "8.8", "10.9"]
+
+columns = [
+  { name = "d", unit = "mm", what = "thread major diameter" },
+  { name = "l_min", unit = "mm", what = "shortest suggested length" },
+  { name = "l_max", unit = "mm", what = "longest suggested length" },
+]
+
+rows = [
+  { size = "M3", d = 3.0, l_min = 50.0, l_max = 1000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M4", d = 4.0, l_min = 50.0, l_max = 1000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M5", d = 5.0, l_min = 50.0, l_max = 1000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M6", d = 6.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M8", d = 8.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M10", d = 10.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M12", d = 12.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M14", d = 14.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M16", d = 16.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M18", d = 18.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M20", d = 20.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M22", d = 22.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M24", d = 24.0, l_min = 50.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M27", d = 27.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M30", d = 30.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M33", d = 33.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M36", d = 36.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M39", d = 39.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M42", d = 42.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M48", d = 48.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M56", d = 56.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+  { size = "M64", d = 64.0, l_min = 100.0, l_max = 3000.0, source = ["din976-1"], licence = "facts", verified = "unverified" },
+]

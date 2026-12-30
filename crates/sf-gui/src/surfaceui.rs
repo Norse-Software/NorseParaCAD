@@ -77,6 +77,11 @@ pub struct TexRow {
     pub used_by: u64,
 }
 
+/// The library list of the Appearance window: at most this tall, and never less than this when
+/// the view is short (then the window scrolls the list, not its buttons out of sight).
+const LIBRARY_MAX: f32 = 190.0;
+const LIBRARY_MIN: f32 = 72.0;
+
 /// The state of the window.
 pub struct SurfaceUi {
     pub doc: String,
@@ -103,6 +108,8 @@ pub struct SurfaceUi {
     pub note_is_error: bool,
     /// Where the window is on the screen.
     pub rect: Option<egui::Rect>,
+    /// How tall the library list was drawn last time (the window less it is the rest of it).
+    library_h: Option<f32>,
     /// How many `part.set_surface` were sent.
     pub sends: u64,
 }
@@ -128,6 +135,7 @@ impl SurfaceUi {
             note: String::new(),
             note_is_error: false,
             rect: None,
+            library_h: None,
             sends: 0,
         }
     }
@@ -255,7 +263,7 @@ fn swatch_row(ui: &mut egui::Ui, item: &LibItem, chosen: bool) -> egui::Response
         painter.rect_stroke(
             sw,
             3.0,
-            egui::Stroke::new(1.0, Color32::from_gray(90)),
+            egui::Stroke::new(1.0, crate::theme::tokens_of(ui).border_strong),
             egui::StrokeKind::Inside,
         );
         painter.text(
@@ -284,16 +292,18 @@ enum Ask {
 
 impl Shell {
     /// The place the window puts a look on now, from its choice and the selection in the 3D view.
-    fn surface_spot(&self, aim: Aim) -> Option<Spot> {
+    pub(crate) fn surface_spot(&self, aim: Aim) -> Option<Spot> {
         let d = self.docs.get(self.active)?;
+        // (a reference mesh keeps its own grey: a look is for a solid)
+        let selected = d.selected.filter(|(b, _)| !sf_bridge::meshes::is_mesh(*b));
         match aim {
             Aim::Part => Some(Spot::Part),
             Aim::Body => {
-                let (b, _) = d.selected?;
+                let (b, _) = selected?;
                 Some(Spot::Body(d.body(b)?.name.clone()))
             }
             Aim::Face => {
-                let (b, el) = d.selected?;
+                let (b, el) = selected?;
                 let Some(Element::Face(k)) = el else {
                     return None;
                 };
@@ -357,7 +367,11 @@ impl Shell {
             s.seen = seen;
             s.reread = true;
         }
-        let selected = self.docs.get(self.active).and_then(|d| d.selected);
+        let selected = self
+            .docs
+            .get(self.active)
+            .and_then(|d| d.selected)
+            .filter(|(b, _)| !sf_bridge::meshes::is_mesh(*b));
         let has_body = selected.is_some();
         let has_face = matches!(selected, Some((_, Some(Element::Face(_)))));
         let spot = self.surface_spot(s.aim);
@@ -380,6 +394,17 @@ impl Shell {
             s.synced = true;
         }
         let mut asks: Vec<Ask> = Vec::new();
+        // The library list gives up height when the window would not fit in the view (egui
+        // would clip the bottom of it, Remove the look among it): the rest of the window is what
+        // it was last time less the list, and the list gets what the view has left under the top.
+        let library_max = {
+            let (area, _) = self.dialog_room();
+            match (s.rect, s.library_h) {
+                (Some(r), Some(l)) => (area.bottom() - r.top() - (r.height() - l) - 4.0)
+                    .clamp(LIBRARY_MIN, LIBRARY_MAX),
+                _ => LIBRARY_MAX,
+            }
+        };
         let shown = self
             .at_view_right(egui::Window::new("Appearance"))
             .open(&mut open)
@@ -419,9 +444,9 @@ impl Shell {
                 let can = spot.is_some();
                 ui.separator();
                 ui.label(RichText::new("Library").strong());
-                egui::ScrollArea::vertical()
+                let library = egui::ScrollArea::vertical()
                     .id_salt("surface-library")
-                    .max_height(190.0)
+                    .max_height(library_max)
                     .show(ui, |ui| {
                         for g in &s.groups {
                             let items: Vec<&LibItem> =
@@ -452,6 +477,7 @@ impl Shell {
                             }
                         }
                     });
+                s.library_h = Some(library.inner_rect.height());
                 ui.separator();
                 ui.label(RichText::new("Textures").strong());
                 if s.textures.is_empty() {
@@ -560,7 +586,7 @@ impl Shell {
                                 } else {
                                     slider.step_by(0.01)
                                 };
-                                let r = ui.add(slider);
+                                let r = crate::theme::paint::slider(ui, slider);
                                 r.widget_info(|| WidgetInfo::slider(true, v, label));
                                 ui.label(if n == 0 {
                                     format!("{v:.0}°")
@@ -623,7 +649,7 @@ impl Shell {
                 }
                 if !s.note.is_empty() {
                     let colour = if s.note_is_error {
-                        Color32::from_rgb(220, 80, 70)
+                        crate::theme::tokens_of(ui).danger
                     } else {
                         ui.visuals().weak_text_color()
                     };

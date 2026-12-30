@@ -5,7 +5,7 @@
 //! along the timeline: *Show this time* puts the document in the state of that time, and the
 //! camera of the animation becomes the camera of the 3D view.
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 use sf_core::model::DocKind;
 
@@ -124,6 +124,8 @@ pub struct AnimUi {
     pub list: Vec<String>,
     /// The one being worked on.
     pub current: Option<String>,
+    /// The count of `Live::changes` the window last read at.
+    seen_changes: u64,
     /// What `anim.get` gave for it.
     pub anim: Option<Value>,
     pub time: f64,
@@ -183,6 +185,8 @@ pub struct AnimUi {
     pub applied_at: Option<f64>,
     /// How many times play has shown a state, for tests.
     pub play_shown: u64,
+    /// The Timeline window (see `animtimeline`).
+    pub tl: crate::animtimeline::TlUi,
 }
 
 impl Default for AnimUi {
@@ -191,6 +195,7 @@ impl Default for AnimUi {
             open: false,
             list: Vec::new(),
             current: None,
+            seen_changes: 0,
             anim: None,
             time: 0.0,
             time_text: "0".into(),
@@ -228,6 +233,7 @@ impl Default for AnimUi {
             apply_inflight: 0,
             applied_at: None,
             play_shown: 0,
+            tl: crate::animtimeline::TlUi::default(),
         }
     }
 }
@@ -464,7 +470,7 @@ impl Shell {
         }
     }
 
-    fn anim_send(&mut self, name: &str, mut args: Value) {
+    pub(crate) fn anim_send(&mut self, name: &str, mut args: Value) {
         let Some(doc) = self.anim_doc() else {
             return;
         };
@@ -529,6 +535,9 @@ impl Shell {
             return true;
         }
         self.anim.error = None;
+        if self.tl_answered(name, r) {
+            return true;
+        }
         match name {
             "anim.list" => {
                 self.anim.list = r["animations"]
@@ -550,9 +559,17 @@ impl Shell {
                 }
             }
             "anim.get" | "anim.set_timing" => {
+                // what is being typed stays when the same timing is only read again
+                let same =
+                    self.anim.anim.as_ref().is_some_and(|a| {
+                        ["name", "fps", "duration"].iter().all(|k| a[*k] == r[*k])
+                    });
                 self.anim.anim = Some(r.clone());
-                self.anim.fps_text = r["fps"].as_u64().unwrap_or(30).to_string();
-                self.anim.duration_text = nice(num(&r["duration"]));
+                self.tl_ask();
+                if !same || name == "anim.set_timing" {
+                    self.anim.fps_text = r["fps"].as_u64().unwrap_or(30).to_string();
+                    self.anim.duration_text = nice(num(&r["duration"]));
+                }
                 let d = num(&r["duration"]);
                 if self.anim.time > d {
                     self.anim.time = d;
@@ -596,6 +613,10 @@ impl Shell {
 
     /// The window.
     pub fn anim_ui(&mut self, ctx: &egui::Context) {
+        // the windows of the film work (the Render window opens them) are drawn from here
+        self.film_edit_ui(ctx);
+        self.film_publish_ui(ctx);
+        self.anim_timeline_ui(ctx);
         if !self.anim.open {
             self.anim.playing = false;
             return;
@@ -607,6 +628,13 @@ impl Shell {
         {
             self.anim.current = None;
             self.anim.anim = None;
+            self.anim_refresh();
+        }
+        // keys, timing or cuts may have been changed by an agent or taken back with Undo: read
+        // the animation again (not while it plays: every frame shown is asked for then)
+        let changes = self.live.as_ref().map_or(0, |l| l.changes);
+        if self.anim.pending == 0 && !self.anim.playing && self.anim.seen_changes != changes {
+            self.anim.seen_changes = changes;
             self.anim_refresh();
         }
         // the lists of what a key can point at: when the window opens, and when the document in
@@ -741,7 +769,10 @@ impl Shell {
                         self.anim.time = x.clamp(0.0, duration);
                     }
                     let mut x = self.anim.time;
-                    let s = ui.add(egui::Slider::new(&mut x, 0.0..=duration).show_value(false));
+                    let s = crate::theme::paint::slider(
+                        ui,
+                        egui::Slider::new(&mut x, 0.0..=duration).show_value(false),
+                    );
                     s.widget_info(|| WidgetInfo::labeled(WidgetType::Slider, true, "Time slider"));
                     if s.changed() {
                         self.anim.time = x;
@@ -761,7 +792,7 @@ impl Shell {
                     if crate::tips::on(b, "anim:Play", label, None).clicked() {
                         play_toggle = true;
                     }
-                    let l = ui.checkbox(&mut self.anim.looping, "Loop");
+                    let l = crate::theme::paint::checkbox(ui, &mut self.anim.looping, "Loop");
                     let on = self.anim.looping;
                     l.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, "Loop"));
                     crate::tips::on(l, "anim:Loop", "Loop", None);
@@ -819,7 +850,8 @@ impl Shell {
                         }
                     });
                     if camera {
-                        let r = ui.checkbox(&mut self.anim.orbit, "Orbit path");
+                        let r =
+                            crate::theme::paint::checkbox(ui, &mut self.anim.orbit, "Orbit path");
                         crate::tips::on(r, "anim:Orbit path", "Orbit path", None);
                     }
                     let label = if camera { "Key the camera" } else { "Add key" };
@@ -919,17 +951,15 @@ impl Shell {
                                             .map_or("Linear", |(n, _)| n)
                                     );
                                     ui.label(line);
-                                    let b = ui.small_button("x");
                                     let at = nice(num(&k["time"]));
-                                    b.widget_info(|| {
-                                        WidgetInfo::labeled(
-                                            WidgetType::Button,
-                                            true,
-                                            format!("Remove key {words} at {at}"),
-                                        )
-                                    });
-                                    if crate::tips::on(b, "anim:Remove key", "Remove key", None)
-                                        .clicked()
+                                    let name = format!("Remove key {words} at {at}");
+                                    if crate::dialogshell::remove_button_for(
+                                        ui,
+                                        &name,
+                                        "anim:Remove key",
+                                        None,
+                                    )
+                                    .clicked()
                                     {
                                         let mut args = self.anim_current_args();
                                         args["target"] = tr["target"].clone();
@@ -1164,7 +1194,10 @@ impl Shell {
             let x_of = |t: f64| inner.left() + ((t - start) / span) as f32 * inner.width();
             let t_of = |x: f32| start + f64::from((x - inner.left()) / inner.width()) * span;
             // Esc takes a move back
-            if self.anim.drag.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            // (the key is taken: the same press must not close the window as well)
+            if self.anim.drag.is_some()
+                && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+            {
                 self.anim.drag = None;
                 self.anim.error = None;
                 self.anim.note = Some("Move cancelled".to_owned());
@@ -1378,7 +1411,7 @@ impl Shell {
             self.anim.bar_drawn = (px, drawn);
             painter.line_segment(
                 [egui::pos2(px, outer.top()), egui::pos2(px, outer.bottom())],
-                egui::Stroke::new(1.5, Color32::from_rgb(230, 90, 60)),
+                egui::Stroke::new(1.5, crate::theme::tokens_of(ui).accent),
             );
             if bar.has_focus() {
                 painter.rect_stroke(
@@ -1487,7 +1520,7 @@ impl Shell {
 
     fn anim_footer(&mut self, ui: &mut egui::Ui, close: &mut bool) {
         if let Some(e) = &self.anim.error {
-            ui.label(RichText::new(e).color(Color32::from_rgb(220, 80, 70)));
+            ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
         } else if let Some(n) = &self.anim.note {
             ui.label(RichText::new(n).weak());
         } else {
@@ -1495,6 +1528,11 @@ impl Shell {
             ui.label(RichText::new(" ").weak());
         }
         ui.horizontal(|ui| {
+            let b = ui.button("Timeline");
+            b.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Open timeline window"));
+            if crate::tips::on(b, "anim:Timeline window", "Timeline window", None).clicked() {
+                self.anim_timeline_open();
+            }
             let b = ui.button("Close");
             b.widget_info(|| {
                 WidgetInfo::labeled(WidgetType::Button, true, "Close animation window")

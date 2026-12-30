@@ -314,12 +314,30 @@ fn a_drag_with_the_draw_brush_builds_up_the_top_and_one_undo_takes_all_of_it_bac
     drag_done(&mut h);
     let n = strokes(&h, 0);
     assert!(n >= 3, "touches: {n}");
-    // each touch adds d * pi * r^2 / 3 on a flat top (the integral of (1 - (x/r)^2)^2 over the disc)
-    let want = n as f64 * d * std::f64::consts::PI * r * r / 3.0;
+    // the first touch has the whole depth, the others a share of it (BUG-58: closer touches give
+    // less each, so the build-up per millimetre is what touches 0.3 r apart with the whole depth
+    // gave): the depths sent add up to d (1 + path / 0.3 r), less up to one touch of the end
+    let depths: Vec<f64> = strokes_sent(&h)
+        .iter()
+        .map(|s| s["depth"].as_f64().unwrap())
+        .collect();
+    assert_eq!(depths.len() as u64, n);
+    assert!((depths[0] - d).abs() < 1e-6, "{depths:?}");
+    let total: f64 = depths.iter().sum();
+    let path = on_top_path_mm();
+    let most = d * (1.0 + path / (0.3 * r));
+    // (the places picked climb over the bumps already made, so the way is a little longer)
+    assert!(
+        total <= 1.05 * most && total > most - 1.01 * d,
+        "{total} of {most}: {depths:?}"
+    );
+    // each touch adds its depth * pi * r^2 / 3 on a flat top (the integral of (1 - (x/r)^2)^2 over
+    // the disc)
+    let want = total * std::f64::consts::PI * r * r / 3.0;
     let v1 = list(&h)["volume"].as_f64().unwrap();
     assert!(
         ((v1 - v0) - want).abs() < 0.04 * want,
-        "added {} but the formula says {want} ({n} touches of {d} mm, radius {r})",
+        "added {} but the formula says {want} ({n} touches, {total} mm in all, radius {r})",
         v1 - v0
     );
     // the highest point is above the top by at least one touch and at most all of them
@@ -344,6 +362,12 @@ fn a_drag_with_the_draw_brush_builds_up_the_top_and_one_undo_takes_all_of_it_bac
     assert!((list(&h)["volume"].as_f64().unwrap() - v0).abs() < 1e-6);
 }
 
+/// The way the pointer goes over the top in the first drag test, along the skin: from x 15 to 45.
+/// (The touches are laid along the places picked under the pointer, which are on the top.)
+fn on_top_path_mm() -> f64 {
+    30.0
+}
+
 /// One touch of the brush: the button goes down and up on the same place.
 fn dab(h: &mut Harness<'static, App>, at: [f64; 3]) {
     let p = on_screen(h, at);
@@ -351,7 +375,10 @@ fn dab(h: &mut Harness<'static, App>, at: [f64; 3]) {
     h.step();
     h.drag_at(p);
     h.step();
-    h.run_steps(2);
+    // up again in the next frame: a held button over a skin that was rebuilt in the meantime picks
+    // a new point (the floor of the dent just dug) and lays more touches towards it, so frames held
+    // still made the number of touches depend on how fast the session answered (seen under load:
+    // twice the dug volume). One dab is one touch.
     h.drop_at(p);
     h.run_steps(3);
     drag_done(h);
@@ -1290,7 +1317,15 @@ fn grab_pulls_the_bump_along_and_flatten_levels_it() {
     let (z0, at0) = peak(&h);
     assert!((at0[0] - 22.0).abs() < 1.5 && z0 > 32.9, "{at0:?} {z0}");
     let v_bump = extra_volume(&h);
-    // Grab: from the bump to the right; the top of it follows the mouse part of the way
+    // Grab: from the bump to the right; the top of it follows the mouse part of the way. A grab
+    // moves in the plane of the view (BUG-54), so the plate is seen from straight above: that
+    // plane is then the plate's, and the drag is along it
+    {
+        let cam = &mut h.state_mut().shell.docs[0].camera;
+        cam.towards = [0.0, 0.0, 1.0];
+        cam.up = [0.0, 1.0, 0.0];
+    }
+    h.run_steps(3);
     brush(&mut h, "Grab", 10.0, 1.0);
     drag_over(&mut h, [22.0, 20.0, 33.0], [38.0, 20.0, 30.0], 10);
     drag_done(&mut h);
@@ -1314,10 +1349,12 @@ fn grab_pulls_the_bump_along_and_flatten_levels_it() {
     // Flatten over where it ended up takes the top down
     let z_before = peak(&h).0;
     brush(&mut h, "Flatten", 14.0, 1.0);
+    // (aimed over the top of the bump, as a person does: points at the plate's height under
+    // the bump land where the ray from the eye meets the bump, which hangs on the camera)
     drag_over(
         &mut h,
-        [at1[0] - 8.0, 20.0, 30.0],
-        [at1[0] + 8.0, 20.0, 30.0],
+        [at1[0] - 8.0, at1[1], z_before],
+        [at1[0] + 8.0, at1[1], z_before],
         8,
     );
     drag_done(&mut h);
@@ -1772,13 +1809,13 @@ fn the_sculpt_tab_sits_after_3d_model_and_its_buttons_need_a_part() {
     };
     assert!(x("3D Model") < x("Sculpt"), "Sculpt comes after 3D Model");
     assert!(x("Sculpt") < x("Inspect"), "and before Inspect");
-    // the tabs of a part are the old five, Sculpt, Surface and Design (listed last, so their
-    // numbers stay); they are drawn together right after 3D Model
+    // the tabs of a part are the old five, Sculpt, Surface, Design and Look (listed last, so
+    // their numbers stay); they are drawn together right after 3D Model
     let tabs = sf_gui::ribbon::tabs_for(false);
-    assert_eq!(tabs.last(), Some(&"Design"));
+    assert_eq!(tabs.last(), Some(&"Look"));
     assert_eq!(
         sf_gui::ribbon::tab_order(&tabs),
-        vec![0, 1, 5, 6, 7, 2, 3, 4]
+        vec![0, 1, 5, 8, 6, 7, 2, 3, 4]
     );
     // an assembly has no Sculpt tab
     assert!(!sf_gui::ribbon::tabs_for(true).contains(&"Sculpt"));
@@ -1999,10 +2036,14 @@ fn a_long_fast_drag_is_few_commands_and_one_undo_line_and_gives_what_the_strokes
     drag_done(&mut h);
     let touches = h.state().shell.sculpt.dabs;
     assert!(touches > 50, "{touches} touches");
-    let want_touches = (58.3_f64 / (0.3 * r)).floor();
+    // touches 0.1 r apart, or 0.3 r while the session is behind (BUG-58): between the two counts
+    let (fewest, most) = (
+        (58.3_f64 / (0.3 * r)).floor(),
+        (58.3_f64 / (0.1 * r)).floor(),
+    );
     assert!(
-        (touches as f64 - want_touches).abs() <= 3.0,
-        "{touches} touches, the path says {want_touches}"
+        touches as f64 >= fewest - 3.0 && touches as f64 <= most + 3.0,
+        "{touches} touches, the path says {fewest} to {most}"
     );
     // every touch reached the engine (none was let go), as strokes of one layer
     let sent = strokes_sent(&h);
@@ -2033,10 +2074,18 @@ fn a_long_fast_drag_is_few_commands_and_one_undo_line_and_gives_what_the_strokes
     let lines = undo_lines(&h);
     assert_eq!(lines.len(), lines_before.len() + 1, "{lines:?}");
     assert_eq!(lines.last().unwrap(), "Draw stroke");
-    // the volume is what the formula gives for that many touches: each adds d pi r^2 / 3 on a flat
-    // top (the skin is 1.25 mm, so within 8 %)
+    // the depths add up to d (1 + path / 0.3 r), less up to one touch of the end, whatever the
+    // spacing was: the build-up per millimetre is that of touches 0.3 r apart with the whole depth
+    let total: f64 = sent.iter().map(|s| s["depth"].as_f64().unwrap()).sum();
+    let most = d * (1.0 + 58.3 / (0.3 * r));
+    assert!(
+        total <= 1.05 * most && total > most - 1.05 * d,
+        "{total} of {most}"
+    );
+    // the volume is what the formula gives for those touches: each adds its depth pi r^2 / 3 on a
+    // flat top (the skin is 1.25 mm, so within 8 %)
     let v1 = list(&h)["volume"].as_f64().unwrap();
-    let want = touches as f64 * d * std::f64::consts::PI * r * r / 3.0;
+    let want = total * std::f64::consts::PI * r * r / 3.0;
     assert!(
         ((v1 - v0) - want).abs() < 0.08 * want,
         "added {} against {want}",
@@ -2308,4 +2357,57 @@ fn the_colours_of_a_check_are_not_painted_on_a_shape_that_has_changed_since_the_
     });
     h.run_steps(5);
     assert!(h.state().shell.sculpt.painted_thin > 0);
+}
+
+/// The lowest point of the skin and the number of crossing triangle pairs the health check finds.
+fn lowest_and_crossings(h: &Harness<'static, App>) -> (f64, u64) {
+    let (_, pts) = mesh(h);
+    let low = pts.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
+    let health = call(h, "sculpt.health", json!({}))["result"].clone();
+    (
+        low,
+        health["health"]["self_intersections"].as_u64().unwrap(),
+    )
+}
+
+#[test]
+fn stop_at_surfaces_holds_back_deep_dabs_and_unticked_lets_them_through() {
+    // three narrow dabs 20 deep in one place: the second and third run into the walls of the
+    // dent (the view looks in at a slant), and the guard holds them back
+    let one = |r: f64, d: f64| d * std::f64::consts::PI * r * r / 3.0;
+    let mut h = plate_with_sculpt(24);
+    brush(&mut h, "Draw", 6.0, 20.0);
+    h.get_by_label("Cut in").click();
+    h.run_steps(3);
+    assert!(h.state().shell.sculpt.collide, "on unless unticked");
+    for _ in 0..3 {
+        dab(&mut h, [30.0, 20.0, 30.0]);
+    }
+    assert_eq!(h.state().shell.sculpt.dabs, 3, "one touch per dab");
+    let dug = extra_volume(&h);
+    let (low, crossings) = lowest_and_crossings(&h);
+    assert!(low > -1e-6, "nothing went out through the bottom: {low}");
+    assert_eq!(crossings, 0);
+    // more than one full dab was dug, and less than the three would have
+    assert!(
+        dug < -1.5 * one(6.0, 20.0) && dug > -2.5 * one(6.0, 20.0),
+        "dug {dug}"
+    );
+    // unticked, the same three dabs on a new plate are not held back
+    let mut h = plate_with_sculpt(24);
+    brush(&mut h, "Draw", 6.0, 20.0);
+    h.get_by_label("Cut in").click();
+    h.get_by_label("Stop at surfaces").click();
+    h.run_steps(3);
+    assert!(!h.state().shell.sculpt.collide);
+    for _ in 0..3 {
+        dab(&mut h, [30.0, 20.0, 30.0]);
+    }
+    assert_eq!(h.state().shell.sculpt.dabs, 3, "one touch per dab");
+    let dug_through = extra_volume(&h);
+    // nothing is held back: three full dabs
+    assert!(
+        (dug_through + 3.0 * one(6.0, 20.0)).abs() < 0.03 * one(6.0, 20.0),
+        "ticked {dug}, unticked {dug_through}"
+    );
 }

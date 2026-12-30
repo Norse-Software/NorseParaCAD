@@ -12,8 +12,8 @@
 //! constraints hold) is made a reference dimension, as common parametric CAD does, and the status
 //! line says so; the Reference box in the number box makes one on purpose.
 //!
-//! Not here: where the number of a dimension stands is kept only while the sketch is open (the
-//! session has no place to keep it yet).
+//! The number of a dimension is dragged to where it reads best; where it stands is kept in the
+//! file (`label` of `sketch.constrain` and `sketch.set_dimension`).
 
 use std::collections::HashMap;
 
@@ -46,6 +46,8 @@ pub struct DimState {
     /// The dimension whose number is under the pointer, and the one whose row is.
     pub hover: Option<u64>,
     pub row_hover: Option<u64>,
+    /// The dimension whose number is being dragged to another place.
+    pub dragging: Option<u64>,
     /// A dimension being changed: its constraint and the text in the box.
     pub edit: Option<(u64, String)>,
     /// Where the box opens (on the sketch), and the canvas it is on.
@@ -62,6 +64,11 @@ pub struct DimState {
     pub only: Option<&'static str>,
     /// The next dimension made is a reference dimension: it reports, and never drives.
     pub reference: bool,
+    /// The last new driving dimension sent, to send again as the person chooses when the
+    /// session says it would over-constrain the sketch (`overconstrain.rs`).
+    pub over_sent: Option<serde_json::Value>,
+    /// The question that is open: what was sent, and the session's words.
+    pub over_ask: Option<(serde_json::Value, String)>,
 }
 
 impl DimState {
@@ -91,6 +98,13 @@ impl DimState {
 
     /// The sketch has been read again: every place waiting becomes an offset from its geometry.
     pub fn rebase(&mut self, v: &SketchView) {
+        // where the file says the numbers stand (after an undo too)
+        for c in &v.constraints {
+            if let Some(l) = c.label {
+                self.offsets.insert(c.id, l);
+                self.places.remove(&c.id);
+            }
+        }
         for (id, at) in std::mem::take(&mut self.places) {
             match v.constraints.iter().find(|c| c.id == id) {
                 Some(c) => {
@@ -489,9 +503,14 @@ pub fn drawn(
             let d = unit(sub(l1, l0))?;
             let t = (p[0] - l0[0]) * d[0] + (p[1] - l0[1]) * d[1];
             let foot = add(l0, mul(d, t));
+            // the dimension line is moved along the measured line to where it was put, with an
+            // extension line from the point and one from the foot on the line
+            let m = mid(p, foot);
+            let off = (place[0] - m[0]) * d[0] + (place[1] - m[1]) * d[1];
+            let (p2, f2) = (add(p, mul(d, off)), add(foot, mul(d, off)));
             Some(Drawn {
-                lines: vec![vec![p, foot]],
-                text: mid(p, foot),
+                lines: vec![vec![p, p2], vec![foot, f2], vec![p2, f2]],
+                text: mid(p2, f2),
             })
         }
         "radius" | "diameter" => {
@@ -593,8 +612,12 @@ pub fn natural_place(
             }
         }
         "distance_pl" => {
-            if let (Some(a), Some(b)) = (p(0), p(1)) {
-                return mid(a, b);
+            if let (Some(q), Some(a), Some(b)) = (p(0), p(1), p(2))
+                && let Some(d) = unit(sub(b, a))
+            {
+                let t = (q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1];
+                let foot = add(a, mul(d, t));
+                return add(mid(q, foot), mul(d, (dist(q, foot) * 0.25).max(6.0)));
             }
         }
         "radius" | "diameter" => {
@@ -660,7 +683,7 @@ pub fn anchor(view: &SketchView, points: &[u64], entities: &[u64]) -> V2 {
 }
 
 /// The text of a dimension on the canvas: the number, with the sign of what it measures.
-pub fn text_of(c: &SCons) -> String {
+pub fn text_of(c: &SCons, formulas: bool) -> String {
     let n = crate::params::trim_number(c.value);
     let core = match c.kind.as_str() {
         "diameter" => format!("\u{d8}{n}"),
@@ -670,7 +693,7 @@ pub fn text_of(c: &SCons) -> String {
         "distance_sym" => format!("S{n}"),
         _ => n,
     };
-    let core = if c.expression.is_empty() {
+    let core = if c.expression.is_empty() || !formulas {
         core
     } else {
         format!("{core} = {}", c.expression)
@@ -720,6 +743,41 @@ fn screen_of(e: &SketchEdit, rect: Rect, p: V2) -> Pos2 {
     pos2(rect.min.x + x as f32, rect.min.y + y as f32)
 }
 
+/// Where a box of `size` goes inside `canvas` so that it leaves `figure` free: right of it,
+/// left of it, below or above, the first with room; else the corner farthest from it.
+pub fn beside(figure: Rect, size: egui::Vec2, canvas: Rect) -> Pos2 {
+    let gap = 14.0;
+    let max = (canvas.max - size).max(canvas.min);
+    let y = figure.center().y.min(max.y).max(canvas.min.y);
+    let x = figure.center().x.min(max.x).max(canvas.min.x);
+    for at in [
+        pos2(figure.right() + gap, y),
+        pos2(figure.left() - gap - size.x, y),
+        pos2(x, figure.bottom() + gap),
+        pos2(x, figure.top() - gap - size.y),
+    ] {
+        if canvas
+            .expand(0.5)
+            .contains_rect(Rect::from_min_size(at, size))
+        {
+            return at;
+        }
+    }
+    let c = figure.center();
+    pos2(
+        if c.x > canvas.center().x {
+            canvas.min.x
+        } else {
+            max.x
+        },
+        if c.y > canvas.center().y {
+            canvas.min.y
+        } else {
+            max.y
+        },
+    )
+}
+
 /// The dimension whose number is at this place on the screen.
 fn label_under(e: &SketchEdit, v: &SketchView, rect: Rect, at: Pos2) -> Option<u64> {
     v.constraints
@@ -727,7 +785,10 @@ fn label_under(e: &SketchEdit, v: &SketchView, rect: Rect, at: Pos2) -> Option<u
         .filter(|c| c.is_dimension())
         .filter_map(|c| {
             let d = drawn_constraint(e, v, c)?;
-            let r = Rect::from_center_size(screen_of(e, rect, d.text), label_size(&text_of(c)));
+            let r = Rect::from_center_size(
+                screen_of(e, rect, d.text),
+                label_size(&text_of(c, e.show_formulas)),
+            );
             r.expand(2.0).contains(at).then_some(c.id)
         })
         .next_back()
@@ -762,9 +823,6 @@ pub fn hot(e: &SketchEdit, v: &SketchView) -> (Vec<u64>, Vec<u64>) {
     (ents, pts)
 }
 
-const BLUE: Color32 = Color32::from_rgb(40, 130, 220);
-const ORANGE: Color32 = Color32::from_rgb(255, 170, 40);
-
 fn paint_label(painter: &egui::Painter, at: Pos2, text: &str, colour: Color32, bg: Color32) {
     let r = Rect::from_center_size(at, label_size(text));
     painter.rect_filled(r, 3.0, bg);
@@ -778,6 +836,24 @@ fn paint_label(painter: &egui::Painter, at: Pos2, text: &str, colour: Color32, b
 }
 
 fn paint_lines(painter: &egui::Painter, e: &SketchEdit, rect: Rect, d: &Drawn, colour: Color32) {
+    // a straight measure (two extension lines and the dimension line) has arrow heads
+    if d.lines.len() == 3 && d.lines[2].len() == 2 {
+        let (a, b) = (
+            screen_of(e, rect, d.lines[2][0]),
+            screen_of(e, rect, d.lines[2][1]),
+        );
+        let along = (b - a).normalized();
+        if (b - a).length() > 24.0 {
+            for (tip, to) in [(a, along), (b, -along)] {
+                let side = vec2(-to.y, to.x) * 3.0;
+                painter.add(egui::Shape::convex_polygon(
+                    vec![tip, tip + to * 9.0 + side, tip + to * 9.0 - side],
+                    colour,
+                    Stroke::NONE,
+                ));
+            }
+        }
+    }
     for l in &d.lines {
         let pts: Vec<Pos2> = l.iter().map(|p| screen_of(e, rect, *p)).collect();
         painter.add(egui::Shape::line(pts, Stroke::new(1.0, colour)));
@@ -792,22 +868,29 @@ pub fn paint_one(
     c: &SCons,
     rect: Rect,
     bg: Color32,
+    t: &crate::theme::Tokens,
 ) {
     let lit = e.dim.hover == Some(c.id)
         || e.dim.row_hover == Some(c.id)
         || e.dim.edit.as_ref().is_some_and(|x| x.0 == c.id);
     let colour = if c.conflicting {
-        Color32::from_rgb(220, 70, 60)
+        t.danger
     } else if lit {
-        ORANGE
+        t.view_selected
     } else {
-        BLUE
+        t.view_hover
     };
     let Some(d) = drawn_constraint(e, v, c) else {
         return;
     };
     paint_lines(painter, e, rect, &d, colour);
-    paint_label(painter, screen_of(e, rect, d.text), &text_of(c), colour, bg);
+    paint_label(
+        painter,
+        screen_of(e, rect, d.text),
+        &text_of(c, e.show_formulas),
+        colour,
+        bg,
+    );
 }
 
 /// The dimension being placed follows the pointer.
@@ -817,6 +900,7 @@ pub fn paint_preview(
     v: &SketchView,
     rect: Rect,
     bg: Color32,
+    t: &crate::theme::Tokens,
 ) {
     if !e.dim.armed {
         return;
@@ -831,7 +915,7 @@ pub fn paint_preview(
     let Some(d) = drawn(v, p.kind, &p.points, &p.entities, cursor, value, p.quadrant) else {
         return;
     };
-    paint_lines(painter, e, rect, &d, BLUE);
+    paint_lines(painter, e, rect, &d, t.view_hover);
     let n = crate::params::trim_number(value);
     let text = match p.kind {
         "diameter" => format!("\u{d8}{n}"),
@@ -841,7 +925,7 @@ pub fn paint_preview(
         "distance_sym" => format!("S{n}"),
         _ => n,
     };
-    paint_label(painter, screen_of(e, rect, d.text), &text, BLUE, bg);
+    paint_label(painter, screen_of(e, rect, d.text), &text, t.view_hover, bg);
 }
 
 // --------------------------------------------------------------------------------- the pointer
@@ -868,6 +952,38 @@ pub fn input(
     e.dim.cursor = hover.map(world);
     e.dim.hover = hover.and_then(|p| label_under(e, view, rect, p));
     let box_open = e.dimension.is_some() || e.dim.edit.is_some();
+    // a number is dragged to where it reads best
+    if !box_open
+        && e.dim.dragging.is_none()
+        && resp.drag_started_by(egui::PointerButton::Primary)
+        && (e.dim.armed || e.tool == crate::sketchedit::Tool::Select)
+        && let Some(p) = resp.ctx.input(|i| i.pointer.press_origin())
+        && let Some(id) = label_under(e, view, rect, p)
+    {
+        e.dim.dragging = Some(id);
+    }
+    if let Some(id) = e.dim.dragging {
+        if let Some(c) = view.constraints.iter().find(|c| c.id == id) {
+            if let Some(p) = resp.interact_pointer_pos() {
+                let at = anchor(view, &c.points, &c.entities);
+                let to = world(p);
+                e.dim.offsets.insert(id, sub(to, at));
+            }
+            if resp.drag_stopped() || !resp.ctx.input(|i| i.pointer.any_down()) {
+                e.dim.dragging = None;
+                if let Some(o) = e.dim.offsets.get(&id) {
+                    let label = *o;
+                    e.send(
+                        "sketch.set_dimension",
+                        json!({"constraint": id, "label": label}),
+                    );
+                }
+            }
+        } else {
+            e.dim.dragging = None;
+        }
+        return true;
+    }
     // a double click on a number changes it
     // (a click soon after another one, on a button say, makes the second of a double click a triple)
     if (resp.double_clicked_by(egui::PointerButton::Primary)
@@ -920,6 +1036,9 @@ pub fn select_all(ctx: &egui::Context, id: egui::Id, chars: usize) {
     st.store(ctx, id);
     ctx.request_repaint();
 }
+
+/// The id of the box that asks for the number of a dimension.
+pub const DIMENSION_WINDOW: &str = "sketch-dimension-window";
 
 impl Shell {
     /// What a typed text comes to: a number, or an expression over the parameters of the part
@@ -1035,12 +1154,39 @@ impl Shell {
                 .map_or_else(|| "Dimension".to_owned(), |c| format!("Edit {}", c.name)),
             _ => "New dimension".to_owned(),
         };
+        // (kept inside the canvas by the size the box had the frame before)
+        let size = ctx
+            .memory(|m| m.area_rect(egui::Id::new(DIMENSION_WINDOW)))
+            .map_or(vec2(240.0, 170.0), |r| r.size());
+        // (beside the dimension and what it measures, not on top of them)
+        let drawing = e
+            .view
+            .as_ref()
+            .zip(e.dim.at)
+            .and_then(|(v, at)| match (&p, edit_id) {
+                (Some(p), _) => drawn(
+                    v,
+                    p.kind,
+                    &p.points,
+                    &p.entities,
+                    at,
+                    p.value.unwrap_or(0.0),
+                    p.quadrant,
+                ),
+                (None, Some(id)) => v
+                    .constraints
+                    .iter()
+                    .find(|c| c.id == id)
+                    .and_then(|c| drawn_constraint(e, v, c)),
+                _ => None,
+            });
         let pos = e.dim.rect.zip(e.dim.at).map(|(rect, at)| {
-            let s = screen_of(e, rect, at) + vec2(14.0, 14.0);
-            pos2(
-                s.x.clamp(rect.min.x, (rect.max.x - 190.0).max(rect.min.x)),
-                s.y.clamp(rect.min.y, (rect.max.y - 110.0).max(rect.min.y)),
-            )
+            let text = screen_of(e, rect, drawing.as_ref().map_or(at, |d| d.text));
+            let mut figure = Rect::from_center_size(text, vec2(90.0, 24.0));
+            for q in drawing.iter().flat_map(|d| d.lines.iter().flatten()) {
+                figure.extend_with(screen_of(e, rect, *q));
+            }
+            beside(figure, size, rect)
         });
         let id = egui::Id::new("sketch-dimension-box");
         let mut fresh = e.dim.fresh;
@@ -1048,19 +1194,32 @@ impl Shell {
         let mut keep = true;
         let mut go = false;
         let message = e.dim.message.clone();
-        let mut win = egui::Window::new(caption)
-            .id(egui::Id::new("sketch-dimension-window"))
-            .collapsible(false)
-            .resizable(false);
+        let win_id = egui::Id::new(DIMENSION_WINDOW);
+        // (wide enough for a formula such as "(outer_radius - wall) * 0.866 - clearance", and
+        // the corner can be dragged to make it wider: the field takes the width there is)
+        let mut win = egui::Window::new(caption.clone())
+            .resizable(true)
+            .default_width(380.0)
+            .min_width(260.0);
         if let Some(pos) = pos {
             win = win.fixed_pos(pos);
         }
-        win.show(ctx, |ui| {
-            ui.label(format!(
-                "{} ({})",
-                crate::sketchui::kind_name(&kind),
-                if kind == "angle" { "degrees" } else { "mm" }
-            ));
+        // the dialog shell: the caption as its title, what is measured as its purpose line, the
+        // unit inside the field, "Esc cancels" and OK as the one primary
+        let what = match kind.as_str() {
+            "distance_pl" => "Distance from a point to a line".to_owned(),
+            "distance_x" => "Horizontal distance".to_owned(),
+            "distance_y" => "Vertical distance".to_owned(),
+            other => crate::sketchui::kind_name(other),
+        };
+        let unit = if kind == "angle" { "deg" } else { "mm" };
+        let head = crate::dialogshell::Head::new(&caption).purpose(Some(&what));
+        let param_names = self
+            .docs
+            .get(e.doc)
+            .map(|d| crate::params::choices(&d.params))
+            .unwrap_or_default();
+        crate::dialogshell::show(ctx, win_id, win, &head, |ui| {
             if let (Some(o), Some(p)) = (&oval, p.as_mut()) {
                 ui.horizontal(|ui| {
                     for (k, name, value) in [
@@ -1081,12 +1240,21 @@ impl Shell {
                     }
                 });
             }
-            let t = ui.add(
-                egui::TextEdit::singleline(&mut text)
-                    .id(id)
-                    .desired_width(120.0),
-            );
+            let room = ui.available_width();
+            let fx = if param_names.is_empty() { 0.0 } else { 44.0 };
+            let t = ui
+                .horizontal(|ui| {
+                    let te = egui::TextEdit::singleline(&mut text).id(id).desired_width(
+                        (room - fx - 8.0).max(120.0 + crate::dialogshell::unit_room(ui, unit)),
+                    );
+                    let t = crate::theme::paint::field(ui, te, unit);
+                    crate::exprfield::list(ui, &t, "Dimension value", &param_names);
+                    t
+                })
+                .inner;
             t.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Dimension value"));
+            crate::exprfield::track(ui, &t, &mut text);
+            crate::exprfield::complete(ui, &t, &mut text, &param_names);
             if !t.has_focus() && !t.lost_focus() {
                 t.request_focus();
             }
@@ -1099,7 +1267,8 @@ impl Shell {
                 go = true;
             }
             if p.is_some() {
-                let r = ui.checkbox(&mut reference, "Reference (does not drive)");
+                let r =
+                    crate::theme::paint::checkbox(ui, &mut reference, "Reference (does not drive)");
                 r.widget_info(|| {
                     WidgetInfo::selected(
                         WidgetType::Checkbox,
@@ -1111,18 +1280,11 @@ impl Shell {
                 crate::tips::on(r, "sketch:Reference dimension", "Reference dimension", None);
             }
             if !message.is_empty() {
-                ui.colored_label(Color32::from_rgb(220, 70, 60), &message);
+                ui.colored_label(crate::theme::tokens_of(ui).danger, &message);
             }
-            ui.horizontal(|ui| {
-                let ok = ui.button("OK");
-                ok.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Set dimension"));
-                if ok.clicked() {
-                    go = true;
-                }
-                if ui.button("Cancel").clicked() {
-                    keep = false;
-                }
-            });
+            let b = crate::dialogshell::ok_cancel_named(ui, true, None, "Set dimension", "Cancel");
+            go |= b.ok;
+            keep &= !b.cancel;
         });
         e.dim.fresh = fresh;
         e.dim.reference = reference;
@@ -1130,6 +1292,10 @@ impl Shell {
             let done = match (&p, edit_id) {
                 (Some(p), _) => self.dim_value(e, &text, &kind, None).map(|(n, expr)| {
                     let mut args = p.args(None);
+                    if let (Some(at), Some(v)) = (e.dim.at, &e.view) {
+                        let from = anchor(v, &p.points, &p.entities);
+                        args["label"] = json!(sub(at, from));
+                    }
                     match expr {
                         Some(x) => {
                             args.as_object_mut().map(|o| o.remove("value"));
@@ -1140,9 +1306,11 @@ impl Shell {
                     if e.dim.reference {
                         args["driving"] = json!(false);
                     } else {
-                        // as a drafting tool does: a dimension that would over-constrain
-                        // the sketch becomes a reference dimension, not a conflict
-                        args["reference_if_over"] = json!(true);
+                        // a dimension that would over-constrain the sketch: as Settings >
+                        // Sketch says (a reference dimension, as a drafting tool does, unless
+                        // the person chose to be asked or to keep it driving)
+                        crate::overconstrain::mark_args(&mut args, self.sketch_if_over);
+                        e.dim.over_sent = Some(args.clone());
                     }
                     e.send("sketch.constrain", args);
                     e.dim.reference = false;

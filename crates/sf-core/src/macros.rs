@@ -28,7 +28,9 @@ const FORMAT: &str = crate::names::MACRO_FORMAT;
 /// What a macro file is called inside: the longest name allowed.
 const MAX_NAME: usize = 80;
 /// Modules whose commands are never recorded: they look, or they are about files and the session.
-const NOT_RECORDED: [&str; 5] = ["macro", "view", "session", "document", "commands"];
+const NOT_RECORDED: [&str; 6] = [
+    "macro", "view", "session", "document", "commands", "settings",
+];
 
 /// One recorded command.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -69,8 +71,9 @@ struct State {
     playing: u32,
 }
 
-fn is_recorded(module: &str) -> bool {
-    !NOT_RECORDED.contains(&module)
+fn is_recorded(name: &str) -> bool {
+    // (a batch is in the module of the commands that tell about commands, but it changes things)
+    name == crate::batch::NAME || !NOT_RECORDED.contains(&name.split('.').next().unwrap_or(""))
 }
 
 /// Called after each command that ran: keep it when a recording is on.
@@ -79,8 +82,7 @@ pub(crate) fn observe(s: &mut Session, name: &str, kind: CommandKind, args: &Val
     if st.recording.is_none() || st.playing > 0 || kind == CommandKind::Read {
         return;
     }
-    let module = name.split('.').next().unwrap_or("");
-    if !is_recorded(module) {
+    if !is_recorded(name) {
         return;
     }
     let mut args = if args.is_null() {
@@ -90,10 +92,21 @@ pub(crate) fn observe(s: &mut Session, name: &str, kind: CommandKind, args: &Val
     };
     // a step that names the active document means "the document it is played in"
     let active = s.active().map(str::to_owned);
-    if let Some(o) = args.as_object_mut()
-        && o.get("doc").and_then(Value::as_str) == active.as_deref()
+    let unnamed = |args: &mut Value| {
+        if let Some(o) = args.as_object_mut()
+            && o.get("doc").and_then(Value::as_str) == active.as_deref()
+        {
+            o.remove("doc");
+        }
+    };
+    unnamed(&mut args);
+    if name == crate::batch::NAME
+        && let Some(steps) = args.get_mut("steps").and_then(Value::as_array_mut)
     {
-        o.remove("doc");
+        steps
+            .iter_mut()
+            .filter_map(|st| st.get_mut("args"))
+            .for_each(unnamed);
     }
     if let Some(list) = s.ext::<State>().recording.as_mut() {
         list.push(Step {

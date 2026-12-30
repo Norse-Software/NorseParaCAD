@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use eframe::egui::{self, Color32, RichText, WidgetInfo, WidgetType};
+use eframe::egui::{self, RichText, WidgetInfo, WidgetType};
 use serde_json::{Value, json};
 
 use crate::shell::Shell;
@@ -28,6 +28,14 @@ pub const CREATE_EXPLAINED: [&str; 3] = [
 pub const FIRST_HINT: &str = "Sculpt: Create Sculpt lays one skin over a frame (the bodies of the \
      part, or a box, cylinder or sphere); bodies that touch share the skin. Then pick a brush.";
 
+/// What the tab says when there is a sculpt but no brush in the hand: a click on the skin does
+/// not pick a side of it, a brush does the work (a tester could not sculpt with the mouse alone
+/// without knowing this).
+pub const BRUSH_HINT: &str = "Sculpt: pick a brush in the Brushes group (Draw, Smooth, Pinch, \
+     Inflate, Flatten, Grab or Mask), then press and drag over the skin with the left button. \
+     There is no side to pick first: the brush works where you drag. Without a brush the left \
+     button turns the view.";
+
 pub const W_CREATE: &str = "sculpt_create_window";
 pub const W_BRUSH: &str = "sculpt_brush_window";
 pub const W_LAYERS: &str = "sculpt_layers_window";
@@ -35,8 +43,6 @@ pub const W_STRETCH: &str = "sculpt_stretch_window";
 pub const W_LOOSE: &str = "sculpt_loose_window";
 pub const W_FRAME: &str = "sculpt_frame_window";
 pub const W_HEALTH: &str = "sculpt_health_window";
-
-const RED: Color32 = Color32::from_rgb(220, 80, 70);
 
 /// The brushes, in the order of the ribbon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -263,6 +269,8 @@ pub struct SculptUi {
     pub strength: f32,
     pub falloff: Falloff,
     pub cut_in: bool,
+    /// The brush stops where it would push the skin through itself (on by default).
+    pub collide: bool,
     pub symmetry: [bool; 3],
     pub radial: u32,
     /// The stretch heat map is shown in the view, and the ratio above which an area is listed.
@@ -290,12 +298,24 @@ pub struct SculptUi {
     pub create_sizes: HashMap<&'static str, String>,
     /// The place on the skin under the pointer while a brush is in use.
     pub hover: Option<sf_bridge::sculpt::SculptPick>,
+    /// The tallest the inside of the brush bar has been while the Sculpt tab is in front: the
+    /// bar keeps that height, so the 3D view under it keeps its size when a brush is picked,
+    /// put down or changed (a view that changes size moves a camera the program framed).
+    pub bar_h: f32,
+    /// The width the kept height is for, and where the bar was drawn last (for the floating
+    /// layout's cards and for tests).
+    pub bar_w: f32,
+    pub bar_rect: Option<eframe::egui::Rect>,
+    /// The layout the bar was drawn in last (`bar_rect` is that layout's).
+    pub bar_layout: Option<crate::theme::Layout>,
     /// A drag with a brush is under way, and where its touches go.
     pub stroking: bool,
     pub sampler: crate::sculptview::Sampler,
     pub last_dab: Option<[f64; 3]>,
-    /// The direction a grab keeps across while it is dragged.
-    pub grab_normal: [f64; 3],
+    /// The grab being dragged: the place on the frame it holds (the parameters of the anchor it
+    /// began on), the point of the skin it began on (the plane of the view through it is where
+    /// the pointer is followed) and where the pointer was last in that plane.
+    pub grab: Option<([f64; 3], [f64; 3], [f64; 3])>,
     /// How many drags were started and how many touches were given, for tests.
     pub drags: u64,
     pub dabs: u64,
@@ -308,6 +328,9 @@ pub struct SculptUi {
     pub painted_overhang: usize,
     pub painted_thin: usize,
     pub painted_mask: usize,
+    /// The heat map and the mask as they were painted last, kept while the skin, the camera
+    /// and the view stay the same (painting them works over every triangle of the skin).
+    pub overlays: Vec<crate::sculptview::KeptOverlay>,
     /// The resolution typed for a remesh.
     pub remesh_to: String,
     /// The frames of the sculpts as `sculpt.list` gave them (their sizes), by sculpt name.
@@ -438,6 +461,7 @@ impl Default for SculptUi {
             strength: 1.0,
             falloff: Falloff::Smooth,
             cut_in: false,
+            collide: true,
             symmetry: [false; 3],
             radial: 1,
             heat: false,
@@ -456,10 +480,14 @@ impl Default for SculptUi {
             body_choice: None,
             create_sizes: HashMap::new(),
             hover: None,
+            bar_h: 0.0,
+            bar_w: 0.0,
+            bar_rect: None,
+            bar_layout: None,
             stroking: false,
             sampler: crate::sculptview::Sampler::default(),
             last_dab: None,
-            grab_normal: [0.0, 0.0, 1.0],
+            grab: None,
             drags: 0,
             dabs: 0,
             stroke_commands: 0,
@@ -467,6 +495,7 @@ impl Default for SculptUi {
             painted_overhang: 0,
             painted_thin: 0,
             painted_mask: 0,
+            overlays: Vec::new(),
             remesh_to: "32".to_owned(),
             frames: HashMap::new(),
             sent: Vec::new(),
@@ -495,7 +524,7 @@ fn button(ui: &mut egui::Ui, label: &str, key: &str, enabled: bool) -> bool {
 
 fn error_line(ui: &mut egui::Ui, e: Option<&String>) {
     if let Some(e) = e {
-        ui.label(RichText::new(e).color(RED));
+        ui.label(RichText::new(e).color(crate::theme::tokens_of(ui).danger));
     }
 }
 
@@ -507,6 +536,8 @@ pub struct BrushSettings {
     pub strength: f64,
     pub falloff: Falloff,
     pub cut_in: bool,
+    /// Stop at surfaces (`brush.collide` of the stroke).
+    pub collide: bool,
     pub mirror: [bool; 3],
     pub radial: u32,
 }
@@ -519,6 +550,7 @@ impl SculptUi {
             strength: f64::from(self.strength),
             falloff: self.falloff,
             cut_in: self.cut_in,
+            collide: self.collide,
             mirror: self.symmetry,
             radial: self.radial,
         }
@@ -599,6 +631,19 @@ impl SculptUi {
             || self.show_thin
     }
 
+    /// The flag of one open window of the Sculpt tab (Esc closes them one at a time).
+    pub fn tool_window_open_mut(&mut self) -> Option<&mut bool> {
+        [
+            &mut self.health_open,
+            &mut self.frame_open,
+            &mut self.loose_open,
+            &mut self.stretch_open,
+            &mut self.layers_open,
+        ]
+        .into_iter()
+        .find(|f| **f)
+    }
+
     /// Nothing is being sent and nothing waits.
     pub fn idle(&self) -> bool {
         self.queue.is_empty() && self.in_flight.is_none()
@@ -647,6 +692,7 @@ pub fn is_label(label: &str) -> bool {
                 | "Re-bake"
                 | "Retarget"
                 | "Loose anchors"
+                | "Voxel Remesh"
                 | "Resize frame"
                 | "Health & Export"
         )
@@ -702,6 +748,19 @@ impl Shell {
             && back.place == Where::Brush
             && Some(&back.args["sculpt"]) == current.as_ref()
         {
+            // a step of a grab that waits behind another of the same grab is added to it
+            if back.name == "sculpt.stroke" && crate::sculptview::join_grab(&mut back.args, &stroke)
+            {
+                return;
+            }
+            if back.name == "sculpt.strokes"
+                && let Some(last) = back.args["strokes"]
+                    .as_array_mut()
+                    .and_then(|l| l.last_mut())
+                && crate::sculptview::join_grab(last, &stroke)
+            {
+                return;
+            }
             if back.name == "sculpt.stroke" {
                 let mut first = back.args.clone();
                 if let Some(o) = first.as_object_mut() {
@@ -711,7 +770,8 @@ impl Shell {
                 back.args["strokes"] = json!([first, stroke]);
                 if let Some(o) = back.args.as_object_mut() {
                     for k in [
-                        "layer", "at_point", "radius", "depth", "brush", "symmetry", "drag",
+                        "layer", "at_point", "centre", "radius", "depth", "brush", "symmetry",
+                        "drag",
                     ] {
                         o.remove(k);
                     }
@@ -842,8 +902,21 @@ impl Shell {
                 self.sculpt_send("sculpt.retarget", json!({}), Where::Stretch);
                 self.status = "Retarget...".into();
             }
+            "Voxel Remesh" => self.sculpt_voxel_remesh(),
             _ => {}
         }
+    }
+
+    /// Voxel remesh of the sculpt in front (button *Voxel Remesh*, or Ctrl+R on the Sculpt tab):
+    /// a new, even skin over the whole volume, overlapping parts melted into one. The session
+    /// works on it while the window goes on; the status line says so until the answer comes.
+    pub fn sculpt_voxel_remesh(&mut self) {
+        if self.sculpt.current.is_none() {
+            self.status = "Voxel Remesh: make a sculpt first (Create Sculpt)".into();
+            return;
+        }
+        self.sculpt_send("sculpt.voxel_remesh", json!({}), Where::Stretch);
+        self.status = "Voxel remesh: making an even skin over the whole volume...".into();
     }
 
     /// The brush buttons: pick the brush, or put it down again by pressing it a second time.
@@ -917,7 +990,10 @@ impl Shell {
                 self.sculpt.create_open = false;
                 self.sculpt.current = r["sculpt"].as_str().map(str::to_owned);
                 self.sculpt.layer = None;
-                self.status = format!("Made the sculpt {}", r["sculpt"].as_str().unwrap_or(""));
+                self.status = format!(
+                    "Made the sculpt {}. Now pick a brush (Draw, Smooth ...) and drag over the skin",
+                    r["sculpt"].as_str().unwrap_or("")
+                );
                 self.sculpt.asked = None;
                 // strokes go on a layer: the first one is made for the person
                 self.sculpt_send(
@@ -996,20 +1072,16 @@ impl Shell {
     /// sculpt itself, its layers and what was checked stay. Called every frame.
     pub fn sculpt_leave_check(&mut self) {
         let at = (self.home, self.active, self.ribbon_tab);
-        // the first hint, each time the tab is opened on a part with no sculpt
-        let on_tab = !self.home
-            && self.docs.get(self.active).is_some_and(|d| {
-                d.kind != crate::docs::Kind::Assembly
-                    && crate::ribbon::tabs_now(false, self.ribbon_before_sketch.is_some())
-                        .get(self.ribbon_tab)
-                        == Some(&"Sculpt")
-            });
-        if !on_tab {
+        // the first hint, each time the tab is opened on a part with no sculpt; on a part with
+        // one and no brush in the hand, how to sculpt with the mouse
+        if !self.on_sculpt_tab() {
             self.sculpt.hint_at = None;
         } else if self.sculpt.hint_at != Some(at) {
             self.sculpt.hint_at = Some(at);
             if self.docs[self.active].sculpts.is_empty() {
                 self.status = FIRST_HINT.into();
+            } else if self.sculpt.brush.is_none() {
+                self.status = BRUSH_HINT.into();
             }
         }
         if !self.sculpt.in_mode() {
@@ -1021,6 +1093,17 @@ impl Shell {
             Some(was) if was != at => self.sculpt_leave(),
             Some(_) => {}
         }
+    }
+
+    /// The Sculpt tab of a part is in front.
+    pub fn on_sculpt_tab(&self) -> bool {
+        !self.home
+            && self.docs.get(self.active).is_some_and(|d| {
+                d.kind != crate::docs::Kind::Assembly
+                    && crate::ribbon::tabs_now(false, self.ribbon_before_sketch.is_some())
+                        .get(self.ribbon_tab)
+                        == Some(&"Sculpt")
+            })
     }
 
     /// End sculpting (see `sculpt_leave_check`).
@@ -1058,6 +1141,13 @@ impl Shell {
             self.sculpt_end_drag();
             self.status = "Sculpting is off: the left button turns the view".into();
         }
+        // Ctrl+R on the Sculpt tab: voxel remesh (not while a text field takes the keys)
+        if self.on_sculpt_tab()
+            && !ctx.egui_wants_keyboard_input()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::R))
+        {
+            self.sculpt_voxel_remesh();
+        }
         self.sculpt_refresh();
         self.sculpt_from_scene();
         self.sculpt_pump();
@@ -1071,6 +1161,15 @@ impl Shell {
     /// brush panel at the top left, the layers and the frame at the top right, the lists and
     /// the health check at the bottom right. Inside the view, so the side panels stay free.
     pub fn sculpt_corners(&self) -> (egui::Pos2, egui::Pos2, egui::Pos2) {
+        // (in the floating layout: the part of the view the cards leave free)
+        if self.layout == crate::theme::Layout::Floating {
+            let r = self.side_room().0;
+            return (
+                r.min + egui::vec2(12.0, 12.0),
+                egui::pos2(r.max.x - 12.0, r.min.y + 12.0),
+                egui::pos2(r.max.x - 12.0, r.max.y - 12.0),
+            );
+        }
         let r = self
             .viewport_rects
             .get(&self.active)
@@ -1159,94 +1258,104 @@ impl Shell {
         let body_names: Vec<String> = self
             .docs
             .get(self.active)
-            .map(|d| d.bodies.iter().map(|b| b.name.clone()).collect())
+            .map(|d| d.solids().map(|b| b.name.clone()).collect())
             .unwrap_or_default();
-        egui::Window::new("Create Sculpt")
-            .id(egui::Id::new(W_CREATE))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .show(ctx, |ui| {
-                ui.set_min_width(300.0);
-                for line in CREATE_EXPLAINED {
-                    ui.label(line);
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Name");
-                    let name = &mut self.sculpt.new_name;
-                    text_edit(ui, name, "Sculpt name", 180.0);
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Frame");
-                    let mut k = self.sculpt.frame_kind;
-                    let combo = egui::ComboBox::from_id_salt("sculpt_frame_kind")
-                        .selected_text(k.label())
-                        .show_ui(ui, |ui| {
-                            for o in FrameKind::ALL {
-                                ui.selectable_value(&mut k, o, o.label());
-                            }
-                        });
-                    combo.response.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::ComboBox, true, "Skin frame")
-                    });
-                    tipped(combo.response, "Skin frame", "Skin frame");
-                    self.sculpt.frame_kind = k;
-                });
-                if self.sculpt.frame_kind == FrameKind::Body {
-                    if body_names.is_empty() {
-                        ui.colored_label(
-                            egui::Color32::from_rgb(220, 70, 60),
-                            "No 3D body found. Extrude a sketch in 3D Model first.",
-                        );
-                    }
-                    if body_names.len() > 1 {
-                        ui.horizontal(|ui| {
-                            ui.label("Body");
-                            let mut choice = self
-                                .sculpt
-                                .body_choice
-                                .clone()
-                                .unwrap_or_else(|| body_names[0].clone());
-                            let combo = egui::ComboBox::from_id_salt("sculpt_body_choice")
-                                .selected_text(choice.clone())
-                                .show_ui(ui, |ui| {
-                                    for n in &body_names {
-                                        ui.selectable_value(&mut choice, n.clone(), n);
-                                    }
-                                });
-                            combo.response.widget_info(|| {
-                                WidgetInfo::labeled(WidgetType::ComboBox, true, "Skin body")
-                            });
-                            self.sculpt.body_choice = Some(choice);
-                        });
-                    }
-                } else {
-                    for (k, label, start) in self.sculpt.frame_kind.sizes() {
-                        ui.horizontal(|ui| {
-                            ui.label(*label);
-                            let t = self
-                                .sculpt
-                                .create_sizes
-                                .entry(k)
-                                .or_insert_with(|| (*start).to_owned());
-                            text_edit(ui, t, &format!("Frame {label}"), 80.0);
-                        });
-                    }
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Resolution");
-                    let r = ui.add(
-                        egui::Slider::new(&mut self.sculpt.new_resolution, 4..=96)
-                            .text("Resolution"),
-                    );
-                    tipped(r, "Resolution", "Resolution");
-                });
-                error_line(ui, self.sculpt.errors.get(&Where::Create));
-                ui.horizontal(|ui| {
-                    go = button(ui, "Create", "Create", true);
-                    cancel = button(ui, "Cancel", "Cancel", true);
-                });
+        // in the dialog shell: the title row (with the close cross), the body and the footer
+        // with Create as the one primary (run 3: a centred egui title and no primary)
+        let head = crate::dialogshell::Head::new("Create Sculpt").closable();
+        // (in the middle of the view, not the window: not over the ribbon at 125 % in 1280x720)
+        let win = self.centred_fitting(
+            ctx,
+            egui::Window::new("Create Sculpt").resizable(false),
+            egui::Id::new(W_CREATE),
+        );
+        let shown = crate::dialogshell::show(ctx, egui::Id::new(W_CREATE), win, &head, |ui| {
+            ui.set_min_width(300.0);
+            for line in CREATE_EXPLAINED {
+                ui.label(line);
+            }
+            ui.horizontal(|ui| {
+                ui.label("Name");
+                let name = &mut self.sculpt.new_name;
+                text_edit(ui, name, "Sculpt name", 180.0);
             });
+            ui.horizontal(|ui| {
+                ui.label("Frame");
+                let mut k = self.sculpt.frame_kind;
+                let combo = egui::ComboBox::from_id_salt("sculpt_frame_kind")
+                    .selected_text(k.label())
+                    .show_ui(ui, |ui| {
+                        for o in FrameKind::ALL {
+                            ui.selectable_value(&mut k, o, o.label());
+                        }
+                    });
+                combo
+                    .response
+                    .widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, "Skin frame"));
+                tipped(combo.response, "Skin frame", "Skin frame");
+                self.sculpt.frame_kind = k;
+            });
+            if self.sculpt.frame_kind == FrameKind::Body {
+                if body_names.is_empty() {
+                    ui.colored_label(
+                        crate::theme::tokens_of(ui).danger,
+                        "No 3D body found. Extrude a sketch in 3D Model first.",
+                    );
+                }
+                if body_names.len() > 1 {
+                    ui.horizontal(|ui| {
+                        ui.label("Body");
+                        let mut choice = self
+                            .sculpt
+                            .body_choice
+                            .clone()
+                            .unwrap_or_else(|| body_names[0].clone());
+                        let combo = egui::ComboBox::from_id_salt("sculpt_body_choice")
+                            .selected_text(choice.clone())
+                            .show_ui(ui, |ui| {
+                                for n in &body_names {
+                                    ui.selectable_value(&mut choice, n.clone(), n);
+                                }
+                            });
+                        combo.response.widget_info(|| {
+                            WidgetInfo::labeled(WidgetType::ComboBox, true, "Skin body")
+                        });
+                        self.sculpt.body_choice = Some(choice);
+                    });
+                }
+            } else {
+                for (k, label, start) in self.sculpt.frame_kind.sizes() {
+                    ui.horizontal(|ui| {
+                        ui.label(*label);
+                        let t = self
+                            .sculpt
+                            .create_sizes
+                            .entry(k)
+                            .or_insert_with(|| (*start).to_owned());
+                        text_edit(ui, t, &format!("Frame {label}"), 80.0);
+                    });
+                }
+            }
+            ui.horizontal(|ui| {
+                ui.label("Resolution");
+                // (the label before it names it; the slider's own text said it again)
+                let r = crate::theme::paint::slider(
+                    ui,
+                    egui::Slider::new(&mut self.sculpt.new_resolution, 4..=96),
+                );
+                let v = f64::from(self.sculpt.new_resolution);
+                r.widget_info(|| WidgetInfo::slider(true, v, "Resolution"));
+                tipped(r, "Resolution", "Resolution");
+            });
+            error_line(ui, self.sculpt.errors.get(&Where::Create));
+            crate::dialogshell::footer(ui, Some(crate::dialogshell::ESC_HINT), |ui| {
+                let b = crate::dialogshell::primary_button(ui, "Create", true);
+                go = tipped(b, "Create", "Create").clicked();
+                let b = crate::dialogshell::secondary_button(ui, "Cancel", true);
+                cancel = tipped(b, "Cancel", "Cancel").clicked();
+            });
+        });
+        cancel |= shown.closed;
         if cancel {
             self.sculpt.create_open = false;
         }
@@ -1304,20 +1413,22 @@ impl Shell {
             .resizable(false)
             .pivot(egui::Align2::RIGHT_TOP)
             .default_pos(spot_top)
+            // (inside the view when it has room: not over the ribbon or the status bar)
+            .constrain_to(self.tool_window_keep(ctx, egui::Id::new(W_LAYERS)))
             .show(ctx, |ui| {
                 ui.set_min_width(380.0);
                 let Some(sc) = self.sculpt.sculpt().cloned() else {
-                    ui.label("There is no sculpt yet. Press Create Sculpt.");
+                    crate::theme::panel::empty(ui, "There is no sculpt yet. Press Create Sculpt.");
                     return;
                 };
-                ui.label(RichText::new(format!("Sculpt: {}", sc.name)).strong());
+                crate::theme::panel::title(ui, format!("Sculpt: {}", sc.name));
                 if sc.layers.is_empty() {
-                    ui.label("No layers yet. Add one, then sculpt on it.");
+                    crate::theme::panel::empty(ui, "No layers yet. Add one, then sculpt on it.");
                 }
                 for l in &sc.layers {
                     ui.horizontal(|ui| {
                         let mut vis = l.visible;
-                        let r = ui.checkbox(&mut vis, "");
+                        let r = crate::theme::paint::checkbox(ui, &mut vis, "");
                         r.widget_info(|| {
                             WidgetInfo::selected(
                                 WidgetType::Checkbox,
@@ -1333,7 +1444,7 @@ impl Shell {
                             ));
                         }
                         let selected = self.sculpt.layer.as_deref() == Some(l.name.as_str());
-                        let r = ui.selectable_label(selected, &l.name);
+                        let r = crate::theme::paint::selectable_row(ui, selected, l.name.as_str());
                         r.widget_info(|| {
                             WidgetInfo::selected(
                                 WidgetType::SelectableLabel,
@@ -1374,14 +1485,15 @@ impl Shell {
                         }
                     });
                     ui.horizontal(|ui| {
-                        ui.add_space(24.0);
+                        crate::theme::panel::indent(ui, 1);
                         let w = self
                             .sculpt
                             .weights
                             .entry(l.name.clone())
                             .or_insert(l.weight as f32);
                         let before = *w;
-                        let r = ui.add(
+                        let r = crate::theme::paint::slider(
+                            ui,
                             egui::Slider::new(w, 0.0..=1.0)
                                 .text(format!("Weight of {}", l.name))
                                 .fixed_decimals(2),
@@ -1399,8 +1511,8 @@ impl Shell {
                     });
                     if self.sculpt.layer.as_deref() == Some(l.name.as_str()) {
                         ui.horizontal(|ui| {
-                            ui.add_space(24.0);
-                            ui.label(RichText::new(l.mode.explain()).weak());
+                            crate::theme::panel::indent(ui, 1);
+                            crate::theme::panel::note(ui, l.mode.explain());
                         });
                     }
                 }

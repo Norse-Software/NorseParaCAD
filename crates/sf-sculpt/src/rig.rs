@@ -7,12 +7,13 @@
 
 use crate::document::Document;
 use crate::frame::{Frame, FrameSpec};
+use crate::layer::Reach;
 use crate::skin::Skin;
 use serde_json::Value;
 use sf_core::command::CommandError;
 use sf_core::session::Session;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// A frame and the skin that hangs on it.
 #[derive(Clone)]
@@ -35,6 +36,68 @@ impl Rig {
 
     pub fn is_body(&self) -> bool {
         self.frame.kind() == crate::frame::FrameKind::Brep
+    }
+}
+
+/// A value shared between the copies of the sculpt that holds it (the binding of a skin to a
+/// body, which a stroke never changes): a copy of the sculpt shares it, and two sculpts that
+/// share it compare equal without walking it. It is written and read as the value itself.
+#[derive(Debug)]
+pub struct Shared<T>(Arc<T>);
+
+impl<T> Shared<T> {
+    pub fn new(value: T) -> Shared<T> {
+        Shared(Arc::new(value))
+    }
+
+    /// The value for changing (copied first when another sculpt shares it).
+    pub fn make_mut(&mut self) -> &mut T
+    where
+        T: Clone,
+    {
+        Arc::make_mut(&mut self.0)
+    }
+
+    pub fn ptr_eq(&self, other: &Shared<T>) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Shared(Arc::clone(&self.0))
+    }
+}
+
+impl<T> std::ops::Deref for Shared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T> From<T> for Shared<T> {
+    fn from(value: T) -> Self {
+        Shared::new(value)
+    }
+}
+
+impl<T: PartialEq> PartialEq for Shared<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0) || *self.0 == *other.0
+    }
+}
+
+impl<T: serde::Serialize> serde::Serialize for Shared<T> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for Shared<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        T::deserialize(d).map(Shared::new)
     }
 }
 
@@ -123,10 +186,151 @@ pub fn brep_hooks() -> Result<BrepHooks, CommandError> {
     })
 }
 
+/// What a skin is made from: the kind of frame and the resolution, or for a skin on a body the
+/// number of the binding (which changes whenever the skin is made anew) and its size.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SkinKey {
+    Kind(crate::frame::FrameKind, u32),
+    Body {
+        uid: u64,
+        n: u32,
+        points: usize,
+        triangles: usize,
+    },
+}
+
+/// What the session has made lately for the rigs of sculpts, so that a command does not build
+/// the skin of a sculpt (its anchors, their index and the triangles), its frame or the places of
+/// its anchors (`Reach`) again each time. Every entry holds what it was made for, so a pointer
+/// in a key is never one of something new.
+#[derive(Default)]
+struct Kept {
+    skins: Vec<(SkinKey, Rc<Skin>)>,
+    frames: Vec<(FrameSpec, Rc<dyn Frame>)>,
+    reaches: Vec<Made<Reach>>,
+    arounds: Vec<Made<Around>>,
+}
+
+/// Something made for a skin on a frame, with the two it was made for.
+type Made<T> = (Rc<Skin>, Rc<dyn Frame>, Rc<T>);
+
+/// The triangles of a skin whose corners all exist on a frame (in the order `live_triangles`
+/// gives them), and for each anchor the ones it is a corner of.
+pub struct Around {
+    pub tris: Vec<[u32; 3]>,
+    start: Vec<u32>,
+    list: Vec<u32>,
+}
+
+impl Around {
+    pub fn of_rig(rig: &Rig) -> Around {
+        let tris = rig.skin.live_triangles(&*rig.frame);
+        let mut start = vec![0u32; rig.skin.len() + 1];
+        for t in &tris {
+            for &i in t {
+                start[i as usize + 1] += 1;
+            }
+        }
+        for i in 0..rig.skin.len() {
+            start[i + 1] += start[i];
+        }
+        let mut fill = start.clone();
+        let mut list = vec![0u32; tris.len() * 3];
+        for (k, t) in tris.iter().enumerate() {
+            for &i in t {
+                list[fill[i as usize] as usize] = k as u32;
+                fill[i as usize] += 1;
+            }
+        }
+        Around { tris, start, list }
+    }
+
+    /// The live triangles anchor number `i` is a corner of.
+    pub fn of(&self, i: u32) -> &[u32] {
+        let i = i as usize;
+        match (self.start.get(i), self.start.get(i + 1)) {
+            (Some(&a), Some(&b)) => &self.list[a as usize..b as usize],
+            _ => &[],
+        }
+    }
+}
+
+/// The live triangles of the rig's skin and who they are around (see `Around`), made once per
+/// skin and frame.
+pub fn around_of(s: &mut Session, rig: &Rig) -> Rc<Around> {
+    let kept = s.ext::<Kept>();
+    if let Some((_, _, a)) = kept
+        .arounds
+        .iter()
+        .find(|(sk, f, _)| Rc::ptr_eq(sk, &rig.skin) && Rc::ptr_eq(f, &rig.frame))
+    {
+        return Rc::clone(a);
+    }
+    let a = Rc::new(Around::of_rig(rig));
+    keep(
+        &mut kept.arounds,
+        (Rc::clone(&rig.skin), Rc::clone(&rig.frame), Rc::clone(&a)),
+    );
+    a
+}
+
+/// How many of each the session keeps.
+const KEPT: usize = 8;
+
+fn keep<T>(list: &mut Vec<T>, item: T) {
+    if list.len() >= KEPT {
+        list.remove(0);
+    }
+    list.push(item);
+}
+
+fn skin_of(s: &mut Session, key: SkinKey, make: impl FnOnce() -> Skin) -> Rc<Skin> {
+    let kept = s.ext::<Kept>();
+    if let Some((_, skin)) = kept.skins.iter().find(|(k, _)| *k == key) {
+        return Rc::clone(skin);
+    }
+    let skin = Rc::new(make());
+    keep(&mut kept.skins, (key, Rc::clone(&skin)));
+    skin
+}
+
+fn frame_of(s: &mut Session, spec: FrameSpec) -> Rc<dyn Frame> {
+    let kept = s.ext::<Kept>();
+    if let Some((_, f)) = kept.frames.iter().find(|(k, _)| *k == spec) {
+        return Rc::clone(f);
+    }
+    let f: Rc<dyn Frame> = Rc::new(spec);
+    keep(&mut kept.frames, (spec, Rc::clone(&f)));
+    f
+}
+
+/// Where every anchor of the rig's skin is on its frame (see `Reach`), made once per skin and
+/// frame.
+pub fn reach_of(s: &mut Session, rig: &Rig) -> Rc<Reach> {
+    let kept = s.ext::<Kept>();
+    if let Some((_, _, r)) = kept
+        .reaches
+        .iter()
+        .find(|(sk, f, _)| Rc::ptr_eq(sk, &rig.skin) && Rc::ptr_eq(f, &rig.frame))
+    {
+        return Rc::clone(r);
+    }
+    let r = Rc::new(Reach::of(&rig.skin, &*rig.frame));
+    keep(
+        &mut kept.reaches,
+        (Rc::clone(&rig.skin), Rc::clone(&rig.frame), Rc::clone(&r)),
+    );
+    r
+}
+
 /// The rig of a sculpt of a document in the session.
 pub fn rig_of(s: &mut Session, doc: &str, sculpt: &str, d: &Document) -> Result<Rig, CommandError> {
-    if let Some(r) = Rig::analytic(d) {
-        return Ok(r);
+    if !matches!(d.frame, FrameSpec::Brep(_)) {
+        let skin = skin_of(s, SkinKey::Kind(d.frame.kind(), d.n), || d.skin());
+        return Ok(Rig {
+            frame: frame_of(s, d.frame),
+            skin,
+        });
     }
     let Some(binding) = &d.brep else {
         return Err(CommandError::new(
@@ -136,8 +340,12 @@ pub fn rig_of(s: &mut Session, doc: &str, sculpt: &str, d: &Document) -> Result<
     };
     let hooks = brep_hooks()?;
     let frame = (hooks.frame)(s, doc, sculpt, binding)?;
-    Ok(Rig {
-        frame,
-        skin: Rc::new(binding.skin(d.n)),
-    })
+    let key = SkinKey::Body {
+        uid: binding.uid,
+        n: d.n,
+        points: binding.places.len(),
+        triangles: binding.triangles.len(),
+    };
+    let skin = skin_of(s, key, || binding.skin(d.n));
+    Ok(Rig { frame, skin })
 }

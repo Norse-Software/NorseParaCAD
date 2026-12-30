@@ -88,6 +88,7 @@ fn click(h: &mut Harness<'static, App>, label: &str) {
 fn show_print(h: &mut Harness<'static, App>) {
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     assert!(h.state().shell.show_print);
@@ -193,13 +194,22 @@ fn a_face_clicked_in_the_3d_view_gets_a_coloured_skin() {
     // and the layout of the sidebar come some frames later, and a click aimed at the old place
     // misses the face)
     at_rest(&mut h);
-    // (not under the Print toolbar, which floats over the top of the view and takes the click)
-    let bar = h.state().shell.print.tools.bar.map(|r| r.expand(6.0));
-    let p = [[5.0, 10.0, 30.0], [5.0, 3.0, 30.0], [5.0, 17.0, 30.0]]
-        .into_iter()
+    // (not under the plate strip or the Print toolbar, which float over the top of the view and
+    // take the click: the first point of a grid over the face that is clear of both)
+    let floating: Vec<egui::Rect> = [
+        h.state().shell.print.tools.bar,
+        h.ctx
+            .memory(|m| m.area_rect(egui::Id::new(sf_gui::printplates::STRIP))),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|r| r.expand(6.0))
+    .collect();
+    let p = (1..10)
+        .flat_map(|i| (1..20).map(move |j| [f64::from(i), f64::from(j), 30.0]))
         .map(|q| on_screen(&h, q))
-        .find(|p| bar.is_none_or(|b| !b.contains(*p)))
-        .expect("a point of the top face clear of the toolbar");
+        .find(|p| floating.iter().all(|b| !b.contains(*p)))
+        .expect("a point of the top face clear of the strip and the toolbar");
     press(&mut h, p);
     settle(&mut h, "the face", |a| a.shell.docs[0].face_selected());
     open_window(&mut h);

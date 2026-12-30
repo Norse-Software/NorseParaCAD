@@ -226,7 +226,7 @@ pub fn read(path: &Path, expected: Option<DocKind>) -> Result<Document, IoError>
             }
         }
     }
-    doc.extra = extra;
+    doc.extra = extra.into();
     doc.unknown_members = unknown;
     Ok(doc)
 }

@@ -8,15 +8,46 @@ use eframe::egui;
 use serde_json::{Value, json};
 use sf_core::model::DocKind;
 
+use crate::dialogshell;
 use crate::files::{Picking, Purpose};
 use crate::shell::Shell;
 
 /// The title of the file dialog that adds a part to a cutting sheet.
 pub const CAM_ADD_TITLE: &str = "Add a part to the sheet";
 
+/// The titles of the small file windows (also their window ids).
+pub const NEW_WINDOW: &str = "New";
+pub const REPLACE_TITLE: &str = "Replace the file?";
+pub const CLOSE_TITLE: &str = "Close without saving?";
+pub const TRUST_TITLE: &str = "This file has rules";
+
+/// The purpose line of the New window.
+pub const NEW_PURPOSE: &str = "Choose what kind of document to start.";
+
+/// Why the New window's buttons are grey.
+pub const NO_SESSION: &str = "The program is still starting its session.";
+
+/// The tip keys of the file windows' buttons (for `tests/tips.rs`): Replace and Cancel of the
+/// Replace window, Save, Discard and Cancel of Close without saving, and the two answers to a
+/// file with rules.
+pub const TIP_KEYS: [&str; 7] = [
+    "file:Replace",
+    "file:Keep",
+    "close:Save",
+    "close:Discard",
+    "close:Cancel",
+    "trust:Allow the rules",
+    "trust:Not now",
+];
+
+/// Esc was pressed (and is taken, so it does nothing else this frame).
+fn esc(ctx: &egui::Context) -> bool {
+    ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+}
+
 impl Shell {
     /// Give a command to the session as the person, and remember it if it writes a file.
-    fn send(&mut self, name: &str, args: Value) {
+    pub(crate) fn send(&mut self, name: &str, args: Value) {
         if let Some(l) = &self.live {
             l.command(name, args);
         }
@@ -49,8 +80,13 @@ impl Shell {
             Purpose::Open => None,
             Purpose::SaveAs | Purpose::SaveCopy if kind.is_none() => Some("no document is open"),
             Purpose::SaveAs | Purpose::SaveCopy => None,
+            Purpose::ExportStep if !matches!(kind, Some(DocKind::Part | DocKind::Assembly)) => {
+                Some("it works on a part or an assembly")
+            }
+            Purpose::DrawingPng if kind != Some(DocKind::Drawing) => Some("it works on a drawing"),
             Purpose::Import
-            | Purpose::ExportStep
+            | Purpose::PartStl
+            | Purpose::Part3mf
             | Purpose::ExportPng
             | Purpose::Texture
             | Purpose::ExportFlat
@@ -86,7 +122,7 @@ impl Shell {
             self.status = format!("{}: {why}", purpose.title());
             return;
         }
-        let folder = if purpose == Purpose::ExportReport {
+        let folder = if matches!(purpose, Purpose::ExportReport | Purpose::ExportAnalysis) {
             // the stress report starts by the document (or in a temporary Norse ParaCAD folder)
             Some(self.stress_report_folder())
         } else if let Some(dir) = (purpose == Purpose::ExportPrint)
@@ -110,6 +146,8 @@ impl Shell {
             .unwrap_or_else(|| "Untitled".into());
         let name = if purpose == Purpose::ExportReport {
             format!("{name}-stress-report.txt")
+        } else if purpose == Purpose::ExportAnalysis {
+            self.analysis_report_name(&name)
         } else {
             format!("{name}.{}", purpose.extensions()[0])
         };
@@ -128,10 +166,15 @@ impl Shell {
         } else {
             window
         };
-        let mut picking = Picking::new(purpose, folder, &name, window, area);
+        let view = if self.file_memory.list {
+            crate::filebrowser::View::List
+        } else {
+            crate::filebrowser::View::Grid
+        };
+        let mut picking = Picking::new(purpose, folder, &name, window, area, view);
         if purpose == Purpose::Place && self.active_kind() == Some(DocKind::Cam) {
             // the same dialog as for an assembly, but a cutting sheet does not place components
-            picking.dialog = std::mem::take(&mut picking.dialog).title(CAM_ADD_TITLE);
+            picking.browser.set_title(CAM_ADD_TITLE);
         }
         self.picking = Some(picking);
     }
@@ -209,6 +252,9 @@ impl Shell {
             self.replace_picked(&path);
             return;
         }
+        if purpose == Purpose::Import && self.mesh_file_picked(&path) {
+            return;
+        }
         if purpose == Purpose::Model {
             if self.ops_file_picked(&path) {
                 return;
@@ -252,6 +298,10 @@ impl Shell {
             self.stress_report_picked(&path);
             return;
         }
+        if purpose == Purpose::ExportAnalysis {
+            self.analysis_report_picked(&path);
+            return;
+        }
         if let Some(format) = match purpose {
             Purpose::ExportStl => Some("stl"),
             Purpose::Export3mf => Some("3mf"),
@@ -267,12 +317,17 @@ impl Shell {
         if purpose == Purpose::ExportPrint {
             self.print_plates_export_args(&mut args);
         }
+        // what the export window chose: format, quality, unit
+        self.export_args(purpose, &mut args);
         // the type of drawing or sheet picks the DXF command
         let name = if purpose == Purpose::ExportDxf && self.active_kind() == Some(DocKind::Cam) {
             "cam.export_dxf"
         } else if purpose == Purpose::Place && self.active_kind() == Some(DocKind::Cam) {
             // a part for a cutting sheet
             "cam.add_part"
+        } else if purpose == Purpose::ExportStep && self.active_kind() == Some(DocKind::Assembly) {
+            // an assembly as a STEP product structure
+            "assembly.export_step"
         } else {
             name
         };
@@ -281,106 +336,139 @@ impl Shell {
         self.status = format!("{}...", purpose.title());
     }
 
-    /// The file dialog, while one is open.
+    /// The file dialog, while one is open. Where it stood and its view are remembered for the
+    /// next one (and the next run, in `files.json` beside the settings).
     pub fn files_ui(&mut self, ctx: &egui::Context) {
         let Some(p) = self.picking.as_mut() else {
             return;
         };
-        let focus_before = ctx.memory(|m| m.focused());
-        p.dialog.update(ctx);
-        // A text box the dialog just put the cursor in by itself (the path bar, when it opens)
-        // has its text selected, so that what is typed replaces the folder that stands there.
-        let focus_now = ctx.memory(|m| m.focused());
-        if let Some(id) = focus_now.filter(|id| Some(*id) != focus_before)
-            && !ctx.input(|i| i.pointer.any_pressed())
-            && let Some(mut state) = egui::TextEdit::load_state(ctx, id)
-            && let Some(r) = state.cursor.char_range()
-            && r.primary == r.secondary
-            && r.primary.index.0 > 0
-        {
-            state
-                .cursor
-                .set_char_range(Some(egui::text::CCursorRange::two(
-                    egui::text::CCursor::new(0),
-                    r.primary,
-                )));
-            state.store(ctx, id);
+        let outcome = p.browser.show(ctx);
+        if outcome == crate::filebrowser::Outcome::Open {
+            return;
         }
         let purpose = p.purpose;
-        if let Some(path) = p.dialog.take_picked() {
-            self.picking = None;
-            self.file_picked(purpose, path);
-        } else if matches!(p.dialog.state(), egui_file_dialog::DialogState::Cancelled) {
-            self.picking = None;
+        // the person said Replace in the dialog: the session is not to ask again
+        let replace = p
+            .browser
+            .replace_confirmed()
+            .map(std::path::Path::to_path_buf);
+        let memory = crate::filebrowser::Memory {
+            folder: Some(p.browser.dir().to_path_buf()),
+            list: p.browser.view() == crate::filebrowser::View::List,
+        };
+        self.picking = None;
+        if memory != self.file_memory {
+            if let Some(s) = &self.settings_path {
+                memory.save(&s.with_file_name(crate::filebrowser::MEMORY_FILE));
+            }
+            self.file_memory = memory;
+        }
+        match outcome {
+            crate::filebrowser::Outcome::Chosen(path) => {
+                self.replace_confirmed = replace.filter(|r| *r == path);
+                self.file_picked(purpose, path);
+            }
+            _ => self.last_folder = self.file_memory.folder.clone(),
         }
     }
 
-    /// What kind of document to make.
+    /// What kind of document to make: the four kinds as buttons in the dialog shell (the title
+    /// with its purpose and the close cross, "Esc cancels" in the footer).
     pub fn new_ui(&mut self, ctx: &egui::Context) {
         if !self.new_open {
             return;
         }
-        let mut open = true;
-        self.centred(egui::Window::new("New"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                for (kind, label) in [
-                    (DocKind::Part, "Part"),
-                    (DocKind::Assembly, "Assembly"),
-                    (DocKind::Drawing, "Drawing"),
-                    (DocKind::Cam, "Cutting sheet"),
+        let head = dialogshell::Head::new("New")
+            .purpose(Some(NEW_PURPOSE))
+            .closable();
+        let can = self.live.is_some();
+        let why = (!can).then_some(NO_SESSION);
+        let mut make: Option<DocKind> = None;
+        let shown = dialogshell::show(
+            ctx,
+            egui::Id::new(NEW_WINDOW),
+            self.centred(egui::Window::new("New")).resizable(false),
+            &head,
+            |ui| {
+                for (kind, label, key) in [
+                    (DocKind::Part, "Part", "home:Part"),
+                    (DocKind::Assembly, "Assembly", "home:Assembly"),
+                    (DocKind::Drawing, "Drawing", "home:Drawing"),
+                    (DocKind::Cam, "Cutting sheet", "home:CAM Sheet"),
                 ] {
-                    let b = ui.add_enabled(
-                        self.live.is_some(),
-                        egui::Button::new(label).min_size(egui::vec2(180.0, 26.0)),
+                    let row = egui::vec2(
+                        ui.available_width().max(180.0),
+                        ui.spacing().interact_size.y,
                     );
+                    let b = ui.add_enabled(can, egui::Button::new(label).min_size(row));
+                    let name = format!("New {}", label.to_lowercase());
                     b.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::WidgetType::Button,
-                            self.live.is_some(),
-                            format!("New {}", label.to_lowercase()),
-                        )
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, can, &name)
                     });
-                    if b.clicked() {
-                        self.new_document(kind);
+                    if crate::tips::on(b, key, label, why).clicked() {
+                        make = Some(kind);
                     }
                 }
-            });
-        if !open {
+                dialogshell::footer(ui, Some(dialogshell::ESC_HINT), |_| {});
+            },
+        );
+        if let Some(kind) = make {
+            self.new_document(kind);
+        }
+        if shown.closed {
             self.new_open = false;
         }
     }
 
-    /// Replace a file that is there?
+    /// Replace a file that is there? Replace is the primary; Cancel and Esc keep the file.
     pub fn replace_ui(&mut self, ctx: &egui::Context) {
         let Some((name, args)) = self.replace.clone() else {
             return;
         };
         let file = args["path"].as_str().unwrap_or("").to_owned();
-        self.centred(egui::Window::new("Replace the file?"))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+        let head = dialogshell::Head::new(REPLACE_TITLE);
+        let mut answer = None;
+        dialogshell::show(
+            ctx,
+            egui::Id::new(REPLACE_TITLE),
+            self.centred(egui::Window::new(REPLACE_TITLE))
+                .resizable(false),
+            &head,
+            |ui| {
                 ui.label(format!("{file} is there already."));
-                ui.horizontal(|ui| {
-                    if ui.button("Replace").clicked() {
-                        let mut a = args.clone();
-                        a["overwrite"] = json!(true);
-                        self.file_cmd = None;
-                        self.send(&name, a);
-                        self.replace = None;
+                dialogshell::footer(ui, Some(dialogshell::ESC_HINT), |ui| {
+                    let r = dialogshell::primary_button(ui, "Replace", true);
+                    if crate::tips::on(r, TIP_KEYS[0], "Replace", None).clicked() {
+                        answer = Some(true);
                     }
-                    if ui.button("Cancel").clicked() {
-                        self.replace = None;
-                        self.file_cmd = None;
+                    let c = dialogshell::secondary_button(ui, "Cancel", true);
+                    if crate::tips::on(c, TIP_KEYS[1], "Cancel", None).clicked() {
+                        answer = Some(false);
                     }
                 });
-            });
+            },
+        );
+        if answer.is_none() && esc(ctx) {
+            answer = Some(false);
+        }
+        match answer {
+            Some(true) => {
+                let mut a = args;
+                a["overwrite"] = json!(true);
+                self.file_cmd = None;
+                self.send(&name, a);
+                self.replace = None;
+            }
+            Some(false) => {
+                self.replace = None;
+                self.file_cmd = None;
+            }
+            None => {}
+        }
     }
 
-    /// A document with changes that are not saved is being closed.
+    /// A document with changes that are not saved is being closed: Save (the primary), Discard,
+    /// Cancel; Esc cancels.
     pub fn confirm_close_ui(&mut self, ctx: &egui::Context) {
         let Some(id) = self.confirm_close.clone() else {
             return;
@@ -390,67 +478,86 @@ impl Shell {
             .iter()
             .find(|d| d.id.as_deref() == Some(id.as_str()))
             .map_or_else(|| id.clone(), |d| d.title.clone());
-        self.centred(egui::Window::new("Close without saving?"))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+        let head = dialogshell::Head::new(CLOSE_TITLE);
+        let (mut save, mut discard, mut cancel) = (false, false, false);
+        dialogshell::show(
+            ctx,
+            egui::Id::new(CLOSE_TITLE),
+            self.centred(egui::Window::new(CLOSE_TITLE))
+                .resizable(false),
+            &head,
+            |ui| {
                 ui.label(format!("{title} has changes that are not saved."));
-                ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
-                        if let Some(i) = self
-                            .docs
-                            .iter()
-                            .position(|d| d.id.as_deref() == Some(id.as_str()))
-                        {
-                            self.show_document(i);
-                            self.save_active();
-                        }
-                        self.confirm_close = None;
-                    }
-                    if ui.button("Discard").clicked() {
-                        if let Some(i) = self
-                            .docs
-                            .iter()
-                            .position(|d| d.id.as_deref() == Some(id.as_str()))
-                        {
-                            self.close_document(i, true);
-                        }
-                        self.confirm_close = None;
-                    }
-                    if ui.button("Cancel").clicked() {
-                        self.confirm_close = None;
-                    }
+                dialogshell::footer(ui, Some(dialogshell::ESC_HINT), |ui| {
+                    let b = dialogshell::primary_button(ui, "Save", true);
+                    save = crate::tips::on(b, TIP_KEYS[2], "Save", None).clicked();
+                    let b = dialogshell::secondary_button(ui, "Discard", true);
+                    discard = crate::tips::on(b, TIP_KEYS[3], "Discard", None).clicked();
+                    let b = dialogshell::secondary_button(ui, "Cancel", true);
+                    cancel = crate::tips::on(b, TIP_KEYS[4], "Cancel", None).clicked();
                 });
-            });
+            },
+        );
+        if !(save || discard) && esc(ctx) {
+            cancel = true;
+        }
+        let at = self
+            .docs
+            .iter()
+            .position(|d| d.id.as_deref() == Some(id.as_str()));
+        if save {
+            if let Some(i) = at {
+                self.show_document(i);
+                self.save_active();
+            }
+            self.confirm_close = None;
+        } else if discard {
+            if let Some(i) = at {
+                self.close_document(i, true);
+            }
+            self.confirm_close = None;
+        } else if cancel {
+            self.confirm_close = None;
+        }
     }
 
-    /// The rules of a file the person opened wait for them.
+    /// The rules of a file the person opened wait for them: Allow the rules (the primary) or
+    /// Not now.
     pub fn trust_ui(&mut self, ctx: &egui::Context) {
         let Some(doc) = self.trust.clone() else {
             return;
         };
-        egui::Window::new("This file has rules")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 60.0))
-            .show(ctx, |ui| {
+        let head = dialogshell::Head::new(TRUST_TITLE);
+        let (mut allow, mut later) = (false, false);
+        dialogshell::show(
+            ctx,
+            egui::Id::new(TRUST_TITLE),
+            egui::Window::new(TRUST_TITLE)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 60.0)),
+            &head,
+            |ui| {
                 ui.label("Its rules are small programs. They do not run until you allow them.");
-                ui.horizontal(|ui| {
-                    if ui.button("Allow the rules").clicked()
-                        && let Some(l) = &self.live
-                    {
-                        l.allow_scripts(&doc, false);
-                    }
-                    if ui.button("Not now").clicked() {
-                        self.trust = None;
-                    }
+                dialogshell::footer(ui, None, |ui| {
+                    let b = dialogshell::primary_button(ui, "Allow the rules", true);
+                    allow = crate::tips::on(b, TIP_KEYS[5], "Allow the rules", None).clicked();
+                    let b = dialogshell::secondary_button(ui, "Not now", true);
+                    later = crate::tips::on(b, TIP_KEYS[6], "Not now", None).clicked();
                 });
-            });
+            },
+        );
+        if allow && let Some(l) = &self.live {
+            l.allow_scripts(&doc, false);
+        }
+        if later {
+            self.trust = None;
+        }
     }
 
     /// The windows above, in one call.
     pub fn document_windows(&mut self, ctx: &egui::Context) {
         self.files_ui(ctx);
+        self.export_ui(ctx);
         self.new_ui(ctx);
         self.replace_ui(ctx);
         self.confirm_close_ui(ctx);

@@ -23,7 +23,7 @@ use sf_gui::shell::Shell;
 use sf_mcp::gate::WriteLevel;
 
 mod print_side;
-use print_side::reach;
+use print_side::{reach, reach_label};
 
 static N: AtomicUsize = AtomicUsize::new(0);
 
@@ -109,6 +109,7 @@ fn click(h: &mut Harness<'static, App>, label: &str) {
 fn show_print(h: &mut Harness<'static, App>) {
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     h.state_mut().shell.settings_open = false;
@@ -222,7 +223,7 @@ fn free(h: &Harness<'static, App>, p: egui::Pos2) -> bool {
     rect.shrink(2.0).contains(p)
         && h.ctx
             .layer_id_at(p)
-            .is_none_or(|l| l.order == egui::Order::Background)
+            .is_none_or(|l| l == egui::LayerId::background())
 }
 
 /// A place on the screen with no window over it where the first thing under the pointer (a
@@ -296,9 +297,8 @@ fn a_comb_and_a_tree_go_where_the_wing_is_clicked_and_stop_the_gap_under_it() {
     click(&mut h, "Support Comb");
     assert_eq!(h.state().shell.print.support.tool.as_deref(), Some("comb"));
     // the direction of the lamellae, dragged in the window (1 degree a point)
-    let r = h
-        .get_by_role_and_label(Role::SpinButton, "Fin angle")
-        .rect();
+    // (scrolled into view first: the sidebar's rows are a little taller than they were)
+    let r = reach(&mut h, Role::SpinButton, "Fin angle").rect();
     drag_px(&mut h, r.center(), r.center() + egui::vec2(30.0, 0.0));
     let angle = h.state().shell.print.support.fin_angle;
     assert!(angle > 20.0, "{angle}");
@@ -375,7 +375,8 @@ fn the_tunnel_blocks_removal_is_chosen_in_the_window() {
     wait_list(&mut h, before, 1);
     let line = sf_gui::printsupport::support_line(&listed(&h)[0]);
     assert!(line.contains("Tunnel Block"), "{line}");
-    h.get_by_label(&line).click();
+    // (the list of supports is in the sidebar, which scrolls)
+    reach_label(&mut h, &line).click();
     h.run_steps(3);
     let before = answers(&h);
     choose(&mut h, "Removal of support 1", "Crushable");

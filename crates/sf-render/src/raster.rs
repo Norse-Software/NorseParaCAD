@@ -41,6 +41,10 @@ pub struct Options {
     pub background: [u8; 3],
     /// Darken the background towards the bottom a little.
     pub gradient: bool,
+    /// The colour at the bottom of the picture, to which the background runs (the window's
+    /// ground goes from its top colour to its bottom one). `None` keeps the small darkening of
+    /// `gradient`; `gradient: false` keeps the flat background whatever this says.
+    pub background_bottom: Option<[u8; 3]>,
     /// Draw this many times larger in each direction and average down: 1 turns it off.
     pub supersample: u32,
     /// How many pixels of the finished image one pixel of a number's glyph takes.
@@ -54,6 +58,7 @@ impl Default for Options {
             height: 600,
             background: [238, 240, 244],
             gradient: true,
+            background_bottom: None,
             supersample: 2,
             label_scale: 2,
         }
@@ -369,12 +374,21 @@ pub fn render(scene: &Scene, camera: &Camera, options: &Options) -> Result<Image
     };
     for y in 0..sh {
         let t = y as f64 / (sh.max(2) - 1) as f64;
-        let k = if options.gradient {
-            1.0 - 0.14 * t
-        } else {
-            1.0
+        let c = match options.background_bottom.filter(|_| options.gradient) {
+            Some(bottom) => {
+                let mix =
+                    |a: u8, b: u8| (f64::from(a) + (f64::from(b) - f64::from(a)) * t).round() as u8;
+                [0, 1, 2].map(|i| mix(options.background[i], bottom[i]))
+            }
+            None => {
+                let k = if options.gradient {
+                    1.0 - 0.14 * t
+                } else {
+                    1.0
+                };
+                options.background.map(|v| (f64::from(v) * k).round() as u8)
+            }
         };
-        let c = options.background.map(|v| (f64::from(v) * k).round() as u8);
         frame.colour.extend(std::iter::repeat_n(c, sw));
     }
 

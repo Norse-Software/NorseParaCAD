@@ -66,8 +66,13 @@ impl AssemblyReport {
 pub struct OccurrenceState {
     pub id: i64,
     pub error: String,
+    /// What in the variant it is placed as needs a look: a feature that did not build, or that is
+    /// built on one the variant turns off.
+    pub notes: Vec<String>,
     /// The component's body in its own coordinates.
     pub shape: Option<Shape>,
+    /// The work planes, axes and points of its part, in the same coordinates.
+    pub work: Option<std::rc::Rc<crate::datum::WorkSet>>,
 }
 
 /// What a rebuild made. The assembly it was given has its placements, and the frames and
@@ -272,13 +277,24 @@ pub fn rebuild(
         // a flexible copy of a sub-assembly stands in a pose of its own
         let values = crate::subasm::joint_values(o);
         let variant = crate::variants::variant_of(o);
-        match library.shape_posed(&path, depth, &values, variant.as_deref()) {
+        // an adaptive part stands at the sizes the assembly found for it
+        let adapted = crate::adaptive::values_of(o);
+        let shape = if adapted.is_empty() {
+            library.shape_posed(&path, depth, &values, variant.as_deref())
+        } else {
+            library.shape_adapted(&path, variant.as_deref(), &adapted)
+        };
+        match shape {
             Ok(shape) => state.shape = shape,
             Err(ComponentError(text)) => {
                 state.error = text.clone();
                 report.errors.push(format!("{label}: {text}"));
             }
         }
+        if variant.is_some() {
+            state.notes = library.take_notes();
+        }
+        state.work = library.work_geometry(&path, variant.as_deref(), &adapted);
         states.push(state);
     }
     let index_of = |states: &[OccurrenceState], id: i64| states.iter().position(|s| s.id == id);
@@ -288,13 +304,25 @@ pub fn rebuild(
     for o in asm.occurrences.iter().filter(|o| !o.suppressed) {
         if crate::subasm::flexible(o)
             && let Some(p) = component_path(o, base)
-            && let Some(c) = crate::flex::FlexCopy::read(&p, &crate::subasm::joint_values(o))
+            && let Some(c) = crate::flex::FlexCopy::read(
+                &p,
+                crate::variants::variant_of(o),
+                &crate::subasm::joint_values(o),
+            )
         {
             copies.insert(o.id, c);
         }
     }
     let mut posed_now: HashMap<i64, Option<(Assembly, Rebuild)>> = HashMap::new();
     let mut inner_sides: Vec<crate::flex::InnerSide> = Vec::new();
+    // the adaptive parts, whose sizes the constraints may set
+    let adapt_copies: HashMap<i64, crate::adaptive::AdaptCopy> = asm
+        .occurrences
+        .iter()
+        .filter(|o| !o.suppressed && crate::adaptive::adaptive(o))
+        .filter_map(|o| Some((o.id, crate::adaptive::AdaptCopy::read(o, base)?)))
+        .collect();
+    let mut adapt_sides: Vec<crate::adaptive::AdaptSide> = Vec::new();
 
     // the constraints: find each one's geometry on the body as it is now
     let mut constraint_errors: HashMap<i64, String> = HashMap::new();
@@ -304,6 +332,7 @@ pub fn rebuild(
             continue;
         }
         let mut pending: Vec<(usize, i64, [bool; 3], Attachment)> = Vec::new();
+        let mut adapt_pending: Vec<(usize, i64, [bool; 3], Attachment)> = Vec::new();
         let id = asm.constraints[ci].id;
         let name = asm.constraints[ci].name.clone();
         let kind = asm.constraints[ci].kind.clone();
@@ -315,6 +344,24 @@ pub fn rebuild(
             } else {
                 asm.constraints[ci].b.occurrence
             };
+            // held by the assembly's own origin: it stands where it stands
+            let att = if side == 0 {
+                &mut asm.constraints[ci].a
+            } else {
+                &mut asm.constraints[ci].b
+            };
+            if crate::datum::on_assembly(att) {
+                match crate::datum::lookup(att, None, None) {
+                    Ok(f) => frames.push(Some(f)),
+                    Err(e) => {
+                        report.errors.push(format!("{name}: {e}"));
+                        constraint_errors.insert(id, e);
+                        broken = true;
+                        break;
+                    }
+                }
+                continue;
+            }
             let occurrence = asm.occurrences.iter().find(|o| o.id == occ_id);
             let flips = occurrence.map_or([false; 3], |o| o.reflect());
             let Some(occurrence) = occurrence.filter(|o| !o.suppressed) else {
@@ -335,6 +382,24 @@ pub fn rebuild(
             } else {
                 &mut asm.constraints[ci].b
             };
+            // a plane, an axis or a point of the component that is not on its body
+            if crate::datum::name_of(attachment).is_some() {
+                let work = index_of(&states, occ_id).and_then(|i| states[i].work.as_ref());
+                match crate::datum::lookup(attachment, Some(occurrence), work) {
+                    Ok(mut f) => {
+                        f.origin = flipped(f.origin, flips);
+                        f.direction = flipped(f.direction, flips);
+                        frames.push(Some(f));
+                    }
+                    Err(e) => {
+                        report.errors.push(format!("{name}: {e}"));
+                        constraint_errors.insert(id, e);
+                        broken = true;
+                        break;
+                    }
+                }
+                continue;
+            }
             // found on the part as it is drawn in its file; a mirrored copy stands flipped. The
             // edge a path or a cam follows is a curve, made again from the edge.
             let (frame, kept) = if side == 0 && crate::path_cam::follows(&kind) {
@@ -367,6 +432,10 @@ pub fn rebuild(
             if kept && !report.stale.contains(&name) {
                 report.stale.push(name.clone());
             }
+            if adapt_copies.contains_key(&occ_id) && !(side == 0 && crate::path_cam::follows(&kind))
+            {
+                adapt_pending.push((side, occ_id, flips, attachment.clone()));
+            }
             frames.push(frame.map(|mut f| {
                 f.origin = flipped(f.origin, flips);
                 f.direction = flipped(f.direction, flips);
@@ -398,11 +467,19 @@ pub fn rebuild(
         let flips_of = |occ: i64| asm.occurrence(occ).map_or([false; 3], |o| o.reflect());
         let flips = [flips_of(c.a.occurrence), flips_of(c.b.occurrence)];
         let decorated = crate::kinds_more::decorate(c, &mut fa, &mut fb, flips, &mut |att| {
+            if crate::datum::on_assembly(att) {
+                return Some((crate::datum::lookup(att, None, None).ok()?, [false; 3]));
+            }
             let o = asm
                 .occurrences
                 .iter()
                 .find(|o| o.id == att.occurrence && !o.suppressed)?;
-            let shape = index_of(&states, o.id).and_then(|i| states[i].shape.clone())?;
+            let state = &states[index_of(&states, o.id)?];
+            if crate::datum::name_of(att).is_some() {
+                let f = crate::datum::lookup(att, Some(o), state.work.as_ref()).ok()?;
+                return Some((f, o.reflect()));
+            }
+            let shape = state.shape.clone()?;
             Some((frame_lookup(att, &shape).0?, o.reflect()))
         });
         match decorated {
@@ -428,6 +505,15 @@ pub fn rebuild(
             constraint_errors.insert(id, e);
             continue;
         }
+        for (side, copy, flips, attachment) in adapt_pending {
+            adapt_sides.push(crate::adaptive::AdaptSide {
+                resolved: resolved.len(),
+                side,
+                copy,
+                flips,
+                attachment,
+            });
+        }
         for (side, copy, flips, inner) in pending {
             inner_sides.push(crate::flex::InnerSide {
                 resolved: resolved.len(),
@@ -437,6 +523,8 @@ pub fn rebuild(
                 inner,
             });
         }
+        // an insert whose way round was read from the material (`crate::seat`)
+        let (offset, flip) = crate::seat::solved_as(c, offset);
         resolved.push(ResolvedConstraint {
             id,
             kind: c.kind.clone(),
@@ -445,7 +533,7 @@ pub fn rebuild(
             frame_a: fa,
             frame_b: fb,
             offset,
-            flip: c.flip,
+            flip,
         });
     }
 
@@ -464,6 +552,8 @@ pub fn rebuild(
         .filter(|&&i| has_shape(asm.occurrences[i].id))
         .map(|&i| (asm.occurrences[i].id, asm.occurrences[i].placement.clone()))
         .collect();
+    // the assembly's own origin, which constraints may hold to and nothing moves
+    placements.insert(crate::datum::ASSEMBLY, Placement::default());
     // the copies of a pattern stand where the pattern puts them, not where a solver would
     let driven = crate::pattern::copy_ids(asm);
     let free: Vec<i64> = active
@@ -487,13 +577,32 @@ pub fn rebuild(
             depth,
         );
         for (id, values) in found {
-            let path = copies[&id].path.clone();
+            let copy = &copies[&id];
             if let Some(o) = asm.occurrences.iter_mut().find(|o| o.id == id) {
                 o.extra
                     .insert("joint_values".into(), Value::Object(values.clone()));
             }
             if let Some(k) = index_of(&states, id) {
-                states[k].shape = crate::flex::body_at(library, &path, &values, depth);
+                states[k].shape = crate::flex::body_at(library, copy, &values, depth);
+            }
+        }
+    }
+    // the constraints on adaptive parts set the parts' sizes when moving them is not enough
+    if !adapt_sides.is_empty() {
+        let found = crate::adaptive::solve_sizes(
+            library,
+            &adapt_copies,
+            &adapt_sides,
+            &mut resolved,
+            &placements,
+            &free,
+        );
+        for (id, a) in found {
+            if let Some(o) = asm.occurrences.iter_mut().find(|o| o.id == id) {
+                crate::adaptive::keep_values(o, &a.values);
+            }
+            if let Some(k) = index_of(&states, id) {
+                states[k].shape = a.shape;
             }
         }
     }

@@ -56,6 +56,9 @@ fn main() -> eframe::Result {
             "{} {}\n\nusage: {} [FILE]\n       {} --version | --selftest | --help\n       {} update check|install ...\n\n\
              FILE            open this document on start\n\
              --version, -V   print the version and leave\n\
+             --mcp-stdio     for an AI program: speak MCP on standard input and output with\n\
+             \x20                the window that is open (the Agent settings show the text to paste)\n\
+             --no-agent      do not open the way in for an AI program\n\
              --selftest      check that the program works on this computer, and leave\n\
              --help, -h      print this text and leave\n\
              update          check for a newer version, or install it (see 'update' below)\n\n{}",
@@ -76,6 +79,20 @@ fn main() -> eframe::Result {
         eprint!("{}", r.err);
         std::process::exit(r.code);
     }
+    // --mcp-stdio: the way an AI program (Claude, Antigravity, ...) reaches the window that is
+    // already open: it starts this and speaks MCP on its standard input and output
+    if flag("--mcp-stdio") {
+        let dir = value("--run-dir").map_or_else(sf_mcp::local::default_dir, PathBuf::from);
+        match sf_mcp::local::attach_blocking(&dir) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("{}: {e}", sf_core::names::BINARY);
+                std::process::exit(1);
+            }
+        }
+    }
+    // a link made for an AI program follows this AppImage if it has a new name
+    sf_gui::agentlink::refresh_if_present();
     // --selftest: look at itself with no window, say what was found, and leave
     if flag("--selftest") {
         let (text, ok) = sf_gui::selftest::report(&sf_gui::selftest::run());
@@ -83,9 +100,11 @@ fn main() -> eframe::Result {
         std::process::exit(sf_gui::selftest::exit_code(ok));
     }
     // --examples: the old programs's two example documents and a tree of a thousand nodes, to look
-    // at (nothing is made with them); --live: a plate and a way in for an agent over a socket;
+    // at (nothing is made with them); --live: an empty part (--plate: with a plate in it, for the
+    // probe scripts) and a way in for an agent over a socket;
     // otherwise: a session with an empty part, which the buttons work on
     let live = flag("--live");
+    let plate = flag("--plate");
     let examples = flag("--examples");
     // the program opens on the Home tab with nothing open; a scripted run or the example set starts
     // in the view with an empty part, and a file named on the command line is opened
@@ -115,7 +134,9 @@ fn main() -> eframe::Result {
             Some("destructive" | "ask-destructive") => sf_mcp::gate::WriteLevel::AskDestructive,
             _ => sf_mcp::gate::WriteLevel::AskAlways,
         };
-        let socket = (live || flag("--agent"))
+        // the way in for an agent is open unless `--no-agent` says otherwise: the key and the socket
+        // are the person's own (mode 0600) and every change still asks, as the agent panel says
+        let socket = (live || flag("--agent") || !flag("--no-agent"))
             .then(|| value("--run-dir").map_or_else(sf_mcp::local::default_dir, PathBuf::from));
         // a folder the socket cannot be made in (a path too long for a socket, no right to make
         // it) is said in words with exit code 2, before anything starts; it used to panic
@@ -135,11 +156,16 @@ fn main() -> eframe::Result {
         shell.live = Some(if blank {
             sf_gui::live::Live::start_blank(project, socket, level)
         } else {
-            sf_gui::live::Live::start(project, socket, level, live)
+            sf_gui::live::Live::start(project, socket, level, plate)
         });
         if live {
             shell.docs = vec![{
-                let mut d = docs::Doc::new("Plate.pdat", docs::Kind::Part, vec![], vec![]);
+                let mut d = docs::Doc::new(
+                    if plate { "Plate.pdat" } else { "Part1.sforge" },
+                    docs::Kind::Part,
+                    vec![],
+                    vec![],
+                );
                 d.session = true;
                 d
             }];
@@ -147,8 +173,17 @@ fn main() -> eframe::Result {
     }
     // what was set last time, unless asked to start fresh
     if !flag("--no-settings") {
+        // the units new documents start with
+        sf_gui::measureui::load_default_units();
         let path = value("--settings").map_or_else(sf_gui::settings::default_path, PathBuf::from);
         shell.apply_settings(&sf_gui::settings::Settings::load(&path));
+        // where the file dialog stood last time, and its view
+        shell.file_memory = sf_gui::filebrowser::Memory::load(
+            &path.with_file_name(sf_gui::filebrowser::MEMORY_FILE),
+        );
+        if shell.last_folder.is_none() {
+            shell.last_folder = shell.file_memory.folder.clone().filter(|f| f.is_dir());
+        }
         // autosave's copies, and those of a run that stopped without cleaning up (the settings
         // folder; a run that starts fresh keeps none)
         let autosave = path.with_file_name(sf_gui::autosave::SETTINGS_FILE);

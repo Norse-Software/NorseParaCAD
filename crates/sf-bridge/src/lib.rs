@@ -33,6 +33,7 @@ pub const PALETTE: [[u8; 3]; 6] = [
 mod drawing;
 pub use drawing::*;
 pub mod component_skins;
+pub mod meshes;
 pub mod render_real;
 pub mod sculpt;
 pub mod surfaces;
@@ -75,6 +76,9 @@ pub struct FeatureRow {
     pub outline: Option<serde_json::Value>,
     /// The template insertion this feature came with: the tree lists those features together.
     pub group: Option<String>,
+    /// What the rebuild noted about it although it built: a reference that was guessed or
+    /// partly lost (`sf_part::problems::notes_of`).
+    pub notes: Vec<sf_part::problems::Note>,
 }
 
 /// A component of an assembly.
@@ -94,6 +98,8 @@ pub struct Component {
     pub pattern: Option<String>,
     /// A mirror image of another component (it is the same file placed with a flip).
     pub mirrored: bool,
+    /// The work planes, axes and points of its part, by name: what a constraint can hold.
+    pub work: Vec<String>,
 }
 
 /// What a constraint holds on one side.
@@ -122,6 +128,9 @@ pub struct AssemblyConstraint {
     /// What it does, in a sentence.
     pub does: String,
     pub error: Option<String>,
+    /// What it holds as `assembly.set_constraint` takes it (`a`, `b`, `offset`, `flip`, and `mid`,
+    /// `least`, `most` when it has them): where a window that changes it starts.
+    pub picks: serde_json::Value,
 }
 
 /// A pattern of an assembly: a component repeated in a grid or round an axis.
@@ -182,6 +191,22 @@ pub struct AssemblyInfo {
     pub report: AssemblyReport,
     pub patterns: Vec<AssemblyPattern>,
     pub joints: Vec<AssemblyJoint>,
+    /// The bolted connections, each with whether it still fits.
+    pub bolted: Vec<BoltedConnection>,
+}
+
+/// A bolted connection of an assembly, as `assembly.info` tells of it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BoltedConnection {
+    pub id: i64,
+    pub name: String,
+    /// `ok`, `too_short`, `longer_than_needed`, `broken` ...
+    pub state: String,
+    /// The state in a sentence.
+    pub says: String,
+    /// The bolt there is ("ISO 4017 M6x35"), and the one it should be.
+    pub title: String,
+    pub should_be: String,
 }
 
 fn text_list(v: &serde_json::Value) -> Vec<String> {
@@ -218,6 +243,10 @@ pub fn assembly_info_from(r: &serde_json::Value) -> Option<AssemblyInfo> {
             error: o["error"].as_str().map(str::to_owned),
             pattern: o["pattern"].as_str().map(str::to_owned),
             mirrored: o["mirrored"].as_bool().unwrap_or(false),
+            work: ["planes", "axes", "points"]
+                .iter()
+                .flat_map(|k| text_list(&o["work_geometry"][k]))
+                .collect(),
         })
         .collect();
     let constraints = r
@@ -238,6 +267,7 @@ pub fn assembly_info_from(r: &serde_json::Value) -> Option<AssemblyInfo> {
             suppressed: c["suppressed"].as_bool().unwrap_or(false),
             does: c["does"].as_str().unwrap_or("").to_owned(),
             error: c["error"].as_str().map(str::to_owned),
+            picks: c["picks"].clone(),
         })
         .collect();
     let rep = r.get("report")?;
@@ -279,9 +309,26 @@ pub fn assembly_info_from(r: &serde_json::Value) -> Option<AssemblyInfo> {
                 .collect()
         })
         .unwrap_or_default();
+    let bolted = r["bolted"]
+        .as_array()
+        .map(|l| {
+            let t = |v: &serde_json::Value| v.as_str().unwrap_or("").to_owned();
+            l.iter()
+                .map(|c| BoltedConnection {
+                    id: c["id"].as_i64().unwrap_or(0),
+                    name: t(&c["name"]),
+                    state: t(&c["state"]),
+                    says: t(&c["says"]),
+                    title: t(&c["title"]),
+                    should_be: t(&c["should_be"]),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     Some(AssemblyInfo {
         patterns,
         joints,
+        bolted,
         components,
         constraints,
         report: AssemblyReport {
@@ -415,12 +462,25 @@ pub fn scene_of(session: &mut Session, doc: &str) -> Scene {
     let mut features = Vec::new();
     let mut rollback = None;
     let (mut material, mut density, mut appearance) = (String::new(), 0.0, String::new());
+    // the reference meshes of a part: they are drawn after its solids
+    let mut meshes = Vec::new();
     let shapes = match kind {
         DocKind::Part => match sf_part::commands::rebuilt(session, Some(doc)) {
             Ok((_, built)) => {
+                meshes.clone_from(&built.meshes);
                 if let Ok((_, e)) = session.entry(Some(doc)) {
                     let model = &e.doc.model;
                     let all = sf_part::commands::features(model);
+                    let names: Vec<(i64, &str)> = all
+                        .iter()
+                        .map(|f| {
+                            (
+                                sf_part::commands::feature_id(f),
+                                f["name"].as_str().unwrap_or(""),
+                            )
+                        })
+                        .collect();
+                    let notes = sf_part::problems::notes_of(&built.log, &names);
                     for f in all {
                         let id = sf_part::commands::feature_id(f);
                         features.push(FeatureRow {
@@ -470,12 +530,50 @@ pub fn scene_of(session: &mut Session, doc: &str) -> Scene {
                                         f["name"].as_str().unwrap_or(""),
                                         &built.planes,
                                     )
+                                })
+                                .or_else(|| {
+                                    // a thread that is only noted: the cosmetic threads its build
+                                    // report holds, drawn as thin lines over the face
+                                    built
+                                        .reports
+                                        .iter()
+                                        .find(|(i, r)| {
+                                            *i == id
+                                                && r.get(sf_part::cosmetic::REPORT_KEY).is_some()
+                                        })
+                                        .map(|(_, r)| {
+                                            serde_json::json!({
+                                                sf_part::cosmetic::REPORT_KEY:
+                                                    r[sf_part::cosmetic::REPORT_KEY].clone()
+                                            })
+                                        })
+                                })
+                                .or_else(|| {
+                                    // a reference mesh: its measures, for the window to show
+                                    built
+                                        .meshes
+                                        .iter()
+                                        .find(|m| m.feature == id)
+                                        .map(|m| serde_json::json!({"mesh": m.summary()}))
+                                })
+                                .map(|mut o| {
+                                    // a plane the program made for its own construction is not
+                                    // drawn until the person turns its eye on
+                                    if f["internal"] == serde_json::json!(true) {
+                                        o["internal"] = serde_json::json!(true);
+                                    }
+                                    o
                                 }),
                             error: built
                                 .errors
                                 .iter()
                                 .find(|(i, _)| *i == id)
                                 .map(|(_, m)| m.clone()),
+                            notes: notes
+                                .iter()
+                                .filter(|(i, _)| *i == id)
+                                .map(|(_, n)| n.clone())
+                                .collect(),
                         });
                     }
                     rollback = model["rollback"].as_u64().map(|n| n as usize);
@@ -544,6 +642,7 @@ pub fn scene_of(session: &mut Session, doc: &str) -> Scene {
             }
             if kind == DocKind::Part {
                 surfaces::apply(session, doc, &mut bodies);
+                bodies.extend(meshes::bodies(&meshes));
             }
             // the sculpts of the parts an assembly places
             if kind == DocKind::Assembly {
@@ -556,6 +655,14 @@ pub fn scene_of(session: &mut Session, doc: &str) -> Scene {
                         let Some(c) = c else { continue };
                         for b in bodies.iter_mut().filter(|b| b.name == name) {
                             b.colour = c;
+                        }
+                    }
+                }
+                // a component the assembly keeps see-through is drawn blended
+                if let Ok(faint) = sf_assembly::visibility::placed_opacity(session, Some(doc)) {
+                    for (name, a) in faint {
+                        for b in bodies.iter_mut().filter(|b| b.name == name) {
+                            b.surface.get_or_insert_with(Default::default).opacity = a;
                         }
                     }
                 }
@@ -609,6 +716,8 @@ pub struct DocInfo {
     pub state: String,
     /// Edits are refused.
     pub read_only: bool,
+    /// The unit its lengths are shown in (`mm` or `inch`), as the document keeps it.
+    pub units: String,
 }
 
 /// The open documents, asked of the session.
@@ -637,6 +746,7 @@ pub fn doc_infos(host: &SessionHost) -> Option<Vec<DocInfo>> {
                         .map(str::to_owned),
                     state: d["state"].as_str().unwrap_or("Draft").to_owned(),
                     read_only: d["read_only"].as_bool().unwrap_or(false),
+                    units: d["units"].as_str().unwrap_or("mm").to_owned(),
                 })
             })
             .collect(),

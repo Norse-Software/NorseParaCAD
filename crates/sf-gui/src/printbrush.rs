@@ -421,7 +421,7 @@ impl Shell {
         let mut notes: Vec<(&'static str, Value)> = Vec::new();
         ui.horizontal_wrapped(|ui| {
             let mut paint = self.print.brush.paint;
-            let c = ui.checkbox(&mut paint, "Paint");
+            let c = crate::theme::paint::checkbox(ui, &mut paint, "Paint");
             c.widget_info(|| {
                 WidgetInfo::selected(WidgetType::Checkbox, true, paint, "Paint".to_owned())
             });
@@ -435,7 +435,7 @@ impl Shell {
                 }
             }
             let mut erase = self.print.brush.erase;
-            let c = ui.checkbox(&mut erase, "Erase");
+            let c = crate::theme::paint::checkbox(ui, &mut erase, "Erase");
             c.widget_info(|| {
                 WidgetInfo::selected(WidgetType::Checkbox, true, erase, "Erase".to_owned())
             });
@@ -510,7 +510,7 @@ impl Shell {
         let [r, g, b] =
             crate::printcolour::slot_rgb(self.print.state.as_ref(), self.print.colour.slot);
         let ink = if self.print.brush.erase {
-            Color32::from_rgb(230, 230, 230)
+            crate::theme::tokens_of(ui).text
         } else {
             Color32::from_rgb(r, g, b)
         };

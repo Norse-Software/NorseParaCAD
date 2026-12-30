@@ -18,14 +18,17 @@
 pub mod beam;
 pub mod check;
 pub mod commands;
+pub mod dynamics;
 pub mod fem;
 pub mod geom;
 pub mod inspect;
 pub mod materials;
+pub mod modal;
 pub mod notch;
 pub mod report;
 pub mod section;
 pub mod setup;
+pub mod stackup;
 
 /// What every result of the stress check says about itself: in the window, the tooltips, the
 /// command answers (`disclaimer`) and any report.

@@ -28,7 +28,9 @@ fn settle(h: &mut Harness<'static, App>, what: &str, ok: impl Fn(&App) -> bool) 
 fn button(h: &mut Harness<'static, App>, tab: usize, label: &str) {
     h.state_mut().shell.ribbon_tab = tab;
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, label)
+    h.get_all_by_role_and_label(egui::accesskit::Role::Button, label)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the button")
         .click();
     h.run_steps(3);
 }
@@ -181,9 +183,31 @@ fn a_gear_made_from_the_catalogue_opens_framed() {
     );
     // a camera the person moved (the wheel over the view) is theirs: a new size does not frame
     // it again
-    // (low at the left: the catalogue window, still open, is not there)
+    // (at a corner of the view the catalogue window, still open, leaves free: it stands under
+    // the ribbon, so it may reach down to the bottom of the view; in a narrow window it covers
+    // the whole view and is closed first)
     let view = h.state().shell.viewport_rects[&i];
-    h.hover_at(view.left_bottom() + egui::vec2(40.0, -40.0));
+    let cat = h
+        .ctx
+        .memory(|m| m.area_rect(egui::Id::new(sf_gui::catalogueui::WINDOW)))
+        .unwrap_or(egui::Rect::NOTHING);
+    let free = [
+        view.left_bottom() + egui::vec2(40.0, -40.0),
+        view.left_top() + egui::vec2(40.0, 40.0),
+        view.right_bottom() + egui::vec2(-40.0, -40.0),
+        view.right_top() + egui::vec2(-240.0, 40.0),
+    ]
+    .into_iter()
+    .find(|p| !cat.expand(4.0).contains(*p))
+    .unwrap_or_else(|| {
+        // a narrow window: the catalogue covers the whole view; the person closes it first
+        if let Some(c) = h.state_mut().shell.catalogue.as_mut() {
+            c.open = false;
+        }
+        h.run_steps(3);
+        view.left_bottom() + egui::vec2(40.0, -40.0)
+    });
+    h.hover_at(free);
     h.step();
     let framed = h.state().shell.docs[i].camera;
     h.event(egui::Event::MouseWheel {

@@ -988,38 +988,21 @@ fn the_freedom_badge_says_what_the_solver_found_in_the_colour_it_deserves() {
         },
         ..AssemblyInfo::default()
     };
-    let (t, c) = sf_gui::assemblyui::freedom(&info(true, Some(0), "x"));
-    assert_eq!(
-        (t.as_str(), c),
-        ("Fully constrained", egui::Color32::from_rgb(60, 170, 90))
-    );
-    let (t, c) = sf_gui::assemblyui::freedom(&info(true, Some(3), "x"));
-    assert_eq!(
-        (t.as_str(), c),
-        (
-            "3 degrees of freedom",
-            egui::Color32::from_rgb(220, 160, 40)
-        )
-    );
-    let (t, c) = sf_gui::assemblyui::freedom(&info(true, Some(1), "x"));
-    assert_eq!(t, "1 degrees of freedom");
-    assert_ne!(
-        c,
-        egui::Color32::from_rgb(60, 170, 90),
-        "one left is not fully constrained"
-    );
-    let (t, c) = sf_gui::assemblyui::freedom(&info(false, Some(0), "A constraint fights another"));
-    assert_eq!(
-        (t.as_str(), c),
-        (
-            "A constraint fights another",
-            egui::Color32::from_rgb(220, 70, 60)
-        )
-    );
-    let (t, _) = sf_gui::assemblyui::freedom(&info(false, None, ""));
+    let k = sf_gui::theme::Tokens::of_dark(sf_gui::theme::Look::Frost, true);
+    let (t, c) = sf_gui::assemblyui::freedom(&info(true, Some(0), "x"), &k);
+    assert_eq!((t.as_str(), c), ("Fully constrained", k.success));
+    let (t, c) = sf_gui::assemblyui::freedom(&info(true, Some(3), "x"), &k);
+    assert_eq!((t.as_str(), c), ("3 degrees of freedom", k.warning));
+    let (t, c) = sf_gui::assemblyui::freedom(&info(true, Some(1), "x"), &k);
+    assert_eq!(t, "1 degree of freedom");
+    assert_ne!(c, k.success, "one left is not fully constrained");
+    let (t, c) =
+        sf_gui::assemblyui::freedom(&info(false, Some(0), "A constraint fights another"), &k);
+    assert_eq!((t.as_str(), c), ("A constraint fights another", k.danger));
+    let (t, _) = sf_gui::assemblyui::freedom(&info(false, None, ""), &k);
     assert_eq!(t, "The assembly has a problem");
-    let (t, c) = sf_gui::assemblyui::freedom(&info(true, None, "2 component(s)"));
-    assert_eq!((t.as_str(), c), ("2 component(s)", egui::Color32::GRAY));
+    let (t, c) = sf_gui::assemblyui::freedom(&info(true, None, "2 component(s)"), &k);
+    assert_eq!((t.as_str(), c), ("2 component(s)", k.text_muted));
 }
 
 #[test]

@@ -30,10 +30,15 @@ pub const MARK_Z: f64 = -0.10;
 pub const AXES_Z: f64 = -0.05;
 
 /// The colours (the viewport shades them by the view, so they are a little darker or lighter on
-/// screen).
-pub const FILL: [u8; 3] = [52, 58, 70];
-pub const MINOR_LINE: [u8; 3] = [112, 122, 140];
-pub const MAJOR_LINE: [u8; 3] = [170, 182, 200];
+/// screen). The plate is a slate a step lighter than the dark grounds of the looks (Frost's is
+/// 38, 43, 54 and Navy's 22, 34, 63; the old grey ground was 79, 79, 82, under which the plate was
+/// the darker one) and well darker than the light ones, so it stands out from the ground in
+/// every look and mode.
+pub const FILL: [u8; 3] = [68, 76, 92];
+/// (the lines are as far above the plate as they were when it was 52, 58, 70, so the faded outer
+/// tiers stay as clear)
+pub const MINOR_LINE: [u8; 3] = [128, 140, 162];
+pub const MAJOR_LINE: [u8; 3] = [186, 200, 222];
 pub const FRONT_STRIP: [u8; 3] = [30, 150, 190];
 pub const LABEL: [u8; 3] = [255, 255, 255];
 pub const NUMBER: [u8; 3] = [210, 220, 235];

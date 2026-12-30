@@ -1,16 +1,18 @@
-# Hex head bolt, partial thread. The heads of ISO 4014 and ISO 4017 are the same. e is the minimum of product
-# grade A up to M24 and of grade B for M30 (grade A is for d <= 24 only). l_min and l_max are
-# the range of nominal lengths; the lengths themselves are those of `bolt_lengths` in
-# series.toml.
+# Hex head bolt with a plain shank. Same heads as ISO 4017; the thread is b long (2d + 6 up
+# to 125 mm, 2d + 12 up to 200, 2d + 25 above). e as for ISO 4017.
 # Values typed by the program's makers from the standard named (facts re-keyed into our own
-# columns; no text, figure or table layout of the standard is copied). Not yet compared with the
-# document by a person: every row is "unverified" (docs/CATALOGUE-DATA.md).
+# columns; no text, figure or table layout of the standard is copied).
+# A row marked "cross-checked" was compared, column by column as its `checked` says, with an
+# independent openly licensed table (`xcheck-open-tables` in sources.toml); nothing was copied
+# from it. No row has been compared with the document by a person (docs/CATALOGUE-DATA.md).
 id = "iso4014"
 name = "Hex head bolt, partial thread"
 standard = "ISO 4014"
 group = "Bolts"
 lengths = "series"
 length_series = "bolt_lengths"
+aliases = ["DIN 931", "hex bolt", "hexagon head bolt"]
+property_classes = ["5.6", "8.8", "10.9"]
 
 columns = [
   { name = "d", unit = "mm", what = "thread major diameter" },
@@ -22,15 +24,29 @@ columns = [
 ]
 
 rows = [
-  { size = "M3", d = 3.0, s = 5.5, k = 2.0, e = 6.01, l_min = 20.0, l_max = 30.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M4", d = 4.0, s = 7.0, k = 2.8, e = 7.66, l_min = 25.0, l_max = 40.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M5", d = 5.0, s = 8.0, k = 3.5, e = 8.79, l_min = 25.0, l_max = 50.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M6", d = 6.0, s = 10.0, k = 4.0, e = 11.05, l_min = 30.0, l_max = 60.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M8", d = 8.0, s = 13.0, k = 5.3, e = 14.38, l_min = 40.0, l_max = 80.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M10", d = 10.0, s = 16.0, k = 6.4, e = 17.77, l_min = 45.0, l_max = 100.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M12", d = 12.0, s = 18.0, k = 7.5, e = 20.03, l_min = 50.0, l_max = 120.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M16", d = 16.0, s = 24.0, k = 10.0, e = 26.75, l_min = 65.0, l_max = 160.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M20", d = 20.0, s = 30.0, k = 12.5, e = 33.53, l_min = 80.0, l_max = 200.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M24", d = 24.0, s = 36.0, k = 15.0, e = 39.98, l_min = 90.0, l_max = 240.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
-  { size = "M30", d = 30.0, s = 46.0, k = 18.7, e = 50.85, l_min = 110.0, l_max = 300.0, source = ["iso4014"], licence = "facts", verified = "unverified" },
+  { size = "M1.6", d = 1.6, s = 3.2, k = 1.1, e = 3.41, l_min = 12.0, l_max = 16.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M2", d = 2.0, s = 4.0, k = 1.4, e = 4.32, l_min = 16.0, l_max = 20.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M2.5", d = 2.5, s = 5.0, k = 1.7, e = 5.45, l_min = 16.0, l_max = 25.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M3", d = 3.0, s = 5.5, k = 2.0, e = 6.01, l_min = 20.0, l_max = 30.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M4", d = 4.0, s = 7.0, k = 2.8, e = 7.66, l_min = 25.0, l_max = 40.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M5", d = 5.0, s = 8.0, k = 3.5, e = 8.79, l_min = 25.0, l_max = 50.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M6", d = 6.0, s = 10.0, k = 4.0, e = 11.05, l_min = 30.0, l_max = 60.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M8", d = 8.0, s = 13.0, k = 5.3, e = 14.38, l_min = 40.0, l_max = 80.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M10", d = 10.0, s = 16.0, k = 6.4, e = 17.77, l_min = 45.0, l_max = 100.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M12", d = 12.0, s = 18.0, k = 7.5, e = 20.03, l_min = 50.0, l_max = 120.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M14", d = 14.0, s = 21.0, k = 8.8, e = 23.36, l_min = 60.0, l_max = 140.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M16", d = 16.0, s = 24.0, k = 10.0, e = 26.75, l_min = 65.0, l_max = 160.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M18", d = 18.0, s = 27.0, k = 11.5, e = 30.14, l_min = 70.0, l_max = 180.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M20", d = 20.0, s = 30.0, k = 12.5, e = 33.53, l_min = 80.0, l_max = 200.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M22", d = 22.0, s = 34.0, k = 14.0, e = 37.72, l_min = 90.0, l_max = 220.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M24", d = 24.0, s = 36.0, k = 15.0, e = 39.98, l_min = 90.0, l_max = 240.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M27", d = 27.0, s = 41.0, k = 17.0, e = 45.2, l_min = 100.0, l_max = 260.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M30", d = 30.0, s = 46.0, k = 18.7, e = 50.85, l_min = 110.0, l_max = 300.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M33", d = 33.0, s = 50.0, k = 21.0, e = 55.37, l_min = 130.0, l_max = 320.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M36", d = 36.0, s = 55.0, k = 22.5, e = 60.79, l_min = 140.0, l_max = 360.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M39", d = 39.0, s = 60.0, k = 25.0, e = 66.44, l_min = 150.0, l_max = 380.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M42", d = 42.0, s = 65.0, k = 26.0, e = 71.3, l_min = 160.0, l_max = 440.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M48", d = 48.0, s = 75.0, k = 30.0, e = 82.6, l_min = 180.0, l_max = 480.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M56", d = 56.0, s = 85.0, k = 35.0, e = 93.56, l_min = 220.0, l_max = 500.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
+  { size = "M64", d = 64.0, s = 95.0, k = 40.0, e = 104.86, l_min = 260.0, l_max = 500.0, source = ["iso4014", "xcheck-open-tables"], licence = "facts", verified = "cross-checked", checked = "2026-11-20, the makers' comparison: s, k agree with xcheck-open-tables (k there is the maximum (nominal + js15)); e, l_min, l_max not compared" },
 ]

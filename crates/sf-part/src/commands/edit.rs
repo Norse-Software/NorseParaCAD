@@ -55,6 +55,11 @@ struct MoveInput {
     feature: FeatureRef,
     /// The place it should have in the list, counting from 0.
     index: usize,
+    /// Refuse the move (and leave the order as it was) when it would put the feature above one
+    /// it is built from, below one built from it, or stop a feature that builds now from
+    /// building. Without it the move is made and a feature that does not build is a warning.
+    #[serde(default)]
+    strict: bool,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -138,6 +143,7 @@ fn canonical(
         "sheet_corner" => checked::<super::sheetmetal::CornerFields>(provided),
         "sheet_cutout" => checked::<super::sheetmetal::CutoutFields>(provided),
         "sheet_form" => checked::<super::sheetmetal::FormFields>(provided),
+        "sheet_cut" => checked::<super::sheet_cut::SheetCutFields>(provided),
         "extrude" => checked::<ExtrudeFields>(provided),
         "revolve" => checked::<RevolveFields>(provided),
         "sweep" => checked::<SweepFields>(provided),
@@ -168,6 +174,7 @@ fn canonical(
         "frame" => checked::<super::frame::FrameFields>(provided),
         "plastic" => checked::<super::plastic::PlasticFields>(provided),
         "mould_split" => checked::<super::mould::MouldSplitFields>(provided),
+        "mesh" => checked::<super::mesh_cmd::MeshFields>(provided),
         other => Err(CommandError::new(
             "not_editable",
             format!("The fields of a {other} feature cannot be edited with this command."),
@@ -241,6 +248,14 @@ fn update(session: &mut Session, i: UpdateInput) -> CommandResult {
         .with_hint(format!("Use another name, for example `{free}`.")));
     }
 
+    // a mesh read again from a file: its triangles go into the document
+    let mut mesh_notes = Vec::new();
+    if kind == "mesh" {
+        let (remember, notes) = super::mesh_cmd::replace(session, &doc, &mut provided)?;
+        general.extend(remember);
+        mesh_notes = notes;
+    }
+
     // new edges or faces to point at are remembered against the part as it was before
     let mut new_refs = None;
     let which = match kind.as_str() {
@@ -301,6 +316,7 @@ fn update(session: &mut Session, i: UpdateInput) -> CommandResult {
         "thread" => &[("face", "face_ref")],
         "draft" => &[("neutral_face", "neutral_ref")],
         "emboss" => &[("face", "face_ref")],
+        "hole" => &[("face", "face_ref")],
         "face_edit" => &[("target_face", "target_ref")],
         "extrude" => &[("end_face", "end_ref"), ("start_face", "start_ref")],
         "fillet" => &[
@@ -437,6 +453,9 @@ fn update(session: &mut Session, i: UpdateInput) -> CommandResult {
     for (k, v) in general.into_iter().chain(fields) {
         feature.insert(k, v);
     }
+    if kind == "mesh" {
+        crate::meshref::prune(session.document_mut(Some(&doc))?);
+    }
 
     let (mut report, error, notes) = build_report(session, &doc, id)?;
     report["feature"] = json!(id);
@@ -444,7 +463,7 @@ fn update(session: &mut Session, i: UpdateInput) -> CommandResult {
     if let Some(e) = error {
         out = out.with_warning(format!("The feature does not build: {e}"));
     }
-    for note in notes {
+    for note in notes.into_iter().chain(mesh_notes) {
         out = out.with_warning(note);
     }
     Ok(out)
@@ -469,6 +488,7 @@ fn remove(session: &mut Session, i: RemoveInput) -> CommandResult {
         .with_hint("Remove or change those first, or pass force: true to remove it anyway.")
         .with_details(json!({"dependents": dependents})));
     }
+    keep_mark(model, at, None);
     let list = features_mut(model);
     list.remove(at);
     // patterns and mirrors that copied it forget it
@@ -477,6 +497,7 @@ fn remove(session: &mut Session, i: RemoveInput) -> CommandResult {
             parents.retain(|p| p.as_i64() != Some(id));
         }
     }
+    crate::meshref::prune(session.document_mut(Some(&doc))?);
     let r = super::state::rebuilt_now(session, &doc)?;
     let mut out = Output::new(json!({
         "removed": id, "name": name,
@@ -489,8 +510,83 @@ fn remove(session: &mut Session, i: RemoveInput) -> CommandResult {
     Ok(out)
 }
 
+/// Keep the roll-back mark between the same features when the feature at `at` is removed
+/// (`to` is `None`) or moved to the final place `to`. The mark is a count of the features built:
+/// a feature leaving the built part lowers it, one entering raises it, and a move inside either
+/// side leaves it.
+fn keep_mark(model: &mut Map<String, Value>, at: usize, to: Option<usize>) {
+    let Some(n) = model.get("rollback").and_then(Value::as_u64) else {
+        return;
+    };
+    let n = n as usize;
+    let was_in = at < n;
+    let new = match to {
+        None if was_in => n - 1,
+        Some(t) if was_in && t >= n => n - 1,
+        Some(t) if !was_in && t < n => n + 1,
+        _ => n,
+    };
+    if new != n {
+        model.insert("rollback".into(), json!(new));
+    }
+}
+
+/// Why moving the feature at `at` to `index` would put it out of order with what it is built
+/// from (or what is built from it), by `depends_on`: the words of the refusal, or `None`.
+pub(crate) fn out_of_order(list: &[Value], at: usize, index: usize) -> Option<String> {
+    let f = list.get(at)?;
+    let (id, name) = (feature_id(f), feature_name(f));
+    if index < at {
+        let uses = depends_on(f);
+        list[index..at]
+            .iter()
+            .find(|g| uses.contains(&feature_id(g)))
+            .map(|g| {
+                format!(
+                    "{name} cannot go above {}: it is built from it.",
+                    feature_name(g)
+                )
+            })
+    } else {
+        list[at + 1..=index.min(list.len() - 1)]
+            .iter()
+            .find(|g| depends_on(g).contains(&id))
+            .map(|g| {
+                format!(
+                    "{name} cannot go below {}: {} is built from it.",
+                    feature_name(g),
+                    feature_name(g)
+                )
+            })
+    }
+}
+
+/// The references a rebuild's log says were lost or replaced, by feature.
+fn lost_refs(log: &[String], list: &[Value]) -> Vec<(i64, crate::problems::Note)> {
+    let named: Vec<(i64, &str)> = list
+        .iter()
+        .map(|f| (feature_id(f), feature_name(f)))
+        .collect();
+    crate::problems::notes_of(log, &named)
+}
+
 fn move_feature(session: &mut Session, i: MoveInput) -> CommandResult {
     let doc = part_id(session, i.doc.as_deref())?;
+    // what does not build now, and which references are lost now (the build the program
+    // already has of the part)
+    let before: Vec<(i64, &'static str)> = if i.strict {
+        let (_, r) = super::state::rebuilt(session, Some(&doc))?;
+        let (_, e) = session.entry(Some(&doc))?;
+        let mut v: Vec<(i64, &'static str)> = r.errors.iter().map(|(f, _)| (*f, "")).collect();
+        v.extend(
+            lost_refs(&r.log, features(&e.doc.model))
+                .into_iter()
+                .map(|(f, n)| (f, n.code)),
+        );
+        v
+    } else {
+        Vec::new()
+    };
     let model = &mut session.document_mut(Some(&doc))?.model;
     let list = features_mut(model);
     let at = find(list, &i.feature)?;
@@ -504,9 +600,83 @@ fn move_feature(session: &mut Session, i: MoveInput) -> CommandResult {
             ),
         ));
     }
+    let refused = |words: String, broken: Value, id: i64| {
+        CommandError::new("reorder_breaks", words)
+            .with_hint("Leave it where it is, or change the feature that needs it first.")
+            .with_details(json!({"doc": doc, "feature": id, "index": i.index, "broken": broken}))
+    };
+    if i.strict
+        && let Some(words) = out_of_order(list, at, i.index)
+    {
+        let id = feature_id(&list[at]);
+        return Err(refused(words, json!([]), id));
+    }
     let f = list.remove(at);
     let id = feature_id(&f);
+    let name = feature_name(&f).to_owned();
     list.insert(i.index, f);
+    keep_mark(model, at, Some(i.index));
+    if i.strict && at != i.index {
+        // a feature that builds now and would not in the new order, or would lose what it is
+        // built on: put it back
+        let r = super::state::rebuilt_now(session, &doc)?;
+        let failed: Vec<(i64, String)> = r
+            .errors
+            .iter()
+            .filter(|(f, _)| *f >= 0 && !before.contains(&(*f, "")))
+            .cloned()
+            .collect();
+        let lost: Vec<(i64, String)> = {
+            let (_, e) = session.entry(Some(&doc))?;
+            lost_refs(&r.log, features(&e.doc.model))
+                .into_iter()
+                .filter(|(f, n)| !before.contains(&(*f, n.code)))
+                .map(|(f, n)| (f, n.text))
+                .collect()
+        };
+        if !failed.is_empty() || !lost.is_empty() {
+            let list = features_mut(&mut session.document_mut(Some(&doc))?.model);
+            let names: std::collections::HashMap<i64, String> = list
+                .iter()
+                .map(|g| (feature_id(g), feature_name(g).to_owned()))
+                .collect();
+            let back = list.remove(i.index);
+            list.insert(at, back);
+            let name_of = |f: &i64| names.get(f).cloned().unwrap_or_default();
+            let words = match (failed.first(), lost.first()) {
+                (Some((f, m)), _) if failed.len() == 1 && *f == id => format!(
+                    "{name} does not build in that place: {}",
+                    crate::problems::error_words(m)
+                ),
+                (Some((_, m)), _) => format!(
+                    "Moving {name} there stops {} from building: {}",
+                    failed
+                        .iter()
+                        .map(|(f, _)| name_of(f))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    crate::problems::error_words(m)
+                ),
+                (None, Some((_, t))) => {
+                    let who: Vec<String> = lost.iter().map(|(f, _)| name_of(f)).collect();
+                    let verb = if who.len() == 1 { "is" } else { "are" };
+                    format!(
+                        "Moving {name} there loses what {} {verb} built on: {t}",
+                        who.join(", ")
+                    )
+                }
+                (None, None) => format!("Moving {name} there breaks a later feature."),
+            };
+            let broken = Value::Array(
+                failed
+                    .iter()
+                    .chain(&lost)
+                    .map(|(f, m)| json!({"feature": f, "name": name_of(f), "message": m}))
+                    .collect(),
+            );
+            return Err(refused(words, broken, id));
+        }
+    }
     let (mut report, error, notes) = build_report(session, &doc, id)?;
     report["feature"] = json!(id);
     report["index"] = json!(i.index);
@@ -577,7 +747,7 @@ pub fn register(r: &mut CommandRegistry) {
         MODULE,
         "feature.move",
         CommandKind::Write,
-        "Move a feature to another place in the list (the build order).",
+        "Move a feature to another place in the list (the build order). With `strict` the move is refused (code reorder_breaks, the order left as it was) when the feature would go above one it is built from, below one built from it, or would stop a feature that builds now from building; the error's details name them.",
         move_feature,
     );
     r.add(
@@ -591,4 +761,31 @@ pub fn register(r: &mut CommandRegistry) {
         "Build only the first N features, to look at the part as it was at that point. Left out, everything is built.",
         rollback);
     r.mark_destructive("feature.remove");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::out_of_order;
+    use serde_json::json;
+
+    #[test]
+    fn out_of_order_reads_the_list_both_ways() {
+        let list = vec![
+            json!({"id": 1, "name": "Sketch1", "type": "sketch"}),
+            json!({"id": 2, "name": "Extrude1", "type": "extrude", "sketch_id": 1}),
+            json!({"id": 3, "name": "Box1", "type": "primitive"}),
+        ];
+        assert_eq!(
+            out_of_order(&list, 1, 0).as_deref(),
+            Some("Extrude1 cannot go above Sketch1: it is built from it.")
+        );
+        let down = out_of_order(&list, 0, 2).unwrap();
+        assert!(
+            down.starts_with("Sketch1 cannot go below Extrude1"),
+            "{down}"
+        );
+        assert!(out_of_order(&list, 2, 0).is_none());
+        assert!(out_of_order(&list, 1, 2).is_none());
+        assert!(out_of_order(&list, 1, 1).is_none());
+    }
 }

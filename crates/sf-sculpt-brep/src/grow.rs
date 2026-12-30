@@ -99,11 +99,16 @@ impl CommandHooks for Grow {
     fn after(
         &self,
         session: &mut Session,
-        _name: &str,
+        name: &str,
         _args: &Value,
         _output: &Output,
         changed: &[String],
     ) -> Vec<String> {
+        // a sculpt command changes the sculpts of a document, never its part, so no body has
+        // other faces than before it (the skin it worked on was found on the body as it is)
+        if name.starts_with("sculpt.") {
+            return Vec::new();
+        }
         let mut notes = Vec::new();
         for doc in changed {
             match crate::install::regrow(session, doc) {

@@ -21,9 +21,21 @@ open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
 PY
 # A fault can make the code hang (OpenCASCADE loops on a zero-length extrude),
 # so a test run gets a time limit. Running out of time counts as red.
-out=$(env -u LD_LIBRARY_PATH timeout --kill-after=10 "${MUTATE_TIMEOUT:-240}" cargo test "$@" 2>&1)
+# LD_LIBRARY_PATH: whatever the caller's shell has is dropped (a desktop app can set
+# one that shadows the libraries), but the OpenCASCADE folder is kept on it. The
+# run paths in .cargo/config.toml only reach it from target/<profile>/ and
+# target/<profile>/deps/; test programs built in target/<profile>/build/<crate>/<hash>/
+# would otherwise fail to start (exit 127), and that would count falsely as red.
+occt_lib="$PWD/third_party/occt/install/lib"
+[ -d "$occt_lib" ] || { restore; echo "$label: $occt_lib is missing (run tools/occt.sh)"; exit 1; }
+out=$(env LD_LIBRARY_PATH="$occt_lib" timeout --kill-after=10 "${MUTATE_TIMEOUT:-240}" cargo test "$@" 2>&1)
 code=$?
-if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+if echo "$out" | grep -qE 'error while loading shared libraries|exit status: 127'; then
+    # the test program could not start: that says nothing about the fault
+    echo "$label: NOT RUN: a test program could not start (missing library, exit 127)"
+    echo "$out" | grep -E 'error while loading shared libraries|exit status: 127' | head -2
+    status=3
+elif [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
     echo "$label: RED (good): the tests did not finish in time (hang)"
     status=0
 elif [ "$code" -ne 0 ]; then

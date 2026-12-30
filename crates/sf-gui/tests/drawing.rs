@@ -167,6 +167,13 @@ fn an_empty_drawing_shows_its_sheet_and_the_words_of_its_title_block() {
 fn the_base_view_window_previews_the_view_and_makes_what_the_command_makes() {
     let mut h = window();
     open(&mut h, "Base View");
+    // the status line speaks of the sheet, where the preview is drawn (run 5: "the part shows
+    // the result" on a drawing)
+    let status = h.state().shell.status.clone();
+    assert_eq!(
+        status, "Base View: fill in the fields; the sheet shows the result",
+        "{status}"
+    );
     // nothing chosen: it says what
     h.get_by_label("Choose: Part or assembly.");
     type_into(&mut h, "Part or assembly", "block.sforge");
@@ -528,7 +535,8 @@ fn angular_radius_and_diameter_dimensions_and_a_note() {
     // a note: a click, then its words
     tool(&mut h, "Note");
     click_sheet(&mut h, [mid[0] + 5.0, mid[1] + 5.0]);
-    h.get_by_label("What does the note say?");
+    // (the Note window, in the dialog shell: its question is the purpose line under the title)
+    h.get_by_role_and_label(egui::accesskit::Role::Window, "Note");
     assert!(
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Add the note")
             .accesskit_node()

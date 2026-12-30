@@ -16,6 +16,8 @@ use super::state::{
 };
 use super::types::FeatureRef;
 
+mod infer;
+
 const MODULE: &str = "sketch";
 
 pub(super) type Pt = [f64; 2];
@@ -135,6 +137,13 @@ drawing_input!(LineInput {
     /// Add a horizontal or vertical constraint if the line is nearly so.
     #[serde(default)]
     auto_constrain: bool,
+    /// Constraints and dimensions to add with what is drawn, in the same undo step: what the
+    /// window inferred while it was drawn, and numbers typed while drawing. The new geometry is
+    /// named by place (`{"new": 0}` the first entity drawn, `{"new": 0, "point": 1}` its second
+    /// point), what was there by id. One that does not fit or would over-constrain the sketch is
+    /// left out (a dimension is made a reference one); the answer's `inferred` says what became of each.
+    #[serde(default)]
+    infer: Vec<infer::Inferred>,
 });
 drawing_input!(PolylineInput {
     /// At least two points. Lines are drawn between them in order, joined end to end.
@@ -146,6 +155,13 @@ drawing_input!(PolylineInput {
     construction: bool,
     #[serde(default)]
     auto_constrain: bool,
+    /// Constraints and dimensions to add with what is drawn, in the same undo step: what the
+    /// window inferred while it was drawn, and numbers typed while drawing. The new geometry is
+    /// named by place (`{"new": 0}` the first entity drawn, `{"new": 0, "point": 1}` its second
+    /// point), what was there by id. One that does not fit or would over-constrain the sketch is
+    /// left out (a dimension is made a reference one); the answer's `inferred` says what became of each.
+    #[serde(default)]
+    infer: Vec<infer::Inferred>,
 });
 drawing_input!(CircleInput {
     center: Pt,
@@ -156,6 +172,13 @@ drawing_input!(CircleInput {
     /// a shape drawn on the origin is then held there. Not joined when left out.
     #[serde(default)]
     weld: bool,
+    /// Constraints and dimensions to add with what is drawn, in the same undo step: what the
+    /// window inferred while it was drawn, and numbers typed while drawing. The new geometry is
+    /// named by place (`{"new": 0}` the first entity drawn, `{"new": 0, "point": 1}` its second
+    /// point), what was there by id. One that does not fit or would over-constrain the sketch is
+    /// left out (a dimension is made a reference one); the answer's `inferred` says what became of each.
+    #[serde(default)]
+    infer: Vec<infer::Inferred>,
 });
 drawing_input!(ArcInput {
     center: Pt,
@@ -170,6 +193,13 @@ drawing_input!(ArcInput {
     /// a shape drawn on the origin is then held there. Not joined when left out.
     #[serde(default)]
     weld: bool,
+    /// Constraints and dimensions to add with what is drawn, in the same undo step: what the
+    /// window inferred while it was drawn, and numbers typed while drawing. The new geometry is
+    /// named by place (`{"new": 0}` the first entity drawn, `{"new": 0, "point": 1}` its second
+    /// point), what was there by id. One that does not fit or would over-constrain the sketch is
+    /// left out (a dimension is made a reference one); the answer's `inferred` says what became of each.
+    #[serde(default)]
+    infer: Vec<infer::Inferred>,
 });
 drawing_input!(EllipseInput {
     center: Pt,
@@ -267,6 +297,13 @@ drawing_input!(RectangleInput {
     /// a shape drawn on the origin is then held there. Not joined when left out.
     #[serde(default)]
     weld: bool,
+    /// Constraints and dimensions to add with what is drawn, in the same undo step: what the
+    /// window inferred while it was drawn, and numbers typed while drawing. The new geometry is
+    /// named by place (`{"new": 0}` the first entity drawn, `{"new": 0, "point": 1}` its second
+    /// point), what was there by id. One that does not fit or would over-constrain the sketch is
+    /// left out (a dimension is made a reference one); the answer's `inferred` says what became of each.
+    #[serde(default)]
+    infer: Vec<infer::Inferred>,
 });
 drawing_input!(RectangleCentreInput {
     center: Pt,
@@ -276,6 +313,13 @@ drawing_input!(RectangleCentreInput {
     /// a shape drawn on the origin is then held there. Not joined when left out.
     #[serde(default)]
     weld: bool,
+    /// Constraints and dimensions to add with what is drawn, in the same undo step: what the
+    /// window inferred while it was drawn, and numbers typed while drawing. The new geometry is
+    /// named by place (`{"new": 0}` the first entity drawn, `{"new": 0, "point": 1}` its second
+    /// point), what was there by id. One that does not fit or would over-constrain the sketch is
+    /// left out (a dimension is made a reference one); the answer's `inferred` says what became of each.
+    #[serde(default)]
+    infer: Vec<infer::Inferred>,
 });
 drawing_input!(SlotInput {
     /// What the two points are, by `kind`: the centres of the two round ends (the default), the two
@@ -348,9 +392,9 @@ drawing_input!(SplineInput {
 enum Kind {
     /// Two points at one place. points: 2.
     Coincident,
-    /// A line level with the sketch X axis. entities: 1 line.
+    /// A line level with the sketch X axis (entities: 1 line), or two points level with each other (points: 2).
     Horizontal,
-    /// A line level with the sketch Y axis. entities: 1 line.
+    /// A line level with the sketch Y axis (entities: 1 line), or two points upright with each other (points: 2).
     Vertical,
     /// entities: 2 lines.
     Parallel,
@@ -464,6 +508,9 @@ drawing_input!(ConstrainInput {
     /// Entity ids (lines, circles, arcs).
     #[serde(default)]
     entities: Vec<u64>,
+    /// Use the sketch's X or Y axis as one more line (point_on, symmetric, collinear, parallel,
+    /// perpendicular, tangent): a fixed construction line along it is made if there is none.
+    axis: Option<AxisName>,
     /// The number, for a dimension: millimetres, or degrees for an angle.
     value: Option<f64>,
     /// An expression over the part's parameters, instead of a fixed number: the dimension then follows them.
@@ -477,12 +524,96 @@ drawing_input!(ConstrainInput {
     /// (0 to 180), or for a number above 180 the rest of the turn. Left out: the turn from the first line's direction to
     /// the second's, as before.
     quadrant: Option<u8>,
+    /// For a dimension: where its number stands on the drawing, in millimetres from the middle
+    /// of what is measured. Placed beside the geometry when left out.
+    label: Option<Pt>,
     /// For a driving dimension: when it would over-constrain the sketch (it repeats what the other constraints
     /// already hold, or fights them), make it a reference dimension instead, as a drafting tool does. The answer
     /// then has `made_reference: true`. Off when left out.
     #[serde(default)]
     reference_if_over: bool,
+    /// For a driving dimension that would over-constrain the sketch, what to do (wins over
+    /// `reference_if_over`): `reference` makes it a reference dimension (`made_reference: true`);
+    /// `replace` keeps it driving and takes out the constraints it repeats or fights (the answer
+    /// names them in `replaced`); `ask` changes nothing and refuses with the code
+    /// `would_over_constrain`, naming those constraints in `details.others`, so the caller can ask
+    /// the person and send the dimension again with `reference` or `replace`.
+    if_over: Option<IfOver>,
 });
+
+/// One of the sketch's own axes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum AxisName {
+    X,
+    Y,
+}
+
+/// The fixed construction line along an axis of the sketch, made (from the origin) when the
+/// sketch has none yet.
+fn axis_line(s: &mut Sketch, axis: AxisName) -> u64 {
+    let across = |p: &sf_sketch::Point| match axis {
+        AxisName::X => p.y,
+        AxisName::Y => p.x,
+    };
+    let held = |id: &u64| {
+        s.points
+            .get(id)
+            .is_some_and(|p| (p.fixed || p.origin) && across(p).abs() < 1e-9)
+    };
+    let there = s
+        .entities
+        .values()
+        .find(|e| e.kind == "line" && e.construction && e.points.iter().all(held))
+        .map(|e| e.id);
+    if let Some(id) = there {
+        return id;
+    }
+    let from = s.ensure_origin_point();
+    let to = match axis {
+        AxisName::X => s.add_point(100.0, 0.0, true),
+        AxisName::Y => s.add_point(0.0, 100.0, true),
+    };
+    s.add_line_ids(from, to, true)
+}
+
+/// What `sketch.constrain` does with a driving dimension that would over-constrain the sketch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum IfOver {
+    Reference,
+    Replace,
+    Ask,
+}
+
+/// The constraints a new constraint `id` repeats or fights: with the sketch not solving, the
+/// conflicting set the solver found; else those that repeat the others. Without `id` itself;
+/// driving dimensions first (they are what a person means to replace), then the others.
+fn over_culprits(sk: &Sketch, id: u64, options: &SolveOptions) -> Vec<u64> {
+    let mut probe = sk.clone();
+    let mut found = if probe.solve(options) {
+        probe.redundant(options)
+    } else {
+        probe.conflicting.clone()
+    };
+    found.retain(|c| *c != id && sk.constraints.get(c).is_some_and(|c| c.driving));
+    found.sort_by_key(|c| {
+        !sk.constraints
+            .get(c)
+            .is_some_and(sf_sketch::Constraint::is_dimension)
+    });
+    found
+}
+
+/// How a constraint is named to a person: a dimension by its name (d3), the others by what
+/// they hold.
+fn constraint_words(sk: &Sketch, id: u64) -> String {
+    match sk.constraints.get(&id) {
+        Some(c) if c.is_dimension() && !c.name.is_empty() => c.name.clone(),
+        Some(c) => sk.describe_constraint(c),
+        None => format!("constraint {id}"),
+    }
+}
 drawing_input!(DimensionInput {
     /// The constraint id of a dimension.
     constraint: u64,
@@ -490,6 +621,8 @@ drawing_input!(DimensionInput {
     expression: Option<String>,
     /// For an angle: move it to another of the four corners (0 to 3, see `sketch.constrain`).
     quadrant: Option<u8>,
+    /// Where the number stands on the drawing: millimetres from the middle of what is measured.
+    label: Option<Pt>,
 });
 drawing_input!(RemoveEntityInput {
     /// The entity id. Constraints that used it go with it, and points nothing else uses.
@@ -507,6 +640,18 @@ drawing_input!(MoveInput {
     to: Pt,
 });
 drawing_input!(InfoInput {});
+drawing_input!(SetPlaneInput {
+    /// The plane to move the sketch to: `XY`, `XZ`, `YZ`, or the name of a work plane (or a plane of
+    /// a coordinate system) built before the sketch. Not together with `face`.
+    plane: Option<String>,
+    /// A flat face of the part instead, as in sketch.new, read against the part as it is just
+    /// before the sketch. The sketch then follows the face when the part changes.
+    face: Option<Pick<FaceFilter>>,
+    /// With `face`: look at the face from inside (see sketch.new).
+    reverse: bool = "no",
+    /// With `face`: take X and Y from the world (see sketch.new).
+    upright: bool = "yes",
+});
 drawing_input!(ProjectInput {
     /// The edges to project, by number (`{"index": 3}`), by a point near the edge
     /// (`{"near": [x, y, z]}`) or by a description (`{"where": {...}}`, as in model.edges), read
@@ -601,6 +746,21 @@ pub(super) fn edit(
 }
 
 /// The ids of what a drawing call made: the entities, and every point they use.
+/// What a drawing command answers, with the constraints it was asked to add along with what it
+/// drew (`infer`, see `infer::add_inferred`) and what became of them.
+fn made_with(
+    s: &mut Sketch,
+    entities: &[u64],
+    wanted: &[infer::Inferred],
+    options: &SolveOptions,
+) -> Result<Value, CommandError> {
+    let mut v = made(s, entities);
+    if !wanted.is_empty() {
+        v["inferred"] = infer::add_inferred(s, entities, wanted, options)?;
+    }
+    Ok(v)
+}
+
 pub(super) fn made(s: &Sketch, entities: &[u64]) -> Value {
     let mut points: Vec<u64> = Vec::new();
     for id in entities {
@@ -701,6 +861,103 @@ fn new_sketch(session: &mut Session, i: NewInput) -> CommandResult {
     Ok(Output::new(out))
 }
 
+/// Move a sketch to another plane or face (Redefine Sketch Plane). Its curves, constraints and
+/// dimensions stay as they are in the sketch's own X and Y; only where the sketch stands in space
+/// changes, and every feature built from it follows.
+fn set_plane(session: &mut Session, i: SetPlaneInput) -> CommandResult {
+    let doc = part_id(session, i.doc.as_deref())?;
+    let (at, id) = {
+        let list = features(&session.document_mut(Some(&doc))?.model);
+        let at = find(list, &i.sketch)?;
+        let f = &list[at];
+        if feature_type(f) != "sketch" {
+            return Err(CommandError::new(
+                "not_a_sketch",
+                format!(
+                    "`{}` is a {} feature, not a sketch.",
+                    i.sketch,
+                    feature_type(f)
+                ),
+            )
+            .with_hint("Use the id of a sketch feature (see document.info)."));
+        }
+        (at, feature_id(f))
+    };
+    // only what is built before the sketch can carry it
+    let before = rebuilt_first(session, Some(&doc), at)?;
+    let mut flip = false;
+    let (plane, plane_name, face_ref) = match (&i.plane, &i.face) {
+        (Some(_), Some(_)) => return Err(invalid("Give `plane` or `face`, not both.")),
+        (None, None) => return Err(invalid("Give the new `plane` (or a `face`).")),
+        (None, Some(pick)) => {
+            let (reference, face) = capture_face(&before, pick)?;
+            let Some(mut plane) = crate::planes::plane_from_face(&face) else {
+                return Err(CommandError::new(
+                    "not_flat",
+                    "That face is not flat, so a sketch cannot be drawn on it.",
+                )
+                .with_hint("Pick a flat face: its type is `plane` in model.faces."));
+            };
+            flip = face.is_reversed() != i.reverse;
+            if flip {
+                plane = crate::planes::reversed_plane(&plane);
+            }
+            if i.upright {
+                plane = crate::planes::upright_plane(&plane);
+            }
+            (plane, "Face".to_owned(), Some(reference))
+        }
+        (Some(wanted), None) => {
+            let Some(base) = before.planes.get(wanted) else {
+                let names: Vec<&str> = before.planes.keys().map(String::as_str).collect();
+                let later = rebuilt_now(session, &doc)?.planes.contains_key(wanted);
+                let hint = if later {
+                    format!(
+                        "`{wanted}` is made after this sketch. Move the sketch below it in the \
+                         Model tree first (feature.move). The planes before it are: {}.",
+                        names.join(", ")
+                    )
+                } else {
+                    format!("The planes are: {}.", names.join(", "))
+                };
+                return Err(CommandError::new(
+                    "unknown_plane",
+                    format!("There is no plane `{wanted}` before this sketch."),
+                )
+                .with_hint(hint));
+            };
+            let plane =
+                Plane::new(base.origin, base.normal, base.xdir, wanted).map_err(sketch_error)?;
+            (plane, wanted.clone(), None)
+        }
+    };
+    let feature = features_mut(&mut session.document_mut(Some(&doc))?.model)
+        .get_mut(at)
+        .and_then(Value::as_object_mut)
+        .expect("found above");
+    let mut sketch =
+        Sketch::from_json(feature.get("sketch").unwrap_or(&Value::Null)).map_err(sketch_error)?;
+    sketch.plane = plane;
+    feature.insert("sketch".into(), sketch.to_json());
+    for k in ["face_ref", "reverse_face", "upright_frame"] {
+        feature.remove(k);
+    }
+    if let Some(reference) = face_ref {
+        feature.insert("face_ref".into(), reference);
+        if flip {
+            feature.insert("reverse_face".into(), json!(true));
+        }
+        if i.upright {
+            feature.insert("upright_frame".into(), json!(true));
+        }
+    }
+    let p = &sketch.plane;
+    Ok(Output::new(json!({
+        "sketch": id, "plane": plane_name,
+        "frame": {"origin": p.origin, "normal": p.normal, "x": p.xdir},
+    })))
+}
+
 pub(super) fn positive(what: &str, x: f64) -> Result<(), CommandError> {
     if x.is_finite() && x > 0.0 {
         Ok(())
@@ -719,6 +976,12 @@ pub(super) fn finite(what: &str, p: Pt) -> Result<(), CommandError> {
     }
 }
 
+/// Two points held level or upright with each other (no line runs between them): the other
+/// way `horizontal` and `vertical` are given, besides one line.
+fn lined_up(kind: Kind, points: &[u64], entities: &[u64]) -> bool {
+    matches!(kind, Kind::Horizontal | Kind::Vertical) && points.len() == 2 && entities.is_empty()
+}
+
 fn constrain(s: &mut Sketch, i: &ConstrainInput) -> Result<Value, CommandError> {
     let (np, ne, valued) = i.kind.shape();
     let name = i.kind.name();
@@ -729,7 +992,9 @@ fn constrain(s: &mut Sketch, i: &ConstrainInput) -> Result<Value, CommandError> 
                 "`{name}` needs points or entities to hold."
             )));
         }
-    } else if i.points.len() != np || i.entities.len() != ne {
+    } else if !lined_up(i.kind, &i.points, &i.entities)
+        && (i.points.len() != np || i.entities.len() != ne)
+    {
         return Err(invalid(format!(
             "`{name}` takes {np} point(s) and {ne} entit{}, but was given {} and {}.",
             if ne == 1 { "y" } else { "ies" },
@@ -750,6 +1015,11 @@ fn constrain(s: &mut Sketch, i: &ConstrainInput) -> Result<Value, CommandError> 
             return Err(invalid(format!("There is no entity {e}."))
                 .with_hint("List them with sketch.info."));
         }
+    }
+    if lined_up(i.kind, &i.points, &i.entities) && i.points[0] == i.points[1] {
+        return Err(invalid(format!(
+            "`{name}` with two points needs two different points."
+        )));
     }
     let line = |e: &u64| s.entities[e].kind == "line";
     // a text's baseline (its two points) stands in for a line where only the direction matters
@@ -825,6 +1095,11 @@ fn constrain(s: &mut Sketch, i: &ConstrainInput) -> Result<Value, CommandError> 
         && let Some(c) = s.constraints.get_mut(&id)
     {
         c.extra.insert("quadrant".into(), json!(q));
+    }
+    if let Some(l) = i.label
+        && let Some(c) = s.constraints.get_mut(&id)
+    {
+        c.label_offset = l;
     }
     if reference {
         if !valued {
@@ -991,15 +1266,67 @@ fn info(session: &mut Session, i: InfoInput) -> CommandResult {
     {
         s = b.clone();
     }
-    let converged = s.solve(&SolveOptions {
+    let options = SolveOptions {
         scope: entry.doc.parameters().scope(),
         ..SolveOptions::default()
-    });
+    };
+    let converged = s.solve(&options);
     let regions = built
         .sketches
         .get(&id)
         .map(|b| sf_profile::sketch_regions(b).len());
-    Ok(Output::new(info_value(&s, id, converged, regions)))
+    let mut v = info_value(&s, id, converged, regions);
+    problems_value(&mut v, &s, converged, &options);
+    v["used_by"] = used_by(list, id);
+    Ok(Output::new(v))
+}
+
+/// The features built from the sketch `id` (a profile, a path, a section, the points of a
+/// pattern ...), in the order of the part: one sketch can be shared by several. A suppressed one
+/// says so.
+pub(super) fn used_by(list: &[Value], id: i64) -> Value {
+    list.iter()
+        .filter(|g| {
+            super::state::depends_on(g).contains(&id)
+                || g.get("sketch_id").and_then(Value::as_i64) == Some(id)
+        })
+        .map(|g| {
+            json!({"id": feature_id(g), "name": g["name"].as_str().unwrap_or(""),
+                   "type": feature_type(g),
+                   "suppressed": g["suppressed"].as_bool().unwrap_or(false)})
+        })
+        .collect::<Vec<_>>()
+        .into()
+}
+
+/// What the sketch problems list reads beside the conflicts (P1 error UX): the driving
+/// constraints that repeat the others (`status.redundant`, only for a sketch that solves) and the
+/// loose ends of the outline (`open_ends`, with the gap to the nearest other one). Only
+/// `sketch.info` says it: the scene's outlines of every sketch do not need the extra solves.
+fn problems_value(v: &mut Value, s: &Sketch, converged: bool, options: &SolveOptions) {
+    let redundant = if converged && s.conflicting.is_empty() {
+        s.redundant(options)
+    } else {
+        vec![]
+    };
+    v["status"]["redundant"] = redundant
+        .iter()
+        .filter_map(|id| s.constraints.get(id))
+        .map(|c| {
+            json!({"constraint": c.id, "name": c.name, "kind": c.kind,
+                   "description": s.describe_constraint(c)})
+        })
+        .collect::<Vec<_>>()
+        .into();
+    v["open_ends"] = s
+        .open_ends()
+        .iter()
+        .map(|e| {
+            json!({"point": e.point, "curve": e.curve, "at": e.at,
+                   "nearest": e.nearest, "gap": e.gap})
+        })
+        .collect::<Vec<_>>()
+        .into();
 }
 
 /// What `sketch.info` says of a solved sketch: its plane, points, curves, constraints and status.
@@ -1026,6 +1353,9 @@ pub fn info_value(s: &Sketch, id: i64, converged: bool, regions: Option<usize>) 
                 }
                 if !c.expression.is_empty() {
                     v["expression"] = json!(c.expression);
+                }
+                if c.label_offset != [0.0, 0.0] {
+                    v["label"] = json!(c.label_offset);
                 }
             }
             v
@@ -1219,6 +1549,9 @@ pub fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "sketch.new", CommandKind::Write,
         "Start a sketch on a plane: XY, XZ, YZ or a work plane, or on a flat face of the part (`face`, see model.faces). Returns the sketch's feature id, to draw into with the sketch.add_… commands and then use as the profile of an extrude, revolve, sweep, loft or hole. The sketch begins with a fixed origin point.",
         new_sketch);
+    r.add(MODULE, "sketch.set_plane", CommandKind::Write,
+        "Move a sketch to another plane (Redefine Sketch Plane): XY, XZ, YZ or a work plane built before it (`plane`), or a flat face of the part as it is before the sketch (`face`). The curves, constraints and dimensions keep their place in the sketch's own X and Y; the features built from the sketch follow it. One undo step.",
+        set_plane);
     r.add(
         MODULE,
         "sketch.add_point",
@@ -1312,12 +1645,12 @@ pub fn register(r: &mut CommandRegistry) {
             if (i.from[0] - i.to[0]).hypot(i.from[1] - i.to[1]) < sf_sketch::TOL {
                 return Err(invalid("A line needs two different ends."));
             }
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
+            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
                 let id = sk.add_line(i.from, i.to, i.construction, i.weld);
                 if i.auto_constrain {
                     sk.auto_constrain_new(&[id], 2.0);
                 }
-                Ok(made(sk, &[id]))
+                made_with(sk, &[id], &i.infer, options)
             })
         });
     r.add(MODULE, "sketch.add_polyline", CommandKind::Write,
@@ -1334,12 +1667,12 @@ pub fn register(r: &mut CommandRegistry) {
             if pairs.iter().any(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) < sf_sketch::TOL) {
                 return Err(invalid("Two points in a row are at the same place."));
             }
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
+            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
                 let ids: Vec<u64> = pairs.iter().map(|(a, b)| sk.add_line(*a, *b, i.construction, true)).collect();
                 if i.auto_constrain {
                     sk.auto_constrain_new(&ids, 2.0);
                 }
-                Ok(made(sk, &ids))
+                made_with(sk, &ids, &i.infer, options)
             })
         });
     r.add(
@@ -1350,13 +1683,13 @@ pub fn register(r: &mut CommandRegistry) {
         |s: &mut Session, i: CircleInput| {
             finite("`center`", i.center)?;
             positive("`radius`", i.radius)?;
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
+            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
                 let since = sk.next_id();
                 let id = sk.add_circle(i.center, i.radius, i.construction);
                 if i.weld {
                     sk.weld_new_points(since);
                 }
-                Ok(made(sk, &[id]))
+                made_with(sk, &[id], &i.infer, options)
             })
         },
     );
@@ -1368,13 +1701,13 @@ pub fn register(r: &mut CommandRegistry) {
             if (i.end_deg - i.start_deg).abs() < 1e-9 || !i.start_deg.is_finite() || !i.end_deg.is_finite() {
                 return Err(invalid("The start and end angles must be different numbers."));
             }
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
+            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
                 let since = sk.next_id();
                 let id = sk.add_arc(i.center, i.radius, i.start_deg.to_radians(), i.end_deg.to_radians(), i.construction);
                 if i.weld {
                     sk.weld_new_points(since);
                 }
-                Ok(made(sk, &[id]))
+                made_with(sk, &[id], &i.infer, options)
             })
         });
     r.add(MODULE, "sketch.add_ellipse", CommandKind::Write,
@@ -1501,13 +1834,13 @@ pub fn register(r: &mut CommandRegistry) {
             if (i.corner1[0] - i.corner2[0]).abs() < sf_sketch::TOL || (i.corner1[1] - i.corner2[1]).abs() < sf_sketch::TOL {
                 return Err(invalid("The corners must differ in both x and y."));
             }
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
+            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
                 let since = sk.next_id();
                 let ids = sk.add_rectangle(i.corner1, i.corner2, false);
                 if i.weld {
                     sk.weld_new_points(since);
                 }
-                Ok(made(sk, &ids))
+                made_with(sk, &ids, &i.infer, options)
             })
         });
     r.add(MODULE, "sketch.add_rectangle_center", CommandKind::Write,
@@ -1518,13 +1851,13 @@ pub fn register(r: &mut CommandRegistry) {
             if (i.center[0] - i.corner[0]).abs() < sf_sketch::TOL || (i.center[1] - i.corner[1]).abs() < sf_sketch::TOL {
                 return Err(invalid("The corner must differ from the centre in both x and y."));
             }
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
+            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
                 let since = sk.next_id();
                 let (lines, _centre) = sk.add_rectangle_center(i.center, i.corner, false);
                 if i.weld {
                     sk.weld_new_points(since);
                 }
-                Ok(made(sk, &lines))
+                made_with(sk, &lines, &i.infer, options)
             })
         });
     r.add(MODULE, "sketch.add_slot", CommandKind::Write,
@@ -1625,21 +1958,76 @@ pub fn register(r: &mut CommandRegistry) {
         });
     r.add(MODULE, "sketch.constrain", CommandKind::Write,
         "Add a constraint or a dimension between points and entities of a sketch, then solve. The input schema says what each kind takes. Dimensions are given a name (d1, d2 …) that other dimensions can use in expressions. The answer says how many degrees of freedom are left (0 means fully constrained) and warns about conflicts.",
-        |s: &mut Session, i: ConstrainInput| {
-            edit(s, i.doc.as_deref(), &i.sketch, |sk, options| {
+        |s: &mut Session, mut i: ConstrainInput| {
+            let (doc, sketch) = (i.doc.clone(), i.sketch.clone());
+            edit(s, doc.as_deref(), &sketch, |sk, options| {
+                if let Some(axis) = i.axis {
+                    let line = axis_line(sk, axis);
+                    i.entities.push(line);
+                }
                 let mut answer = constrain(sk, &i)?;
-                if i.reference_if_over
+                let choice = i.if_over.or(i.reference_if_over.then_some(IfOver::Reference));
+                if let Some(choice) = choice
                     && answer["driving"] == json!(true)
                     && let Some(id) = answer["constraint"].as_u64()
                     && sk.constraints.get(&id).is_some_and(sf_sketch::Constraint::is_dimension)
                     && sk.over_constrains(id, options)
                 {
-                    if let Some(c) = sk.constraints.get_mut(&id) {
-                        c.driving = false;
+                    match choice {
+                        IfOver::Reference => {
+                            if let Some(c) = sk.constraints.get_mut(&id) {
+                                c.driving = false;
+                            }
+                            sk.refresh_reference_values();
+                            answer["driving"] = json!(false);
+                            answer["made_reference"] = json!(true);
+                        }
+                        IfOver::Ask => {
+                            let others: Vec<String> = over_culprits(sk, id, options)
+                                .into_iter()
+                                .map(|c| constraint_words(sk, c))
+                                .collect();
+                            let with = if others.is_empty() {
+                                "the other constraints".to_owned()
+                            } else {
+                                others.join(", ")
+                            };
+                            return Err(CommandError::new(
+                                "would_over_constrain",
+                                format!(
+                                    "This dimension would over-constrain the sketch: it repeats or fights {with}."
+                                ),
+                            )
+                            .with_hint(
+                                "Send it again with if_over `reference` (it shows the size and does not drive it) or `replace` (it drives, and the constraints it meets are taken out).",
+                            )
+                            .with_details(json!({"others": others})));
+                        }
+                        IfOver::Replace => {
+                            // take out what it repeats or fights, one at a time, until it no
+                            // longer over-constrains (a few rounds at most)
+                            let mut replaced = Vec::new();
+                            for _ in 0..8 {
+                                if !sk.over_constrains(id, options) {
+                                    break;
+                                }
+                                let Some(c) = over_culprits(sk, id, options).into_iter().next()
+                                else {
+                                    break;
+                                };
+                                replaced.push(constraint_words(sk, c));
+                                sk.remove_constraint(c);
+                            }
+                            if sk.over_constrains(id, options) {
+                                return Err(CommandError::new(
+                                    "would_over_constrain",
+                                    "This dimension cannot drive the sketch: taking out the constraints it meets did not make room for it.",
+                                )
+                                .with_hint("Make it a reference dimension (if_over `reference`), or delete a constraint yourself."));
+                            }
+                            answer["replaced"] = json!(replaced);
+                        }
                     }
-                    sk.refresh_reference_values();
-                    answer["driving"] = json!(false);
-                    answer["made_reference"] = json!(true);
                 }
                 Ok(answer)
             })
@@ -1647,8 +2035,8 @@ pub fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "sketch.set_dimension", CommandKind::Write,
         "Change the number or expression of a dimension, then solve. The geometry moves to satisfy it.",
         |s: &mut Session, i: DimensionInput| {
-            if i.value.is_none() && i.expression.is_none() && i.quadrant.is_none() {
-                return Err(invalid("Give `value`, `expression` or `quadrant`."));
+            if i.value.is_none() && i.expression.is_none() && i.quadrant.is_none() && i.label.is_none() {
+                return Err(invalid("Give `value`, `expression`, `quadrant` or `label`."));
             }
             edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
                 let c = sk.constraints.get_mut(&i.constraint).ok_or_else(|| {
@@ -1662,6 +2050,12 @@ pub fn register(r: &mut CommandRegistry) {
                         return Err(invalid("`quadrant` (0 to 3) only belongs to an angle."));
                     }
                     c.extra.insert("quadrant".into(), json!(q));
+                }
+                if let Some(l) = i.label {
+                    c.label_offset = l;
+                }
+                if i.value.is_some() || i.expression.is_some() {
+                    c.extra.remove(sf_sketch::KEPT_EXPRESSION);
                 }
                 if let Some(v) = i.value {
                     c.value = v;
@@ -1679,6 +2073,12 @@ pub fn register(r: &mut CommandRegistry) {
             edit(s, i.doc.as_deref(), &i.sketch, |sk, _| {
                 let c = sk.constraints.get_mut(&i.constraint).ok_or_else(|| invalid(format!("There is no constraint {}.", i.constraint)))?;
                 c.driving = i.driving;
+                if i.driving
+                    && let Some(kept) = c.extra.remove(sf_sketch::KEPT_EXPRESSION)
+                    && let Some(kept) = kept.as_str()
+                {
+                    c.expression = kept.to_owned();
+                }
                 Ok(json!({"constraint": i.constraint, "driving": i.driving}))
             })
         });
@@ -1730,7 +2130,7 @@ pub fn register(r: &mut CommandRegistry) {
             })
         });
     r.add(MODULE, "sketch.info", CommandKind::Read,
-        "Describe a sketch: its plane, every point with its coordinates, every entity with its geometry (line ends and length, circle centre and radius, arc angles in degrees), every constraint and dimension, the degrees of freedom left, and the number of closed regions.",
+        "Describe a sketch: its plane, every point with its coordinates, every entity with its geometry (line ends and length, circle centre and radius, arc angles in degrees), every constraint and dimension, the degrees of freedom left, and the number of closed regions. `used_by` lists the features built from it (a sketch can be shared: give its id as the sketch of more than one feature, as Extrude1 and Revolve2 from one sketch).",
         info);
     r.mark_destructive("sketch.remove_entity");
 }

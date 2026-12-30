@@ -17,7 +17,8 @@ use sf_standards::parts::{
 #[test]
 fn every_kind_has_a_unique_id_a_standard_and_a_group_and_is_found_by_either_name() {
     let all = kinds();
-    assert_eq!(all.len(), 14);
+    // 14 of P0, the two slotted spring pins of P2 and the nine kinds of wave 3
+    assert_eq!(all.len(), 25);
     let ids: HashSet<&str> = all.iter().map(|k| k.id).collect();
     assert_eq!(ids.len(), all.len());
     for k in all {
@@ -182,7 +183,8 @@ fn a_retaining_ring_lies_beyond_its_groove_when_free() {
             }
             // the groove is shallow: under a tenth of the diameter
             assert!((d1 - d2).abs() < 0.1 * d1, "{id} {s}");
-            assert!(b > 0.0 && b < 0.2 * d1 && th < b, "{id} {s}");
+            // (the smallest rings of P2 are a little wider: DIN 471 3 is 0.8 wide)
+            assert!(b > 0.0 && b < 0.3 * d1 && th < b, "{id} {s}");
             assert!(d1 > last.0 && th >= last.1, "{id} {s}");
             last = (d1, th);
         }

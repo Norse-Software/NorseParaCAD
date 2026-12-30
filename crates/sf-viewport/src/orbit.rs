@@ -510,6 +510,163 @@ impl OrbitCamera {
         }
     }
 
+    /// See all of the box from where the eye is now, inside part of a picture of `size` pixels:
+    /// `free` is that part (min x, min y, max x, max y, y down), and the rest of the picture
+    /// (a strip of tools over its top, say) is left clear. The box ends up in the middle of the
+    /// free part, with `margin` round it as in `fit`.
+    pub fn fit_into(&mut self, bounds: (V3, V3), size: (f64, f64), free: [f64; 4], margin: f64) {
+        let (w, h) = (size.0.max(1.0), size.1.max(1.0));
+        let (fw, fh) = ((free[2] - free[0]).max(1.0), (free[3] - free[1]).max(1.0));
+        self.fit(bounds, w / h, margin);
+        // the picture is as high as the free part is, then the target slides the box down into it
+        // (a few rounds: with a perspective the size depends on where the box is)
+        let mut corners = Vec::new();
+        for x in [bounds.0[0], bounds.1[0]] {
+            for y in [bounds.0[1], bounds.1[1]] {
+                for z in [bounds.0[2], bounds.1[2]] {
+                    corners.push([x, y, z]);
+                }
+            }
+        }
+        for _ in 0..12 {
+            let mut seen = Vec::new();
+            for c in &corners {
+                match self.project(*c, w, h) {
+                    Some((x, y, _)) => seen.push((x, y)),
+                    None => return,
+                }
+            }
+            let x0 = seen.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+            let x1 = seen.iter().map(|p| p.0).fold(f64::MIN, f64::max);
+            let y0 = seen.iter().map(|p| p.1).fold(f64::MAX, f64::min);
+            let y1 = seen.iter().map(|p| p.1).fold(f64::MIN, f64::max);
+            let scale = ((x1 - x0) * margin / fw).max((y1 - y0) * margin / fh);
+            let (dx, dy) = (
+                (free[0] + free[2]) / 2.0 - (x0 + x1) / 2.0,
+                (free[1] + free[3]) / 2.0 - (y0 + y1) / 2.0,
+            );
+            if (scale - 1.0).abs() < 1e-4 && dx.abs() < 0.05 && dy.abs() < 0.05 {
+                break;
+            }
+            // slide first (the model follows), then come closer or go farther
+            self.pan(dx, dy, h);
+            if scale.is_finite() && scale > 0.0 {
+                self.distance *= scale;
+            }
+        }
+    }
+
+    /// See all of the box in a picture of `size` pixels with two parts of it kept clear: `top`
+    /// pixels over the whole width (a strip of tools) and `corner` (width, height) at the top
+    /// right (the navigation cube). When the box framed in the middle of what is under the strip
+    /// does not reach the corner it stays so; else it goes beside the corner or under it,
+    /// whichever shows it bigger. `margin` as in `fit`.
+    pub fn fit_clear(
+        &mut self,
+        bounds: (V3, V3),
+        size: (f64, f64),
+        top: f64,
+        corner: Option<(f64, f64)>,
+        margin: f64,
+    ) {
+        let (w, h) = (size.0.max(1.0), size.1.max(1.0));
+        let top = top.clamp(0.0, h * 0.5);
+        self.fit_clear_in(bounds, (w, h), [0.0, top, w, h], corner, margin);
+    }
+
+    /// Like [`OrbitCamera::fit_clear`], with the box framed in `free` (min x, min y, max x,
+    /// max y, pixels, y down: the part of the picture that nothing lies over, such as the
+    /// floating layout's cards at its sides and the document tabs at its bottom) instead of the
+    /// whole picture under a strip. A `free` part too small (or outside the picture) is the whole
+    /// picture. The cube's `corner` is kept clear as in `fit_clear`.
+    pub fn fit_clear_in(
+        &mut self,
+        bounds: (V3, V3),
+        size: (f64, f64),
+        free: [f64; 4],
+        corner: Option<(f64, f64)>,
+        margin: f64,
+    ) {
+        let (w, h) = (size.0.max(1.0), size.1.max(1.0));
+        let free = [
+            free[0].clamp(0.0, w),
+            free[1].clamp(0.0, h),
+            free[2].clamp(0.0, w),
+            free[3].clamp(0.0, h),
+        ];
+        let free = if free[2] - free[0] >= 1.0 && free[3] - free[1] >= 1.0 {
+            free
+        } else {
+            [0.0, 0.0, w, h]
+        };
+        let mut middle = *self;
+        middle.fit_into(bounds, (w, h), free, margin);
+        let Some((cw, ch)) = corner.filter(|c| c.0 > 0.5 && c.1 > 0.5) else {
+            *self = middle;
+            return;
+        };
+        let hidden = [w - cw, 0.0, w, ch];
+        let clear = |cam: &OrbitCamera| !cam.box_reaches(bounds, w, h, hidden);
+        if clear(&middle) {
+            *self = middle;
+            return;
+        }
+        let shown = |cam: &OrbitCamera| {
+            cam.screen_box(bounds, w, h)
+                .map_or(0.0, |b| (b[2] - b[0]).max(b[3] - b[1]))
+        };
+        let mut best: Option<(f64, OrbitCamera)> = None;
+        for part in [
+            [free[0], free[1], free[2].min(w - cw), free[3]],
+            [free[0], free[1].max(ch), free[2], free[3]],
+        ] {
+            if part[2] - part[0] < 1.0 || part[3] - part[1] < 1.0 {
+                continue;
+            }
+            let mut c = *self;
+            c.fit_into(bounds, (w, h), part, margin);
+            let s = shown(&c);
+            if best.as_ref().is_none_or(|(b, _)| s > *b) {
+                best = Some((s, c));
+            }
+        }
+        *self = best.map_or(middle, |(_, c)| c);
+    }
+
+    /// Whether any of the box, as seen in a picture of this size, lies over the rectangle `area`
+    /// (min x, min y, max x, max y, pixels, y down): the outline of its corners (the box seen is
+    /// that convex shape, not the rectangle round it, whose corners are often empty). A box
+    /// partly behind the eye reaches everywhere.
+    pub fn box_reaches(&self, bounds: (V3, V3), width: f64, height: f64, area: [f64; 4]) -> bool {
+        let mut pts = Vec::with_capacity(8);
+        for x in [bounds.0[0], bounds.1[0]] {
+            for y in [bounds.0[1], bounds.1[1]] {
+                for z in [bounds.0[2], bounds.1[2]] {
+                    match self.project([x, y, z], width, height) {
+                        Some((px, py, _)) => pts.push([px, py]),
+                        None => return true,
+                    }
+                }
+            }
+        }
+        convex_meets_rect(&hull(pts), area)
+    }
+
+    /// Where the box is in a picture of this size: the least and the greatest x and y of its
+    /// corners (pixels, y down). `None` when a corner is behind the eye.
+    pub fn screen_box(&self, bounds: (V3, V3), width: f64, height: f64) -> Option<[f64; 4]> {
+        let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for x in [bounds.0[0], bounds.1[0]] {
+            for y in [bounds.0[1], bounds.1[1]] {
+                for z in [bounds.0[2], bounds.1[2]] {
+                    let (px, py, _) = self.project([x, y, z], width, height)?;
+                    b = [b[0].min(px), b[1].min(py), b[2].max(px), b[3].max(py)];
+                }
+            }
+        }
+        Some(b)
+    }
+
     /// Where a point of the world is in a picture of this size (pixels, y down) and how far along
     /// the view it is. `None` for a point behind the eye. The inverse of `ray`.
     pub fn project(&self, p: V3, width: f64, height: f64) -> Option<(f64, f64, f64)> {
@@ -558,5 +715,91 @@ impl OrbitCamera {
                 (cam.eye, d.map(|v| v / n))
             }
         }
+    }
+}
+
+/// The convex hull of points in the plane, counter-clockwise in a y-up sense (monotone chain).
+fn hull(mut pts: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    pts.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    pts.dedup();
+    if pts.len() < 3 {
+        return pts;
+    }
+    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let mut out: Vec<[f64; 2]> = Vec::new();
+    for pass in 0..2 {
+        let start = out.len();
+        let iter: Box<dyn Iterator<Item = &[f64; 2]>> = if pass == 0 {
+            Box::new(pts.iter())
+        } else {
+            Box::new(pts.iter().rev())
+        };
+        for p in iter {
+            while out.len() >= start + 2 && cross(out[out.len() - 2], out[out.len() - 1], *p) <= 0.0
+            {
+                out.pop();
+            }
+            out.push(*p);
+        }
+        out.pop();
+    }
+    out
+}
+
+/// Whether a convex polygon and a rectangle (min x, min y, max x, max y) overlap with some
+/// area: no axis of the rectangle and no edge of the polygon separates them.
+fn convex_meets_rect(poly: &[[f64; 2]], r: [f64; 4]) -> bool {
+    if poly.is_empty() {
+        return false;
+    }
+    let (x0, x1) = poly
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+    let (y0, y1) = poly
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
+    if x1 <= r[0] || x0 >= r[2] || y1 <= r[1] || y0 >= r[3] {
+        return false;
+    }
+    let corners = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+    let n = poly.len();
+    if n < 3 {
+        return true; // a point or a line inside the rectangle round it
+    }
+    let mid = poly
+        .iter()
+        .fold([0.0, 0.0], |m, p| [m[0] + p[0], m[1] + p[1]]);
+    let mid = [mid[0] / n as f64, mid[1] / n as f64];
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        let normal = [b[1] - a[1], a[0] - b[0]];
+        let along = |p: [f64; 2]| normal[0] * (p[0] - a[0]) + normal[1] * (p[1] - a[1]);
+        // the inside of the polygon is on the side of its middle; the rectangle all on the
+        // other side (or on the edge's line) is separated from it
+        let inside = along(mid).signum();
+        if inside != 0.0 && corners.iter().all(|c| along(*c) * inside <= 1e-9) {
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod reach_tests {
+    use super::*;
+
+    #[test]
+    fn a_triangle_meets_a_rectangle_only_where_it_covers_it() {
+        let tri = hull(vec![[0.0, 0.0], [10.0, 0.0], [0.0, 10.0], [2.0, 2.0]]);
+        assert_eq!(tri.len(), 3);
+        // the empty corner of the box round the triangle
+        assert!(!convex_meets_rect(&tri, [7.0, 7.0, 10.0, 10.0]));
+        assert!(convex_meets_rect(&tri, [1.0, 1.0, 3.0, 3.0]));
+        assert!(convex_meets_rect(&tri, [-5.0, -5.0, 1.0, 1.0]));
+        assert!(!convex_meets_rect(&tri, [11.0, 0.0, 12.0, 1.0]));
+        // a rectangle round all of it
+        assert!(convex_meets_rect(&tri, [-1.0, -1.0, 20.0, 20.0]));
     }
 }

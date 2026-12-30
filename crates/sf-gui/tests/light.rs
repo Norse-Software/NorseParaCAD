@@ -194,10 +194,14 @@ fn slide(h: &mut Harness<'static, App>, label: &str, t: f32) {
     let r = h
         .get_by_role_and_label(egui::accesskit::Role::Slider, label)
         .rect();
+    // (between the ends the handle's centre travels the box less a handle's radius at each end:
+    // the radius of egui's round handle is 2/5 of the slider's height, so at a taller control a
+    // place given as a share of the whole box lands nearer the start)
+    let inset = r.height() / 2.5;
     let x = match t {
         t if t <= 0.0 => r.left() + 1.0,
         t if t >= 1.0 => r.right() - 1.0,
-        t => r.left() + r.width() * t,
+        t => r.left() + inset + (r.width() - 2.0 * inset) * t,
     };
     click(h, egui::pos2(x, r.center().y));
 }

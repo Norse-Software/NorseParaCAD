@@ -92,6 +92,7 @@ fn has_tab(h: &Harness<'static, App>, name: &str) -> bool {
 fn show_print(h: &mut Harness<'static, App>) {
     h.state_mut().shell.settings_open = true;
     h.run_steps(3);
+    h.state_mut().shell.show_print = false; // the tab is on by default: start from off, as a person who switched it off
     reach(h, Role::CheckBox, "Show Print (preview)").click();
     h.run_steps(3);
     assert!(h.state().shell.show_print);
@@ -124,14 +125,27 @@ fn open_window(h: &mut Harness<'static, App>) {
 #[test]
 fn the_print_tab_is_hidden_until_the_setting_is_ticked_and_the_setting_is_remembered() {
     let (mut h, _) = window();
-    assert!(!h.state().shell.show_print);
-    assert!(!has_tab(&h, "Print"), "no Print tab by default");
-    assert!(!h.state().shell.settings().show_print);
-    // a settings file without the key (every file from before) keeps it off as well
-    assert!(!sf_gui::settings::Settings::default().show_print);
+    // the tab is on by default since the public alpha, and the default is what a settings file
+    // without the key (every file from before) gets
+    assert!(h.state().shell.show_print);
+    assert!(has_tab(&h, "Print"), "the Print tab is there by default");
+    assert!(h.state().shell.settings().show_print);
+    assert!(sf_gui::settings::Settings::default().show_print);
     let mut loaded = sf_gui::settings::Settings::default();
     loaded.load_from(&json!({"dark": false}));
+    assert!(loaded.show_print);
+    // a person who switched it off keeps it off
+    loaded.load_from(&json!({"show_print": false}));
     assert!(!loaded.show_print);
+    // switched off, the tab is gone, and the setting brings it back
+    let mut off = h.state().shell.settings();
+    off.show_print = false;
+    h.state_mut().shell.apply_settings(&off);
+    h.run_steps(3);
+    assert!(
+        !has_tab(&h, "Print"),
+        "no Print tab when it is switched off"
+    );
     show_print(&mut h);
     assert!(has_tab(&h, "Print"));
     // the five buttons of the tab are there
@@ -197,7 +211,9 @@ fn the_window_turns_colours_places_and_checks_the_body_with_the_mouse() {
             .as_f64()
             .is_some_and(|z| (z - 30.0).abs() < 1e-6)
     });
-    // the place typed, then Place: the footprint's middle at (50, 60)
+    // the place typed, then Place: the footprint's middle at (50, 60). (An answer still on its way
+    // from the reset would put the body's own place back in the fields.)
+    print_side::quiet(&mut h);
     h.state_mut()
         .shell
         .print

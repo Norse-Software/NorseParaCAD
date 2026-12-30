@@ -8,8 +8,20 @@ use serde_json::{Value, json};
 use crate::docs::Kind;
 use crate::shell::Shell;
 
+/// The title of the parts-list window (also its id).
+pub const BOM_TITLE: &str = "Bill of materials";
+
+/// The tip keys of the assembly panel's crosses and the Interference window's rows (for
+/// `tests/tips.rs`): remove a component, remove a constraint, pick an overlapping part.
+pub const TIP_KEYS: [&str; 4] = [
+    "assembly:Remove component",
+    "assembly:Remove constraint",
+    "assembly:Pick overlap",
+    "assembly:Pick thread",
+];
+
 /// What the solver says about the assembly, in a few words, and how loud.
-pub fn freedom(info: &sf_bridge::AssemblyInfo) -> (String, Color32) {
+pub fn freedom(info: &sf_bridge::AssemblyInfo, t: &crate::theme::Tokens) -> (String, Color32) {
     let r = &info.report;
     if !r.ok {
         let why = if r.message.is_empty() {
@@ -17,18 +29,13 @@ pub fn freedom(info: &sf_bridge::AssemblyInfo) -> (String, Color32) {
         } else {
             r.message.clone()
         };
-        return (why, Color32::from_rgb(220, 70, 60));
+        return (why, t.danger);
     }
     match r.dof {
-        Some(0) => (
-            "Fully constrained".to_owned(),
-            Color32::from_rgb(60, 170, 90),
-        ),
-        Some(n) => (
-            format!("{n} degrees of freedom"),
-            Color32::from_rgb(220, 160, 40),
-        ),
-        None => (r.message.clone(), Color32::GRAY),
+        Some(0) => ("Fully constrained".to_owned(), t.success),
+        Some(1) => ("1 degree of freedom".to_owned(), t.warning),
+        Some(n) => (format!("{n} degrees of freedom"), t.warning),
+        None => (r.message.clone(), t.text_muted),
     }
 }
 
@@ -80,23 +87,25 @@ impl Shell {
     pub fn assembly_ui(&mut self, ui: &mut egui::Ui) {
         let a = self.active;
         let Some(info) = self.docs[a].assembly.clone() else {
-            ui.label("Reading the assembly...");
+            crate::theme::panel::empty(ui, "Reading the assembly...");
             return;
         };
-        ui.label(RichText::new(format!("Assembly: {}", self.docs[a].title)).strong());
-        let (text, colour) = freedom(&info);
+        crate::theme::panel::title(ui, format!("Assembly: {}", self.docs[a].title));
+        let (text, colour) = freedom(&info, &crate::theme::tokens_of(ui));
         ui.colored_label(colour, text);
         for e in &info.report.errors {
-            ui.colored_label(Color32::from_rgb(220, 70, 60), e);
+            ui.colored_label(crate::theme::tokens_of(ui).danger, e);
         }
-        ui.add_space(4.0);
-        ui.label(RichText::new("Components").weak());
+        crate::theme::panel::section(ui, "Components");
         let mut cmd: Option<(&'static str, Value)> = None;
         let mut pick: Option<String> = None;
         let selected = self.selected_component().map(|c| c.name.clone());
         if info.components.is_empty() {
-            ui.label("None yet. Use Place to add a part.");
+            crate::theme::panel::empty(ui, "None yet. Use Place to add a part.");
         }
+        // the right-click menu of a component's row (contextmenu.rs)
+        let row_items = self.tree_row_items(a);
+        let mut row_act: Option<(String, crate::quickmenu::Act)> = None;
         for c in &info.components {
             ui.vertical(|ui| {
                 let mut label = c.name.clone();
@@ -121,10 +130,10 @@ impl Shell {
                     rich = rich.weak();
                 }
                 if c.error.is_some() {
-                    rich = rich.color(Color32::from_rgb(235, 140, 60));
+                    rich = rich.color(crate::theme::tokens_of(ui).warning);
                 }
                 let on = selected.as_deref() == Some(c.name.as_str());
-                let r = ui.selectable_label(on, rich);
+                let r = crate::theme::paint::selectable_row(ui, on, rich);
                 r.widget_info(|| {
                     WidgetInfo::selected(WidgetType::SelectableLabel, true, on, label.clone())
                 });
@@ -135,10 +144,16 @@ impl Shell {
                 if r.clicked() {
                     pick = Some(c.name.clone());
                 }
+                r.context_menu(|ui| {
+                    if let Some(x) = crate::contextmenu::row_menu(ui, &row_items, false) {
+                        row_act = Some((c.name.clone(), x));
+                    }
+                });
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(16.0);
+                    crate::theme::panel::indent(ui, 1);
                     let mut grounded = c.grounded;
-                    let g = ui.add_enabled(
+                    let g = crate::theme::paint::check_enabled(
+                        ui,
                         by_pattern.is_none(),
                         egui::Checkbox::new(&mut grounded, "Grounded"),
                     );
@@ -161,7 +176,7 @@ impl Shell {
                         ));
                     }
                     let mut visible = c.visible;
-                    let v = ui.checkbox(&mut visible, "Visible");
+                    let v = crate::theme::paint::checkbox(ui, &mut visible, "Visible");
                     v.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -177,7 +192,7 @@ impl Shell {
                         ));
                     }
                     let mut sup = c.suppressed;
-                    let s = ui.checkbox(&mut sup, "Suppressed");
+                    let s = crate::theme::paint::checkbox(ui, &mut sup, "Suppressed");
                     s.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -192,47 +207,58 @@ impl Shell {
                             json!({"occurrence": c.name, "suppressed": sup}),
                         ));
                     }
-                    let x = ui.add_enabled(by_pattern.is_none(), egui::Button::new("x").small());
-                    x.widget_info(|| {
-                        WidgetInfo::labeled(
-                            WidgetType::Button,
-                            by_pattern.is_none(),
-                            format!("Remove {}", c.name),
-                        )
-                    });
-                    let x = match &by_pattern {
-                        Some(why) => x.on_disabled_hover_text(why.as_str()),
-                        None => x,
-                    };
-                    if x.clicked() {
+                    let name = format!("Remove {}", c.name);
+                    if crate::dialogshell::remove_button_for(
+                        ui,
+                        &name,
+                        TIP_KEYS[0],
+                        by_pattern.as_deref(),
+                    )
+                    .clicked()
+                    {
                         cmd = Some(("assembly.remove", json!({"occurrence": c.name})));
                     }
                 });
             });
         }
-        ui.add_space(6.0);
-        ui.label(RichText::new("Constraints").weak());
+        crate::theme::panel::section(ui, "Constraints");
         let mut drive: Option<(crate::asmdrive::Target, f64)> = None;
+        // what the menu or a double click on a constraint's row asked for
+        let mut c_act: Option<(
+            sf_bridge::AssemblyConstraint,
+            crate::asmconstraint::ConstraintAct,
+        )> = None;
         if info.constraints.is_empty() {
-            ui.label("None yet. Use Mate, Flush, Angle, Tangent or Insert.");
+            crate::theme::panel::empty(ui, "None yet. Use Mate, Flush, Angle, Tangent or Insert.");
         }
         for c in &info.constraints {
             ui.vertical(|ui| {
                 let colour = if c.error.is_some() {
-                    Color32::from_rgb(220, 70, 60)
+                    crate::theme::tokens_of(ui).danger
                 } else if c.suppressed {
-                    Color32::GRAY
+                    crate::theme::tokens_of(ui).text_muted
                 } else {
                     ui.visuals().text_color()
                 };
-                let l =
-                    ui.colored_label(colour, format!("{}: {} to {}", c.name, c.a.name, c.b.name));
-                l.on_hover_text(match &c.error {
+                // (a suppressed one is drawn faint, as before: a longer text would wrap the row)
+                let text = format!("{}: {} to {}", c.name, c.a.name, c.b.name);
+                let l = ui.add(
+                    egui::Label::new(RichText::new(text).color(colour)).sense(egui::Sense::click()),
+                );
+                let l = l.on_hover_text(match &c.error {
                     Some(e) => e.clone(),
                     None => c.does.clone(),
                 });
+                if l.double_clicked() {
+                    c_act = Some((c.clone(), crate::asmconstraint::ConstraintAct::Edit));
+                }
+                l.context_menu(|ui| {
+                    if let Some(x) = crate::asmconstraint::constraint_menu(ui, c) {
+                        c_act = Some((c.clone(), x));
+                    }
+                });
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(16.0);
+                    crate::theme::panel::indent(ui, 1);
                     if crate::asmdrive::drivable_kind(&c.kind) {
                         ui.label(if c.kind == "gear" { "Ratio" } else { "Offset" });
                         let key =
@@ -266,7 +292,7 @@ impl Shell {
                         }
                     }
                     let mut flip = c.flip;
-                    let f = ui.checkbox(&mut flip, "Flip");
+                    let f = crate::theme::paint::checkbox(ui, &mut flip, "Flip");
                     f.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -282,7 +308,7 @@ impl Shell {
                         ));
                     }
                     let mut sup = c.suppressed;
-                    let s = ui.checkbox(&mut sup, "Left out");
+                    let s = crate::theme::paint::checkbox(ui, &mut sup, "Left out");
                     s.widget_info(|| {
                         WidgetInfo::selected(
                             WidgetType::Checkbox,
@@ -314,11 +340,9 @@ impl Shell {
                             ));
                         }
                     }
-                    let x = ui.small_button("x");
-                    x.widget_info(|| {
-                        WidgetInfo::labeled(WidgetType::Button, true, format!("Remove {}", c.name))
-                    });
-                    if x.clicked() {
+                    let name = format!("Remove {}", c.name);
+                    if crate::dialogshell::remove_button_for(ui, &name, TIP_KEYS[1], None).clicked()
+                    {
                         cmd = Some(("assembly.remove_constraint", json!({"constraint": c.id})));
                     }
                 });
@@ -328,11 +352,17 @@ impl Shell {
         if let Some(name) = pick {
             self.pick_component(&name);
         }
+        if let Some((name, act)) = row_act {
+            self.component_row_run(&name, act);
+        }
         if let Some((name, args)) = cmd {
             self.assembly_command(name, args);
         }
         if drive.is_some() {
             self.drive_open(drive);
+        }
+        if let Some((c, act)) = c_act {
+            self.constraint_act(&c, act);
         }
         self.ops_panel(ui);
         self.explode_panel(ui);
@@ -374,6 +404,58 @@ pub fn overlaps_from(r: &Value) -> crate::shell::Overlaps {
     (r["checked"].as_u64().unwrap_or(0) as usize, pairs)
 }
 
+/// What `assembly.interference` says besides the collisions.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OverlapMore {
+    /// The threads in their holes: the screw, the hole, the thread and the volume they share (when
+    /// it could be worked out).
+    pub threads: Vec<(String, String, String, Option<f64>)>,
+    /// What is said of a collision, by its two components.
+    pub notes: Vec<(String, String, String)>,
+    /// The pairs nothing is known of.
+    pub unread: Vec<String>,
+}
+
+pub fn overlap_more(r: &Value) -> OverlapMore {
+    let text = |v: &Value| v.as_str().unwrap_or("?").to_owned();
+    let list = |k: &str| r[k].as_array().cloned().unwrap_or_default();
+    OverlapMore {
+        threads: list("threads")
+            .iter()
+            .map(|t| {
+                (
+                    text(&t["screw"]),
+                    text(&t["hole"]),
+                    text(&t["thread"]),
+                    t["volume"].as_f64(),
+                )
+            })
+            .collect(),
+        notes: list("overlaps")
+            .iter()
+            .filter(|o| o["note"].is_string())
+            .map(|o| (text(&o["a"]), text(&o["b"]), text(&o["note"])))
+            .collect(),
+        unread: list("not_checked").iter().map(text).collect(),
+    }
+}
+
+/// The sentence for the status line: the collisions, then the threads and what was not checked.
+pub fn overlap_report(r: &Value) -> String {
+    let more = overlap_more(r);
+    let mut s = overlap_summary(&overlaps_from(r));
+    if !more.threads.is_empty() {
+        s.push_str(&format!(
+            "; {} thread(s) in their holes",
+            more.threads.len()
+        ));
+    }
+    if !more.unread.is_empty() {
+        s.push_str(&format!("; {} pair(s) not checked", more.unread.len()));
+    }
+    s
+}
+
 /// The one sentence about an overlap check, for the status line and the window alike.
 pub fn overlap_summary(o: &crate::shell::Overlaps) -> String {
     if o.1.is_empty() {
@@ -386,81 +468,68 @@ pub fn overlap_summary(o: &crate::shell::Overlaps) -> String {
 impl Shell {
     /// The bill of materials and the overlaps the session last found, in windows of their own.
     pub fn assembly_results_ui(&mut self, ctx: &egui::Context) {
-        if let Some(rows) = self.bom.clone() {
-            let mut open = true;
-            self.centred(egui::Window::new("Bill of materials"))
-                .open(&mut open)
-                .collapsible(false)
-                .show(ctx, |ui| {
-                    if rows.is_empty() {
-                        ui.label("There are no components.");
-                        return;
-                    }
-                    if self.bom_levels_ui(ui) {
-                        return;
-                    }
-                    egui::Grid::new("bom").striped(true).show(ui, |ui| {
-                        for h in [
-                            "Item",
-                            "Quantity",
-                            "Part number",
-                            "Description",
-                            "Material",
-                            "Mass (g)",
-                        ] {
-                            ui.label(RichText::new(h).strong());
-                        }
-                        ui.end_row();
-                        for r in &rows {
-                            let text = |k: &str| match &r[k] {
-                                Value::String(s) => s.clone(),
-                                Value::Null => String::new(),
-                                other => other.to_string(),
-                            };
-                            ui.label(text("item"));
-                            ui.label(text("quantity"));
-                            ui.label(text("part_number"));
-                            ui.label(text("description"));
-                            let material = text("material");
-                            if material.is_empty() {
-                                ui.label("-")
-                                    .on_hover_text("The part has no material set. Choose one with Material.");
-                            } else {
-                                ui.label(material);
-                            }
-                            match r["mass_g"].as_f64() {
-                                Some(m) => ui.label(format!("{m:.1}")),
-                                None => ui.label("-").on_hover_text(
-                                    "The mass is not known: the part has no shape to measure (it is missing or failed to build).",
-                                ),
-                            };
-                            ui.end_row();
-                        }
-                    });
-                });
-            if !open {
-                self.bom = None;
-                self.asm_more.bom_levels = None;
-            }
-        }
+        // the bill of materials has a window of its own (`bomui.rs`)
+        self.bom_window_ui(ctx);
+        self.bolt_ui(ctx);
         if let Some((checked, pairs)) = self.overlaps.clone() {
-            let mut open = true;
-            self.centred(egui::Window::new("Interference"))
-                .open(&mut open)
-                .collapsible(false)
-                .show(ctx, |ui| {
+            let unit = self
+                .docs
+                .get(self.active)
+                .map(|d| d.units)
+                .unwrap_or_default();
+            let head = crate::dialogshell::Head::new("Interference")
+                .purpose(crate::dialogshell::purpose_of("Interference"))
+                .closable();
+            let mut pick: Option<String> = None;
+            let more = self.overlap_more.clone();
+            let shown = crate::dialogshell::show(
+                ctx,
+                egui::Id::new("Interference"),
+                self.centred(egui::Window::new("Interference")),
+                &head,
+                |ui| {
                     ui.label(overlap_summary(&(checked, pairs.clone())));
                     if pairs.is_empty() {
                         ui.label(format!("{checked} component(s) checked."));
                     }
                     for (a, b, v) in &pairs {
-                        let r = ui.button(format!("{a} and {b} overlap by {v:.1} mm³"));
-                        if r.clicked() {
-                            self.pick_component(a);
+                        let text = format!(
+                            "{a} and {b} overlap by {}",
+                            sf_core::units::volume(*v, unit, 1)
+                        );
+                        if crate::tips::button(ui, &text, None, TIP_KEYS[2], None).clicked() {
+                            pick = Some(a.clone());
+                        }
+                        for n in more.notes.iter().filter(|n| n.0 == *a && n.1 == *b) {
+                            ui.label(RichText::new(&n.2).weak());
                         }
                     }
-                });
-            if !open {
+                    if !more.threads.is_empty() {
+                        ui.add_space(6.0);
+                        ui.label(format!(
+                            "{} thread(s) in their holes. These are not collisions.",
+                            more.threads.len()
+                        ));
+                    }
+                    for (screw, hole, thread, v) in &more.threads {
+                        let much = v.map_or_else(String::new, |v| {
+                            format!(" ({})", sf_core::units::volume(v, unit, 1))
+                        });
+                        let text = format!("{screw} in {hole}: {thread}{much}");
+                        if crate::tips::button(ui, &text, None, TIP_KEYS[3], None).clicked() {
+                            pick = Some(screw.clone());
+                        }
+                    }
+                    for u in &more.unread {
+                        let colour = crate::theme::tokens_of(ui).danger;
+                        ui.label(RichText::new(format!("Not checked: {u}")).color(colour));
+                    }
+                },
+            );
+            if let Some(a) = pick {
+                self.pick_component(&a);
+            }
+            if shown.closed {
                 self.overlaps = None;
             }
         }

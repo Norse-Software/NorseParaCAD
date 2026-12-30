@@ -301,8 +301,8 @@ Export to PDF, SVG, DXF or PNG.
 
 <img src="docs/images/shot-agent.png" alt="A cover plate built by an AI agent, with the Agent panel listing each command it ran" width="100%">
 
-Every command is also an MCP tool (over 450 of them), so an AI agent can build models in a running
-window. The **Agent** panel shows each step it took, and you choose what it may change. Rules
+Every command (over 550 of them) can be used over MCP, so an AI agent can build models in a running
+window. The agent starts with a short tool list that finds, explains and runs the rest. The **Agent** panel shows each step it took, and you choose what it may change. Rules
 (Rhai scripts stored in a document) and recorded macros use the same commands.
 
 ## Install and run
@@ -390,9 +390,14 @@ cargo build --release -p sf-gui  # the program: target/release/norseparacad
 ./target/release/norseparacad
 ```
 
-To connect an AI agent, build `sf-mcp` with `cargo build --release -p sf-mcp`. Then run
-`sf-mcp --project <folder>` for a session without a window, or start the window with `--agent` and
-run `sf-mcp --attach` to work in it. Release AppImages are built in a container, as described in
+To connect an AI agent to the open window, go to Settings > Agent and menus > Connect an AI program
+and press a copy button: the MCP settings as JSON (Claude Desktop, Antigravity and others), the one
+line for Claude Code, or just the command. They start `norseparacad --mcp-stdio`, which talks to
+the window that is already open (every change still asks first). For a session without a window,
+build `sf-mcp` with `cargo build --release -p sf-mcp` and run `sf-mcp --project <folder>`. A client
+that wants every command as a tool of its own starts `sf-mcp --all-tools`, or sets
+`NORSE_PARACAD_MCP_ALL_TOOLS=1` for `norseparacad --mcp-stdio`.
+Release AppImages are built in a container, as described in
 [`docs/BUILDING-RELEASES.md`](docs/BUILDING-RELEASES.md).
 
 ## Testing
@@ -419,7 +424,7 @@ The project is a Cargo workspace of 34 crates in `crates/` that builds one progr
 | `sf-cam`, `sf-print` | Machining and G-code; print preparation and 3MF |
 | `sf-fem`, `sf-analysis` | Finite-element and beam stress checks |
 | `sf-standards`, `sf-catalog` | Standard data and the parts catalogue |
-| `sf-mcp` | The MCP server: every command is a tool |
+| `sf-mcp` | The MCP server: every command, behind a short tool list |
 | `sf-gui` | The window program (`norseparacad`) |
 | `norse-update`, `sf-update` | Check for updates on request: the shared Norse updater (signed releases, the only network code) and this program's settings |
 | `sf-guards` | Project rules checked as tests (licence, naming, no `unsafe`, version pins) |

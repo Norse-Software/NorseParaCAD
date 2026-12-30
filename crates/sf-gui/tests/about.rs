@@ -199,3 +199,40 @@ fn uses_texture_at(s: &egui::Shape, id: egui::TextureId, at: egui::Rect) -> bool
         _ => false,
     }
 }
+
+/// Real-window run 5: at 1280x720 the About window, centred under the ribbon, ran over the
+/// status line (its room went down to the window's bottom edge). It stays above the status bar.
+#[test]
+fn the_about_window_stays_above_the_status_bar_at_1280_by_720() {
+    for scale in [1.0_f32, 1.25] {
+        let d = Doc::new("Part1.sforge", Kind::Part, vec![], vec![]);
+        let mut shell = Shell::new(vec![d]);
+        shell.ui_scale = scale;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1280.0, 720.0))
+            .with_step_dt(0.05)
+            .build_ui_state(|ui, app: &mut App| app.draw(ui), App::new(shell));
+        h.run_steps(5);
+        h.state_mut().shell.about_open = true;
+        h.run_steps(8);
+        let win = h
+            .ctx
+            .memory(|m| {
+                m.layer_ids()
+                    .filter(|l| l.order == egui::Order::Middle)
+                    .filter_map(|l| m.area_rect(l.id))
+                    .reduce(|a, b| a.union(b))
+            })
+            .expect("the About window");
+        let middle = h.state().shell.central;
+        assert!(
+            win.bottom() <= middle.bottom() + 0.5,
+            "at {scale}: the window {win:?} runs under the status bar (the middle ends at {})",
+            middle.bottom()
+        );
+        assert!(
+            win.top() >= h.state().shell.ribbon_rect.bottom() - 0.5,
+            "at {scale}: the window {win:?} lies over the ribbon"
+        );
+    }
+}

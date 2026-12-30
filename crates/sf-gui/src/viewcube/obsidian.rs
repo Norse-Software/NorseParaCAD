@@ -5,6 +5,7 @@
 use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2, vec2};
 
 use super::skins::{FacetInfo, Skin, circle_points, gradient_fan, gradient_tris, mix};
+use crate::theme::Tokens;
 
 pub(super) const fn rgb(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -100,7 +101,7 @@ pub(super) fn glass_round(
 pub struct ObsidianIce;
 
 impl Skin for ObsidianIce {
-    fn palette(&self) -> Vec<Color32> {
+    fn palette(&self, _t: &Tokens) -> Vec<Color32> {
         vec![
             FACE_DARK.0,
             FACE_DARK.1,
@@ -128,7 +129,7 @@ impl Skin for ObsidianIce {
         ]
     }
 
-    fn contrast_pairs(&self) -> Vec<(&'static str, Color32, Color32, f64)> {
+    fn contrast_pairs(&self, _t: &Tokens) -> Vec<(&'static str, Color32, Color32, f64)> {
         let mut v = Vec::new();
         for face in [FACE_DARK.0, FACE_DARK.1, FACE_LIT.0, FACE_LIT.1] {
             v.push(("engraving on a face", ICE, face, 4.5));
@@ -159,7 +160,7 @@ impl Skin for ObsidianIce {
         }
     }
 
-    fn engraving(&self, hot: bool) -> Vec<(Vec2, Color32)> {
+    fn engraving(&self, hot: bool, _t: &Tokens) -> Vec<(Vec2, Color32)> {
         let main = if hot { ICE_HOT } else { ICE };
         vec![
             // the shadow inside the cut, up left
@@ -173,7 +174,7 @@ impl Skin for ObsidianIce {
         ]
     }
 
-    fn axis(&self, k: usize) -> Color32 {
+    fn axis(&self, k: usize, _t: &Tokens) -> Color32 {
         [X, Y, Z][k.min(2)]
     }
 
@@ -182,7 +183,7 @@ impl Skin for ObsidianIce {
         p.circle_stroke(c, r, Stroke::new(0.8, BALL_RIM));
     }
 
-    fn dot(&self) -> Color32 {
+    fn dot(&self, _t: &Tokens) -> Color32 {
         BALL
     }
 

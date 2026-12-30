@@ -13,9 +13,10 @@ mod extrude;
 mod face_edit;
 mod fillet_variants;
 pub(crate) mod frame;
-mod hole;
+pub(crate) mod hole;
 mod import_shape;
-mod loft;
+pub(crate) mod loft;
+mod mesh;
 mod mirror;
 mod modify;
 mod mould;
@@ -29,6 +30,8 @@ mod primitive;
 mod revolve;
 mod rib;
 mod scale;
+mod sheet_cut;
+pub(crate) mod sheet_flat;
 pub(crate) mod sheetmetal;
 mod shell_variants;
 mod sketch;
@@ -82,6 +85,7 @@ pub(crate) const KNOWN_TYPES: &[&str] = &[
     "sheet_corner",
     "sheet_cutout",
     "sheet_form",
+    "sheet_cut",
     "draft",
     "split",
     "thicken",
@@ -101,6 +105,7 @@ pub(crate) const KNOWN_TYPES: &[&str] = &[
     "frame",
     "plastic",
     "mould_split",
+    "mesh",
 ];
 
 pub(crate) struct Header<'a> {
@@ -134,6 +139,7 @@ pub(crate) fn build(kind: &str, head: &Header, f: &Fields, ctx: &mut BuildContex
         "sheet_corner" => sheetmetal::build_corner(head, f, ctx),
         "sheet_cutout" => sheetmetal::build_cutout(head, f, ctx),
         "sheet_form" => sheetmetal::build_form(head, f, ctx),
+        "sheet_cut" => sheet_cut::build(head, f, ctx),
         "fillet" => fillet_variants::build(head, f, ctx),
         "chamfer" => modify::chamfer(head, f, ctx),
         "shell" => shell_variants::build(head, f, ctx),
@@ -155,6 +161,7 @@ pub(crate) fn build(kind: &str, head: &Header, f: &Fields, ctx: &mut BuildContex
         "frame" => frame::build(head, f, ctx),
         "plastic" => plastic::build(head, f, ctx),
         "mould_split" => mould::build(head, f, ctx),
+        "mesh" => mesh::build(head, f, ctx),
         other => fail(format!(
             "{}: a {other} feature cannot be built by this version yet",
             head.name

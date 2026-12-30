@@ -7,7 +7,7 @@ mod common;
 use common::{Client, scratch};
 use serde_json::json;
 
-const TOOLS: [&str; 12] = [
+const TOOLS: [&str; 21] = [
     "anim_create",
     "anim_delete",
     "anim_list",
@@ -20,6 +20,15 @@ const TOOLS: [&str; 12] = [
     "anim_evaluate",
     "anim_apply",
     "anim_render",
+    "anim_key_copy",
+    "anim_key_easing",
+    "anim_keys_shift",
+    "anim_keys_remove",
+    "anim_track_set",
+    "anim_cut_set",
+    "anim_cut_remove",
+    "anim_camera_rename",
+    "anim_timeline",
 ];
 
 #[test]
@@ -57,10 +66,20 @@ fn the_animation_commands_are_tools_with_schemas() {
 fn a_read_only_server_lists_but_does_not_play() {
     let mut c = Client::start(&["--read-only"]);
     let names = c.tool_names();
-    for t in ["anim_list", "anim_get", "anim_evaluate"] {
+    for t in ["anim_list", "anim_get", "anim_evaluate", "anim_timeline"] {
         assert!(names.contains(&t.to_owned()), "{t}");
     }
-    for t in ["anim_create", "anim_key_set", "anim_apply", "anim_render"] {
+    for t in [
+        "anim_create",
+        "anim_key_set",
+        "anim_apply",
+        "anim_render",
+        "anim_key_copy",
+        "anim_keys_shift",
+        "anim_keys_remove",
+        "anim_track_set",
+        "anim_cut_set",
+    ] {
         assert!(!names.contains(&t.to_owned()), "{t}");
     }
     c.finish();

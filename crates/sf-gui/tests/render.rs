@@ -102,11 +102,8 @@ fn choose(h: &mut Harness<'static, App>, list: &str, entry: &str) {
 }
 
 fn name_box<'a>(h: &'a Harness<'static, App>) -> egui_kittest::Node<'a> {
-    // the last box on the screen that has no name: the boxes of the window all have one, the
-    // name box of the file dialog has none (the dialog is drawn over the window)
-    h.query_all_by_role(egui::accesskit::Role::TextInput)
-        .rfind(|n| n.accesskit_node().label().is_none_or(|l| l.is_empty()))
-        .expect("a box for the name")
+    // the name box of the file dialog, by its name (the old dialog's box had none)
+    h.get_by_label(sf_gui::filebrowser::NAME_FIELD)
 }
 
 fn tick(h: &mut Harness<'static, App>, label: &str) {

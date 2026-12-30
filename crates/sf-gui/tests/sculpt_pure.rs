@@ -5,7 +5,10 @@
 
 use serde_json::json;
 use sf_gui::sculptui::{Brush, BrushSettings, Falloff, StretchMode};
-use sf_gui::sculptview::{Sampler, circle_points, creased, heat_colour, touch, triangle_heat};
+use sf_gui::sculptview::{
+    Sampler, circle_points, creased, drag_depth_share, grab_touch, heat_colour, join_grab, spacing,
+    touch, triangle_heat, view_plane_point,
+};
 use sf_gui::sculptwin::{parse_number, stretched_areas};
 
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -195,6 +198,7 @@ fn settings() -> BrushSettings {
         strength: 0.5,
         falloff: Falloff::Linear,
         cut_in: false,
+        collide: true,
         mirror: [false; 3],
         radial: 1,
     }
@@ -213,7 +217,15 @@ fn a_touch_is_the_stroke_command_with_the_settings_of_the_brush() {
     assert_eq!(a["brush"]["kind"], "draw");
     assert_eq!(a["brush"]["falloff"], "linear");
     assert_eq!(a["brush"]["strength"], json!(0.5));
+    assert_eq!(a["brush"]["collide"], json!(true));
     assert!(a.get("symmetry").is_none());
+    // unticked "Stop at surfaces": the stroke goes through
+    let mut s = settings();
+    s.collide = false;
+    assert_eq!(
+        touch(Brush::Draw, "L", at, None, n, &s).unwrap().1["brush"]["collide"],
+        json!(false)
+    );
     // cut in makes the depth negative
     let mut s = settings();
     s.cut_in = true;
@@ -255,42 +267,33 @@ fn a_touch_is_the_stroke_command_with_the_settings_of_the_brush() {
 }
 
 #[test]
-fn a_grab_pulls_along_the_surface_from_the_last_touch_and_a_mask_touch_paints_the_mask() {
+fn a_grab_step_holds_its_centre_and_moves_by_its_drag_and_a_mask_touch_paints_the_mask() {
     let n = [0.0, 0.0, 1.0];
-    // the first touch of a grab has nothing to pull from
+    // a grab is not made of touches on the skin: it has its own step (BUG-54)
     assert!(touch(Brush::Grab, "L", [0.0; 3], None, n, &settings()).is_none());
-    // the way from the last touch to this one, without the part that goes through the surface
-    let (name, a) = touch(
-        Brush::Grab,
-        "L",
-        [4.0, 3.0, 5.0],
-        Some([1.0, 1.0, 1.0]),
-        n,
-        &settings(),
-    )
-    .unwrap();
+    assert!(
+        touch(
+            Brush::Grab,
+            "L",
+            [4.0, 3.0, 5.0],
+            Some([1.0; 3]),
+            n,
+            &settings()
+        )
+        .is_none()
+    );
+    // the step: the place on the frame it holds and the way it moves, as given (no part of the
+    // way is taken out)
+    let (name, a) = grab_touch("L", [2.0, 0.25, 0.5], [3.0, -2.0, 1.5], &settings());
     assert_eq!(name, "sculpt.stroke");
-    assert_eq!(a["at_point"], json!([1.0, 1.0, 1.0]));
-    assert_eq!(a["drag"], json!([3.0, 2.0, 0.0]));
+    assert_eq!(a["centre"], json!([2.0, 0.25, 0.5]));
+    assert_eq!(a["drag"], json!([3.0, -2.0, 1.5]));
     assert_eq!(a["brush"]["kind"], "grab");
-    // a tilted normal removes the part along it (the normal need not be a unit vector)
-    let a = touch(
-        Brush::Grab,
-        "L",
-        [2.0, 0.0, 0.0],
-        Some([0.0, 0.0, 0.0]),
-        [2.0, 0.0, 0.0],
-        &settings(),
-    )
-    .unwrap()
-    .1;
-    let d: Vec<f64> = a["drag"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|x| x.as_f64().unwrap())
-        .collect();
-    assert!(d.iter().all(|x| x.abs() < 1e-12), "{d:?}");
+    assert_eq!(a["radius"], json!(6.0));
+    assert!(
+        a.get("at_point").is_none() && a.get("depth").is_none(),
+        "{a}"
+    );
     // the mask brush: protect (0), or free (1) with Cut in, in a hard-edged ball
     let (name, a) = touch(Brush::Mask, "L", [1.0, 2.0, 3.0], None, n, &settings()).unwrap();
     assert_eq!(name, "sculpt.mask_set");
@@ -570,62 +573,365 @@ fn a_triangle_is_as_hot_as_its_coolest_corner_so_a_hot_side_does_not_bleed_into_
     assert_eq!(triangle_heat(&mixed, [0, 1, 3]), None);
 }
 
-/// BUG-02: "Grab pulls along the wrong axis". With the camera at Front turned towards
-/// Right, the pointer is dragged to the right over the Right face (+X). What the grab does is
-/// worked out here from the camera and the face, not by the code under test.
-///
-/// Finding: the grab does not map the pointer's screen movement to the world at all. It takes the
-/// two places of the skin under the pointer and pulls along the surface between them, without the
-/// part through the surface (the design that `a_grab_pulls_along_the_surface...` and the mouse
-/// test `grab_pulls_the_bump_along...` assert). On the Right face the surface runs along Y and Z,
-/// so a drag to the right on the screen pulls along Y (towards Back), and never along X. The
-/// screen axis is expected (camera right, which has an X part in this view) is what a grab in the
-/// view plane would do; that is another design, not a mix-up of axes.
+/// BUG-54 (and BUG-02 before it): a grab follows the pointer in the plane of the view. The
+/// point under the pointer in the plane through the grabbed place is worked out here from the
+/// camera's own definition: orthographic, a pixel is `view height / height` millimetres along
+/// the screen's right (+X from Front) and up (+Z); in perspective it is `depth * 2 tan(fov / 2) /
+/// height` at the depth of the place. (This replaces the test of the old design, which slid
+/// along the face and never along X on the Right face.)
 #[test]
-fn on_the_right_face_a_drag_to_the_right_slides_along_the_face_and_never_along_x() {
+fn the_view_plane_point_moves_with_the_pointer_by_the_screen_vector() {
     use sf_viewport::OrbitCamera;
-    // Front is the eye at -Y; turned 35 degrees towards Right it is at (sin 35, -cos 35, 0)
-    let a = 35.0_f64.to_radians();
-    let mut cam = OrbitCamera {
-        perspective: false,
-        ..OrbitCamera::default()
-    };
-    cam.towards = [a.sin(), -a.cos(), 0.0];
-    cam.up = [0.0, 0.0, 1.0];
-    cam.target = [100.0, 0.0, 100.0];
-    cam.distance = 600.0;
     let (w, h) = (800.0, 600.0);
-    let (right, _up) = cam.screen_axes();
-    // the camera's right is mostly +X, with a part along +Y
-    assert!(right[0] > 0.8 && right[1] > 0.4, "{right:?}");
-    // the face x = 100 under the pointer at two places, 80 px apart on the screen
-    let hit = |px: f64, py: f64| {
-        let (o, d) = cam.ray(px, py, w, h);
-        let t = (100.0 - o[0]) / d[0];
-        [100.0, o[1] + t * d[1], o[2] + t * d[2]]
+    let front = OrbitCamera {
+        target: [30.0, 20.0, 15.0],
+        distance: 300.0,
+        towards: [0.0, -1.0, 0.0],
+        up: [0.0, 0.0, 1.0],
+        perspective: false,
+        fov_deg: 45.0,
     };
-    let (from, at) = (hit(360.0, 300.0), hit(440.0, 300.0));
-    let (name, a) = touch(
-        Brush::Grab,
-        "L",
-        at,
-        Some(from),
-        [1.0, 0.0, 0.0],
-        &settings(),
-    )
-    .unwrap();
-    assert_eq!(name, "sculpt.stroke");
-    let drag: Vec<f64> = a["drag"]
-        .as_array()
-        .unwrap()
+    let mm = 2.0 * 300.0 * (22.5_f64).to_radians().tan() / h;
+    let anchor = [30.0, 0.0, 15.0];
+    let at = |px: f64, py: f64| view_plane_point(&front, w, h, px, py, anchor).unwrap();
+    // the middle of the picture is the target's line of sight, at the depth of the anchor
+    let mid = at(400.0, 300.0);
+    assert!(dist(mid, [30.0, 0.0, 15.0]) < 1e-9, "{mid:?}");
+    for (dx, dy, want) in [
+        (40.0, 0.0, [40.0 * mm, 0.0, 0.0]),
+        (-40.0, 0.0, [-40.0 * mm, 0.0, 0.0]),
+        (0.0, -30.0, [0.0, 0.0, 30.0 * mm]),
+    ] {
+        let p = at(400.0 + dx, 300.0 + dy);
+        let d = [0, 1, 2].map(|k| p[k] - mid[k]);
+        assert!(dist(d, want) < 1e-9, "{dx} {dy}: {d:?} vs {want:?}");
+    }
+    // turned and in perspective: the eye 35 degrees round from Front and 20 up
+    let (a, b) = (35.0_f64.to_radians(), 20.0_f64.to_radians());
+    let towards = [a.sin() * b.cos(), -a.cos() * b.cos(), b.sin()];
+    let up = {
+        let u = [0, 1, 2].map(|k| [0.0, 0.0, 1.0][k] - towards[2] * towards[k]);
+        let l = dist(u, [0.0; 3]);
+        u.map(|c| c / l)
+    };
+    let cam = OrbitCamera {
+        target: [30.0, 20.0, 15.0],
+        distance: 250.0,
+        towards,
+        up,
+        perspective: true,
+        fov_deg: 45.0,
+    };
+    let f = towards.map(|c| -c);
+    let right = [
+        f[1] * up[2] - f[2] * up[1],
+        f[2] * up[0] - f[0] * up[2],
+        f[0] * up[1] - f[1] * up[0],
+    ];
+    let eye = [0, 1, 2].map(|k| cam.target[k] + 250.0 * towards[k]);
+    let depth: f64 = (0..3).map(|k| (anchor[k] - eye[k]) * f[k]).sum();
+    let mm = depth * 2.0 * (22.5_f64).to_radians().tan() / h;
+    let (x0, y0, _) = cam.project(anchor, w, h).unwrap();
+    let p0 = view_plane_point(&cam, w, h, x0, y0, anchor).unwrap();
+    assert!(dist(p0, anchor) < 1e-9, "{p0:?}");
+    let p1 = view_plane_point(&cam, w, h, x0 + 36.0, y0 - 24.0, anchor).unwrap();
+    let want = [0, 1, 2].map(|k| anchor[k] + (36.0 * right[k] + 24.0 * up[k]) * mm);
+    assert!(dist(p1, want) < 1e-9, "{p1:?} vs {want:?}");
+}
+
+/// Steps of one grab that wait for the session are one step by the sum of their drags; a step of
+/// another grab (another centre, layer or radius) or of another brush is not joined.
+#[test]
+fn queued_steps_of_one_grab_are_joined_by_adding_their_drags() {
+    let s = settings();
+    let (_, mut back) = grab_touch("L", [0.0, 0.5, 0.5], [1.0, 0.0, 2.0], &s);
+    let (_, next) = grab_touch("L", [0.0, 0.5, 0.5], [0.5, -1.0, 0.25], &s);
+    assert!(join_grab(&mut back, &next));
+    assert_eq!(back["drag"], json!([1.5, -1.0, 2.25]));
+    let (_, other_centre) = grab_touch("L", [0.0, 0.5, 0.75], [1.0, 0.0, 0.0], &s);
+    assert!(!join_grab(&mut back, &other_centre));
+    let (_, other_layer) = grab_touch("M", [0.0, 0.5, 0.5], [1.0, 0.0, 0.0], &s);
+    assert!(!join_grab(&mut back, &other_layer));
+    let mut wider = s;
+    wider.radius = 9.0;
+    let (_, other_radius) = grab_touch("L", [0.0, 0.5, 0.5], [1.0, 0.0, 0.0], &wider);
+    assert!(!join_grab(&mut back, &other_radius));
+    let (_, draw) = touch(Brush::Draw, "L", [0.0; 3], None, [0.0, 0.0, 1.0], &s).unwrap();
+    assert!(!join_grab(&mut back, &draw));
+    assert_eq!(back["drag"], json!([1.5, -1.0, 2.25]), "left as it was");
+}
+
+/// BUG-58: Draw and Inflate lay the touches of a drag a tenth of the radius apart (a third
+/// before, and still a third while the session is behind), and each after the first gives the
+/// share of the depth that keeps the build-up per millimetre what touches a third of the radius
+/// apart with the whole depth gave; the other brushes keep a third and the whole. 0.2 mm is the
+/// least.
+#[test]
+fn draw_and_inflate_lay_touches_a_tenth_of_the_radius_apart_with_a_third_of_the_depth() {
+    for b in [Brush::Draw, Brush::Inflate] {
+        assert!((spacing(b, 44.0, false) - 4.4).abs() < 1e-12);
+        assert!((spacing(b, 10.0, false) - 1.0).abs() < 1e-12);
+        assert!((spacing(b, 1.0, false) - 0.2).abs() < 1e-12);
+        // behind: a third, as before
+        assert!((spacing(b, 44.0, true) - 13.2).abs() < 1e-12);
+        assert!((drag_depth_share(b, 44.0, 4.4) - 1.0 / 3.0).abs() < 1e-12);
+        assert!((drag_depth_share(b, 44.0, 13.2) - 1.0).abs() < 1e-12);
+        // radius 1: 0.2 apart instead of 0.3
+        assert!((drag_depth_share(b, 1.0, 0.2) - 0.2 / 0.3).abs() < 1e-12);
+        // the depth per millimetre of the drag: as touches 0.3 r apart with the whole depth
+        let r = 20.0;
+        for behind in [false, true] {
+            let apart = spacing(b, r, behind);
+            let per_mm = drag_depth_share(b, r, apart) / apart;
+            assert!((per_mm - 1.0 / (0.3 * r)).abs() < 1e-12);
+        }
+    }
+    for b in [Brush::Smooth, Brush::Pinch, Brush::Flatten, Brush::Mask] {
+        assert!((spacing(b, 10.0, false) - 3.0).abs() < 1e-12);
+        assert!((drag_depth_share(b, 10.0, 3.0) - 1.0).abs() < 1e-12);
+    }
+}
+
+// ---------------------------------------------------------------- the crease pass, faster
+
+/// `creased` as it was made before it kept the triangles of each point in two flat lists and
+/// the unit normals of the triangles once (a list per point, every unit worked out again in the
+/// inner loop): the oracle of the tests below.
+fn creased_before(
+    positions: &[[f32; 3]],
+    triangles: &[[u32; 3]],
+    crease_degrees: f64,
+) -> (Vec<f64>, Vec<f64>, Vec<u32>) {
+    type V = [f64; 3];
+    let sub = |a: V, b: V| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let cross = |a: V, b: V| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let dot = |a: V, b: V| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let unit = |a: V| {
+        let l = dot(a, a).sqrt();
+        if l < 1e-300 {
+            [0.0, 0.0, 1.0]
+        } else {
+            [a[0] / l, a[1] / l, a[2] / l]
+        }
+    };
+    let wide = |p: [f32; 3]| p.map(f64::from);
+    let face: Vec<V> = triangles
         .iter()
-        .map(|x| x.as_f64().unwrap())
+        .map(|t| {
+            let [a, b, c] = t.map(|i| wide(positions[i as usize]));
+            cross(sub(b, a), sub(c, a))
+        })
         .collect();
-    // along the face: nothing along X, a move along Y (the face is seen at an angle, so the
-    // way across it is longer than the way across the screen would be)
-    assert!(drag[0].abs() < 1e-12, "{drag:?}");
-    assert!(drag[1].abs() > 10.0, "{drag:?}");
-    // the same 80 px in the plane of the view is along the camera's right, with an X part
-    let view_plane = [0, 1, 2].map(|k| right[k] * 80.0 * cam.view_height() / h);
-    assert!(view_plane[0] > 10.0, "{view_plane:?}");
+    let mut at_vertex: Vec<Vec<usize>> = vec![Vec::new(); positions.len()];
+    for (k, t) in triangles.iter().enumerate() {
+        for &i in t {
+            at_vertex[i as usize].push(k);
+        }
+    }
+    let limit = crease_degrees.to_radians().cos();
+    let mut out_p = Vec::new();
+    let mut out_n = Vec::new();
+    let mut out_i = Vec::new();
+    for (k, t) in triangles.iter().enumerate() {
+        let own = unit(face[k]);
+        for &i in t {
+            let mut sum = [0.0; 3];
+            for &j in &at_vertex[i as usize] {
+                if dot(unit(face[j]), own) >= limit {
+                    for c in 0..3 {
+                        sum[c] += face[j][c];
+                    }
+                }
+            }
+            let n = unit(sum);
+            out_p.extend(positions[i as usize].map(f64::from));
+            out_n.extend(n);
+            out_i.push(out_i.len() as u32);
+        }
+    }
+    (out_p, out_n, out_i)
+}
+
+/// A box-like bumpy mesh: a grid on the six faces of a cube (hard edges at the cube's edges,
+/// gentle bumps on the faces), a triangle with no area, and a triangle with a corner twice.
+fn bumpy_box(n: u32) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
+    let mut p: Vec<[f32; 3]> = Vec::new();
+    let mut index = std::collections::HashMap::new();
+    let mut at = |q: [i32; 3], p: &mut Vec<[f32; 3]>| -> u32 {
+        *index.entry(q).or_insert_with(|| {
+            let bump = ((q[0] * 7 + q[1] * 13 + q[2] * 3) % 5) as f32 * 0.02;
+            p.push([
+                q[0] as f32 + bump,
+                q[1] as f32 - bump,
+                q[2] as f32 + 0.5 * bump,
+            ]);
+            (p.len() - 1) as u32
+        })
+    };
+    let n = n as i32;
+    let mut t = Vec::new();
+    for axis in 0..3 {
+        for side in [0, n] {
+            for i in 0..n {
+                for j in 0..n {
+                    let q = |a: i32, b: i32| {
+                        let mut v = [0; 3];
+                        v[axis] = side;
+                        v[(axis + 1) % 3] = a;
+                        v[(axis + 2) % 3] = b;
+                        v
+                    };
+                    let (a, b, c, d) = (
+                        at(q(i, j), &mut p),
+                        at(q(i + 1, j), &mut p),
+                        at(q(i + 1, j + 1), &mut p),
+                        at(q(i, j + 1), &mut p),
+                    );
+                    if side == 0 {
+                        t.push([a, c, b]);
+                        t.push([a, d, c]);
+                    } else {
+                        t.push([a, b, c]);
+                        t.push([a, c, d]);
+                    }
+                }
+            }
+        }
+    }
+    t.push([t[3][0], t[3][0], t[3][1]]);
+    let flat = [t[5][0], t[5][1], t[5][1]];
+    t.push(flat);
+    (p, t)
+}
+
+#[test]
+fn the_crease_pass_gives_what_it_gave_before_to_the_bit() {
+    let (p, t) = bumpy_box(9);
+    for degrees in [10.0, 40.0, 89.0, 120.0] {
+        let now = creased(&p, &t, degrees);
+        let before = creased_before(&p, &t, degrees);
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&now.0), bits(&before.0), "{degrees}");
+        assert_eq!(bits(&now.1), bits(&before.1), "{degrees}");
+        assert_eq!(now.2, before.2, "{degrees}");
+    }
+}
+
+#[test]
+fn the_indexed_crease_pass_draws_every_corner_the_same_with_fewer_vertices() {
+    use sf_gui::sculptview::creased_indexed;
+    for (p, t) in [bumpy_box(9), fold(20.0), fold(90.0)] {
+        for degrees in [10.0, 40.0, 120.0] {
+            let all = creased(&p, &t, degrees);
+            let few = creased_indexed(&p, &t, degrees);
+            assert_eq!(few.2.len(), all.2.len());
+            for (c, &v) in few.2.iter().enumerate() {
+                let v = v as usize;
+                for k in 0..3 {
+                    assert_eq!(few.0[3 * v + k].to_bits(), all.0[3 * c + k].to_bits());
+                    assert_eq!(few.1[3 * v + k].to_bits(), all.1[3 * c + k].to_bits());
+                }
+            }
+            // no two vertices are the same point with the same normal
+            let mut seen = std::collections::HashSet::new();
+            for v in 0..few.0.len() / 3 {
+                let key: Vec<u64> = (0..3)
+                    .flat_map(|k| [few.0[3 * v + k].to_bits(), few.1[3 * v + k].to_bits()])
+                    .collect();
+                assert!(seen.insert(key), "vertex {v} twice");
+            }
+        }
+    }
+    // on the bumpy box a smooth face shares its points: far fewer vertices than corners
+    let (p, t) = bumpy_box(9);
+    let few = creased_indexed(&p, &t, 40.0);
+    assert!(
+        few.0.len() / 3 < few.2.len() / 3,
+        "{} vertices",
+        few.0.len() / 3
+    );
+}
+
+/// Milliseconds for the crease pass of a skin of about 131k triangles, in a release build (the
+/// pass before took about 20 ms per 100k triangles on the machine the budget was set on).
+const CREASED_131K_MS: f64 = 15.0;
+
+#[test]
+#[ignore = "time budget: run with --release -- --ignored"]
+fn the_crease_pass_on_131k_triangles_is_quick() {
+    for n in [105, 204] {
+        let (p, t) = bumpy_box(n);
+        let time = |f: &dyn Fn() -> usize| {
+            let mut ms = Vec::new();
+            let mut out = 0;
+            for _ in 0..5 {
+                let s = std::time::Instant::now();
+                out = f();
+                ms.push(s.elapsed().as_secs_f64() * 1000.0);
+            }
+            ms.sort_by(|a, b| a.total_cmp(b));
+            (ms[2], out)
+        };
+        let (before, vb) = time(&|| creased_before(&p, &t, 40.0).0.len() / 3);
+        let (now, vn) = time(&|| creased(&p, &t, 40.0).0.len() / 3);
+        let (indexed, vi) = time(&|| sf_gui::sculptview::creased_indexed(&p, &t, 40.0).0.len() / 3);
+        println!(
+            "{} triangles: creased before {before:.2} ms ({vb} vertices), now {now:.2} ms ({vn}), indexed {indexed:.2} ms ({vi} vertices)",
+            t.len()
+        );
+        if n == 105 && !cfg!(debug_assertions) {
+            assert!(indexed <= CREASED_131K_MS, "{indexed:.2} ms");
+        }
+    }
+}
+
+#[test]
+fn the_kept_crease_pass_follows_moved_points_to_the_pass_made_in_full() {
+    use sf_gui::sculptview::{KeptCrease, creased_indexed};
+    let (mut p, t) = bumpy_box(12);
+    let t = std::sync::Arc::new(t);
+    let mut kept = KeptCrease::new(&p, &t, 40.0);
+    let mut seed = 0x5eed_u64;
+    let mut next = move || {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((seed >> 33) as f64) / f64::from(1u32 << 31)
+    };
+    for round in 0..40 {
+        // a dab: the points near a place move along a direction; some rounds fold an edge hard
+        // (the corners there split another way), one moves nothing, one moves almost all
+        let centre = [next() * 12.0, next() * 12.0, next() * 12.0];
+        let push = if round % 7 == 3 { 3.0 } else { 0.15 };
+        let reach = if round == 20 { 100.0 } else { 2.5 };
+        if round != 10 {
+            for q in &mut p {
+                let d = (0..3)
+                    .map(|k| (f64::from(q[k]) - centre[k]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                if d < reach {
+                    let w = (1.0 - d / reach) as f32;
+                    q[0] += w * push as f32 * 0.3;
+                    q[1] -= w * push as f32 * 0.5;
+                    q[2] += w * push as f32;
+                }
+            }
+        }
+        assert!(kept.follow(&p, &t, 40.0), "round {round}");
+        let full = creased_indexed(&p, &t, 40.0);
+        let bits = |x: &[f64]| x.iter().map(|c| c.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&kept.out.0), bits(&full.0), "positions, round {round}");
+        assert_eq!(bits(&kept.out.1), bits(&full.1), "normals, round {round}");
+        assert_eq!(kept.out.2, full.2, "corners, round {round}");
+    }
+    // other triangles: not followed
+    let other = std::sync::Arc::new(t[1..].to_vec());
+    assert!(!kept.follow(&p, &other, 40.0));
 }

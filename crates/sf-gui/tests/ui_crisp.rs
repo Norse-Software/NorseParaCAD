@@ -5,8 +5,9 @@
 //! are written up in `docs/UI-CRISP.md`.
 
 use eframe::egui::Color32;
-use sf_gui::app::visuals;
+use sf_gui::app::visuals_for;
 use sf_gui::crisp::contrast;
+use sf_gui::theme::Look;
 use sf_icons::{Palette, tone};
 
 /// 4.5:1 for text of normal size (WCAG AA), 3:1 for disabled text and for icons.
@@ -35,7 +36,12 @@ fn icon_colour(dark: bool, dim: bool, tone: [u8; 4]) -> Color32 {
 }
 
 fn rows(dark: bool) -> Vec<Row> {
-    let v = visuals(dark);
+    rows_in(Look::Frost, dark)
+}
+
+/// The rows of a look (Frost is the default; Navy and Rose are held to the same).
+fn rows_in(look: Look, dark: bool) -> Vec<Row> {
+    let v = visuals_for(look, dark);
     let grounds: [(&str, Color32); 3] = [
         ("panel", v.panel_fill),
         ("text field", v.extreme_bg_color),
@@ -361,4 +367,34 @@ fn text_lines_and_rectangles_are_rounded_to_whole_pixels_by_the_tessellator() {
 
 fn kind() -> sf_gui::docs::Kind {
     sf_gui::docs::Kind::Part
+}
+
+#[test]
+fn every_text_and_icon_colour_has_enough_contrast_in_the_navy_look_too() {
+    low_in(Look::Navy);
+}
+
+#[test]
+fn every_text_and_icon_colour_has_enough_contrast_in_the_rose_look_too() {
+    low_in(Look::Rose);
+}
+
+fn low_in(look: Look) {
+    let low: Vec<String> = [true, false]
+        .into_iter()
+        .flat_map(|dark| rows_in(look, dark))
+        .filter(|r| r.ratio < r.min)
+        .map(|r| {
+            format!(
+                "{} {} / {} on {}: {:.2} < {:.1}",
+                look.key(),
+                if r.dark { "dark" } else { "light" },
+                r.what,
+                r.on,
+                r.ratio,
+                r.min
+            )
+        })
+        .collect();
+    assert!(low.is_empty(), "too little contrast:\n{}", low.join("\n"));
 }

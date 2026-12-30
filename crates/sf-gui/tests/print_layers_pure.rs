@@ -274,11 +274,10 @@ fn the_layer_view_draws_each_piece_under_the_layer_with_its_light_cut_face_and_a
         .collect();
     assert_eq!(ghosts.len(), 1, "only the model is above 8");
     assert_eq!(ghosts[0].colour, red);
+    // (its top face is not in the solid part: the cut face lies on it, and two solid faces on
+    // one place fight in the picture; the cut face is the printed top)
     let sup = at_top.iter().find(|b| b.id == 0x7000_0001).unwrap();
-    assert!(
-        (sup.faces.iter().flatten().map(area).sum::<f64>() - (2.0 * 36.0 + 4.0 * 48.0)).abs()
-            < 1e-6
-    );
+    assert!((sup.faces.iter().flatten().map(area).sum::<f64>() - (36.0 + 4.0 * 48.0)).abs() < 1e-6);
 }
 
 #[test]
@@ -300,4 +299,33 @@ fn the_track_maps_the_pointer_to_the_layer_and_back() {
         layer_at(y_of(40, top, bottom, 100) + 3.0, top, bottom, 100),
         40
     );
+}
+
+/// At the top layer of a body the cut face lies at the body's top: the solid part must not carry
+/// the top face as well (two solid faces on one place fight in the picture); a body's floor on the
+/// plane (layer 1 of a hanging piece) is still printed, and with no cut face nothing is dropped.
+#[test]
+fn the_solid_top_face_is_left_out_where_the_cut_face_lies_on_it() {
+    let red = [214, 40, 40];
+    let b = boxed(1, "Solid1", red, [0.0, 0.0, 0.0], [40.0, 30.0, 20.0]);
+    let total = |b: &Body| b.faces.iter().flatten().map(area).sum::<f64>();
+    let lv = |top: f64| LayerView {
+        bottom: top - 0.2,
+        top,
+        mid: top - 0.1,
+        ghost: true,
+    };
+    let at_top = layered(vec![b.clone()], &lv(20.0), 7);
+    assert!(at_top.iter().any(|x| x.id >= CAP_FROM), "a cut face");
+    let solid = at_top.iter().find(|x| x.id == 1).unwrap();
+    // sides 2 (40 + 30) x 20 and the floor 1200, no top
+    assert!(
+        (total(solid) - (2800.0 + 1200.0)).abs() < 1e-6,
+        "{}",
+        total(solid)
+    );
+    // a layer in the middle: the same solid (sides to 10, floor)
+    let mid = layered(vec![b], &lv(10.0), 7);
+    let solid = mid.iter().find(|x| x.id == 1).unwrap();
+    assert!((total(solid) - (1400.0 + 1200.0)).abs() < 1e-6);
 }

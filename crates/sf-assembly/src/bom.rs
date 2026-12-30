@@ -9,9 +9,10 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::library::{key_for, read_document};
+use crate::library::key_for;
 use crate::model::{Assembly, Occurrence};
 use crate::rebuild::label_of;
+use crate::variants::{read_variant, variant_key};
 
 /// One line of a parts list: one part, however many times it appears.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -26,6 +27,8 @@ pub struct Row {
     pub key: String,
     pub path: String,
     pub occurrences: Vec<i64>,
+    /// The variant of the file's family table this row counts, when it is placed as one.
+    pub variant: Option<String>,
 }
 
 /// The columns a parts list shows when it is not told, and how wide each is (millimetres at a
@@ -62,13 +65,19 @@ impl Row {
             key: crate::model::text(v, "key", ""),
             path: crate::model::text(v, "path", ""),
             occurrences: list,
+            variant: v.get("variant").and_then(Value::as_str).map(str::to_owned),
         }
     }
 
     pub fn to_json(&self) -> Value {
-        json!({"item": self.item, "quantity": self.quantity, "part_number": self.part_number,
+        let mut v = json!({"item": self.item, "quantity": self.quantity, "part_number": self.part_number,
                "description": self.description, "material": self.material, "mass": self.mass,
-               "key": self.key, "path": self.path, "occurrences": self.occurrences})
+               "key": self.key, "path": self.path, "occurrences": self.occurrences});
+        // only when there is one, so a list without variants reads and writes as before
+        if let Some(variant) = &self.variant {
+            v["variant"] = json!(variant);
+        }
+        v
     }
 }
 
@@ -128,9 +137,10 @@ fn collect(
     } else {
         o.reference.resolve(base)
     };
+    let variant = crate::variants::variant_of(o);
     if recurse
         && let Some(p) = &path
-        && let Ok(doc) = read_document(p)
+        && let Ok(doc) = read_variant(p, variant.as_deref())
         && doc.kind == sf_core::model::DocKind::Assembly
     {
         let inner = Assembly::from_model(&doc.model);
@@ -147,14 +157,8 @@ fn collect(
     }
 
     // two variants of one part file are two parts
-    let variant = crate::variants::variant_of(o);
     let key = match &path {
-        Some(p) => {
-            key_for(p)
-                + &variant
-                    .as_ref()
-                    .map_or_else(String::new, |v| format!("#{v}"))
-        }
+        Some(p) => variant_key(&key_for(p), variant.as_deref()),
         None => {
             let own = if o.reference.path.is_empty() {
                 label_of(o)
@@ -182,7 +186,9 @@ fn collect(
     if let Some(i) = name.rfind(':') {
         name.truncate(i);
     }
-    let doc = path.as_ref().and_then(|p| read_document(p).ok());
+    let doc = path
+        .as_ref()
+        .and_then(|p| read_variant(p, variant.as_deref()).ok());
     let model = doc.as_ref().map(|d| &d.model);
     order.push(key.clone());
     grouped.insert(
@@ -200,6 +206,7 @@ fn collect(
                 .as_ref()
                 .map_or_else(String::new, |p| p.display().to_string()),
             occurrences: vec![o.id],
+            variant,
             ..Row::default()
         },
     );

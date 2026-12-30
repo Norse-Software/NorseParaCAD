@@ -14,6 +14,8 @@ use super::types::Expr;
 
 const MODULE: &str = "part";
 
+mod props;
+
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct ListInput {
@@ -121,6 +123,7 @@ fn effect(s: &mut Session, doc: &str, t: &ParameterTable) -> Result<Value, Comma
         DocKind::Assembly | DocKind::Cam
     ) {
         // an assembly's constraints and a sheet's numbers read them on the next rebuild
+        props::refresh(s, doc, None);
         return Ok(json!({
             "parameters": show(t),
             "note": "The document follows on its next rebuild (assembly.info, cam.info).",
@@ -128,6 +131,8 @@ fn effect(s: &mut Session, doc: &str, t: &ParameterTable) -> Result<Value, Comma
     }
     let r = rebuilt_now(s, doc)?;
     super::state::settle_refs(s, doc, &r)?;
+    // computed document properties keep their shown text in step with the parameters
+    props::refresh(s, doc, Some(&r));
     Ok(json!({
         "parameters": show(t),
         "bodies": bodies_summary(&r),
@@ -585,143 +590,6 @@ fn unlink(s: &mut Session, i: UnlinkInput) -> CommandResult {
     Ok(noted(Output::new(effect(s, &doc, &t)?)))
 }
 
-// ------------------------------------------------------------------ document properties
-
-fn properties_of(s: &Session, doc: &str) -> Result<serde_json::Map<String, Value>, CommandError> {
-    Ok(s.entry(Some(doc))?
-        .1
-        .doc
-        .model
-        .get("properties")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default())
-}
-
-fn property_rows(m: &serde_json::Map<String, Value>) -> Value {
-    Value::Array(
-        m.iter()
-            .map(|(k, v)| {
-                json!({
-                    "key": k,
-                    "value": sf_core::params::py_str(v),
-                    "standard": matches!(k.as_str(), "Title" | "PartNumber" | "Designer"),
-                })
-            })
-            .collect(),
-    )
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct PropertySetInput {
-    doc: Option<String>,
-    /// The property's name: letters, digits and underscores, starting with a letter, at most 40
-    /// characters. `Title`, `PartNumber` and `Designer` are the ones the title block already knows.
-    key: String,
-    /// Its text, at most 500 characters.
-    value: String,
-}
-
-fn property_set(s: &mut Session, i: PropertySetInput) -> CommandResult {
-    let doc = part_id(s, i.doc.as_deref())?;
-    let first_letter = i
-        .key
-        .chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic());
-    if !first_letter || !sf_core::params::is_identifier(&i.key) || i.key.len() > 40 {
-        return Err(CommandError::new(
-            "invalid_input",
-            format!(
-                "`{}` is not a valid property name: letters, digits and underscores, starting with a letter, at most 40 characters.",
-                i.key
-            ),
-        ));
-    }
-    if i.value.chars().count() > 500 {
-        return Err(CommandError::new(
-            "invalid_input",
-            "A property value is at most 500 characters.",
-        ));
-    }
-    let mut m = properties_of(s, &doc)?;
-    m.insert(i.key.clone(), Value::String(i.value.clone()));
-    s.document_mut(Some(&doc))?
-        .model
-        .insert("properties".to_owned(), Value::Object(m.clone()));
-    Ok(Output::new(
-        json!({"doc": doc, "properties": property_rows(&m)}),
-    ))
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct SetTitleInput {
-    doc: Option<String>,
-    /// The new name of the document, at most 100 characters.
-    title: String,
-}
-
-/// Name a part or assembly: the `Title` property, which the tab shows for a document that has not
-/// been saved to a file yet (and the title block of a drawing reads).
-fn set_title(s: &mut Session, i: SetTitleInput) -> CommandResult {
-    let title = i.title.trim().to_owned();
-    if title.is_empty() || title.chars().count() > 100 {
-        return Err(CommandError::new(
-            "invalid_input",
-            "A title is 1 to 100 characters.",
-        ));
-    }
-    property_set(
-        s,
-        PropertySetInput {
-            doc: i.doc,
-            key: "Title".to_owned(),
-            value: title,
-        },
-    )
-}
-
-fn property_list(s: &mut Session, i: DocOnly) -> CommandResult {
-    let doc = part_id(s, i.doc.as_deref())?;
-    let m = properties_of(s, &doc)?;
-    Ok(Output::new(
-        json!({"doc": doc, "properties": property_rows(&m)}),
-    ))
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct PropertyRemoveInput {
-    doc: Option<String>,
-    key: String,
-}
-
-fn property_remove(s: &mut Session, i: PropertyRemoveInput) -> CommandResult {
-    let doc = part_id(s, i.doc.as_deref())?;
-    let mut m = properties_of(s, &doc)?;
-    if m.remove(&i.key).is_none() {
-        return Err(CommandError::new(
-            "unknown_property",
-            format!("There is no property `{}`.", i.key),
-        )
-        .with_hint(format!(
-            "The properties are: {}.",
-            m.keys().cloned().collect::<Vec<_>>().join(", ")
-        )));
-    }
-    let model = &mut s.document_mut(Some(&doc))?.model;
-    if m.is_empty() {
-        model.remove("properties");
-    } else {
-        model.insert("properties".to_owned(), Value::Object(m.clone()));
-    }
-    Ok(Output::new(
-        json!({"doc": doc, "properties": property_rows(&m)}),
-    ))
-}
-
 pub fn register(r: &mut CommandRegistry) {
     r.add(
         MODULE,
@@ -771,24 +639,5 @@ pub fn register(r: &mut CommandRegistry) {
     r.add(MODULE, "param.unlink", CommandKind::Write,
         "Cut the link of a linked parameter: it keeps its current expression and can be edited again. Example: {\"name\": \"thickness\"}",
         unlink);
-    r.add(MODULE, "part.property_set", CommandKind::Write,
-        "Set a custom document property (a key and a text) on a part or assembly. Drawings can show it in the title block as `Model.<key>`, and the parts list (assembly.bom) lists the properties of each part. Title, PartNumber and Designer are the properties the title block already uses. Example: {\"key\": \"Supplier\", \"value\": \"Acme AS\"}",
-        property_set);
-    r.add(MODULE, "part.set_title", CommandKind::Write,
-        "Name the part or assembly: sets its Title property, which the document's tab shows until it is saved to a file (the file name is shown after that) and which a drawing's title block reads. Example: {\"title\": \"Cover Plate\"}",
-        set_title);
-    r.add(
-        MODULE,
-        "part.property_list",
-        CommandKind::Read,
-        "List the document properties (key, value) of a part or assembly. Example: {}",
-        property_list,
-    );
-    r.add(
-        MODULE,
-        "part.property_remove",
-        CommandKind::Write,
-        "Remove a document property. Example: {\"key\": \"Supplier\"}",
-        property_remove,
-    );
+    props::register(r);
 }

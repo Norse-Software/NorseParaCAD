@@ -15,6 +15,7 @@ use indexmap::IndexMap;
 use crate::command::{
     CommandError, CommandHooks, CommandKind, CommandRegistry, CommandResult, CommandSpec,
 };
+use crate::extra::Extra;
 use crate::model::Document;
 
 /// How many steps back the history keeps.
@@ -52,9 +53,85 @@ struct State {
     docs: IndexMap<String, DocEntry>,
 }
 
+/// A change to one extra member of one document that can be taken back and made again on the
+/// member as it is, without a copy of the document: what a step of the history keeps instead of
+/// the documents as they were, for a command that says what it changed (a sculpt stroke says
+/// which points moved and how). The module that keeps the member makes it.
+pub trait MemberDelta {
+    /// Take the change back: the member is as the change left it. When the change cannot be
+    /// taken (the member is not what it expects) it says why and changes nothing.
+    fn undo(&self, extra: &mut Extra) -> Result<(), String>;
+    /// Make the change again: the member is as it was before the change.
+    fn redo(&self, extra: &mut Extra) -> Result<(), String>;
+    /// This change followed by `later` (made on what this one left) as one change, when the two
+    /// can be put together.
+    fn then(&self, later: &dyn MemberDelta) -> Option<Rc<dyn MemberDelta>>;
+    /// About how many bytes the change keeps.
+    fn bytes(&self) -> usize;
+    fn as_any(&self) -> &dyn Any;
+}
+
+/// A change a command made and described (see [`Session::offer_delta`]).
+#[derive(Clone)]
+struct Offer {
+    doc: String,
+    member: String,
+    /// The version of the member the change was made on, and the one it made.
+    from: u64,
+    to: u64,
+    delta: Rc<dyn MemberDelta>,
+}
+
+/// The changes the commands that ran so far in the current step described, in order. `broken`
+/// once one of them changed something it did not describe.
+#[derive(Clone, Default)]
+struct Offers {
+    list: Vec<Offer>,
+    broken: bool,
+}
+
+impl Offers {
+    fn push(&mut self, o: Offer) {
+        if let Some(last) = self.list.last_mut()
+            && last.doc == o.doc
+            && last.member == o.member
+            && last.to == o.from
+            && let Some(both) = last.delta.then(o.delta.as_ref())
+        {
+            last.delta = both;
+            last.to = o.to;
+            return;
+        }
+        self.list.push(o);
+    }
+
+    fn extend(&mut self, other: Offers) {
+        self.broken |= other.broken;
+        for o in other.list {
+            self.push(o);
+        }
+    }
+}
+
+/// What a step of the history takes the documents back (or forward) to.
+enum UndoStep {
+    /// The documents as they were.
+    Snapshot(State),
+    /// A change to one member of one document (a sculpt stroke) from version `from` of the
+    /// member to version `to`: taken back on `to` (which then is `from` again, and gets its
+    /// number back) or made again on `from`.
+    SculptDelta {
+        doc: String,
+        member: String,
+        from: u64,
+        to: u64,
+        delta: Rc<dyn MemberDelta>,
+    },
+}
+
 struct Step {
     label: String,
-    state: State,
+    change: UndoStep,
     /// Who made the change: set by a front end that has more than one kind of user.
     origin: Option<String>,
 }
@@ -91,9 +168,21 @@ pub struct Session {
     quiet: u32,
     /// Above zero while [`Session::preview`] runs.
     previewing: u32,
+    /// Set while [`Session::all_or_nothing`] runs the steps of a batch.
+    in_batch: bool,
+    /// What the running command wants its undo step called, instead of its own name.
+    step_name: Option<String>,
     origin: Option<String>,
     catalog: (u64, Rc<Vec<CommandSpec>>),
     ext: HashMap<TypeId, Box<dyn Any>>,
+    /// The changes described by the commands of the step that is being made (see
+    /// [`Session::offer_delta`]).
+    offers: Offers,
+    /// How deep writing commands are running inside each other.
+    running: u32,
+    /// Whether described changes are kept as the steps of the history (see
+    /// [`Session::set_delta_undo`]).
+    delta_undo: bool,
 }
 
 impl Default for Session {
@@ -118,9 +207,14 @@ impl Session {
             registry: None,
             quiet: 0,
             previewing: 0,
+            in_batch: false,
+            step_name: None,
             origin: None,
             catalog: (0, Rc::new(Vec::new())),
             ext: HashMap::new(),
+            offers: Offers::default(),
+            running: 0,
+            delta_undo: true,
         }
     }
 
@@ -156,6 +250,12 @@ impl Session {
         self.docs.insert(id.clone(), entry);
         self.active = Some(id.clone());
         id
+    }
+
+    /// Say that a document with no file of its own came from one (a copy of an example), so its
+    /// scripts are trusted no more than those of a file that was opened.
+    pub fn mark_from_disk(&mut self, id: &str) {
+        self.from_disk.insert(id.to_owned());
     }
 
     /// Say that a document came from a file the disk keeps read-only (or that it no longer does).
@@ -309,9 +409,16 @@ impl Session {
 
     // -- files ----------------------------------------------------------------
 
+    /// Whether the commands that run now are the person's own, given in the program's window
+    /// (origin [`crate::host::PERSON`]), not an agent's or a caller nobody named.
+    pub fn from_person(&self) -> bool {
+        self.origin.as_deref() == Some(crate::host::PERSON)
+    }
+
     /// A path as a command gave it: relative to the project folder (or the
     /// working folder when there is none). A path that is going to be written must
-    /// stay inside the project folder, when there is one.
+    /// stay inside the project folder, when there is one, unless the person's own window
+    /// gave it: a file the person chose in the window is written where they chose.
     pub fn resolve_path(&self, path: &str, for_write: bool) -> Result<PathBuf, CommandError> {
         if path.trim().is_empty() {
             return Err(CommandError::new("invalid_input", "The path is empty."));
@@ -321,7 +428,10 @@ impl Session {
             None => std::env::current_dir().unwrap_or_default(),
         };
         let full = normalise(&base.join(path));
-        if for_write && let Some(project) = &self.project_dir {
+        if for_write
+            && !self.from_person()
+            && let Some(project) = &self.project_dir
+        {
             let project = project
                 .canonicalize()
                 .unwrap_or_else(|_| normalise(project));
@@ -381,12 +491,14 @@ impl Session {
             .iter()
             .map(|(id, e)| (id.clone(), e.generation))
             .collect();
+        let offers = std::mem::take(&mut self.offers);
         self.quiet += 1;
         self.previewing += 1;
         let r = f(self);
         self.previewing = self.previewing.saturating_sub(1);
         self.quiet = self.quiet.saturating_sub(1);
         self.restore(before);
+        self.offers = offers;
         for (id, g) in generations {
             if let Some(e) = self.docs.get_mut(&id) {
                 e.generation = g;
@@ -399,6 +511,44 @@ impl Session {
     /// command that would write a file can write it somewhere that does not matter instead.
     pub fn previewing(&self) -> bool {
         self.previewing > 0
+    }
+
+    /// Run the steps of a batch for the command that is running: the commands `f` runs make no
+    /// undo steps of their own, and none runs that could not be taken back
+    /// ([`crate::batch::refusal`]). When `f` fails, a document opened meanwhile is closed and the
+    /// active document is the one it was; the running command, failing with it, puts back what
+    /// is in the documents.
+    pub(crate) fn all_or_nothing<R>(
+        &mut self,
+        f: impl FnOnce(&mut Session) -> Result<R, CommandError>,
+    ) -> Result<R, CommandError> {
+        let (open, active, quiet) = (self.ids(), self.active.clone(), self.quiet);
+        self.quiet = quiet + 1;
+        self.in_batch = true;
+        let r = f(self);
+        self.in_batch = false;
+        // (not one less: a command that crashed may have left it raised)
+        self.quiet = quiet;
+        if r.is_err() {
+            for id in self.ids() {
+                if !open.contains(&id) {
+                    self.close_document(&id);
+                    crate::track::forget(self, &id);
+                }
+            }
+            self.active = active.filter(|id| self.docs.contains_key(id));
+        }
+        r
+    }
+
+    /// Whether the commands that run now are the steps of a batch.
+    pub fn in_batch(&self) -> bool {
+        self.in_batch
+    }
+
+    /// Give the undo step of the running command a name of its own.
+    pub(crate) fn name_step(&mut self, name: &str) {
+        self.step_name = Some(name.to_owned());
     }
 
     /// The commands that can be called now.
@@ -433,18 +583,67 @@ impl Session {
         }
     }
 
-    /// Give every document whose content now differs from `before` a new
-    /// generation.
-    fn stamp_changes(&mut self, before: &State) {
-        let changed: Vec<String> = self
+    /// Take back what a command that failed did: as `restore`, and a document that had nothing
+    /// unsaved before has nothing unsaved now.
+    fn take_back(&mut self, before: State) {
+        let clean: Vec<String> = before
             .docs
             .iter()
-            .filter(|(id, now)| before.docs.get(*id).is_none_or(|was| was.doc != now.doc))
+            .filter(|(_, e)| !e.dirty())
             .map(|(id, _)| id.clone())
             .collect();
-        for id in changed {
-            let t = self.next_tick();
+        self.restore(before);
+        for id in clean {
             if let Some(e) = self.docs.get_mut(&id) {
+                e.saved_generation = e.generation;
+            }
+        }
+    }
+
+    /// The documents whose content now differs from `before` (or that were not open then),
+    /// each with whether it was open then.
+    fn changed_since(&self, before: &State) -> Vec<(String, bool)> {
+        self.docs
+            .iter()
+            .filter_map(|(id, now)| match before.docs.get(id) {
+                None => Some((id.clone(), false)),
+                Some(was) => (was.doc != now.doc).then(|| (id.clone(), true)),
+            })
+            .collect()
+    }
+
+    /// As `changed_since`, after putting back every extra member whose content a command did not
+    /// change but that it took a new version of (a command that looked at a member for changing
+    /// and changed nothing): its version stays the one the history knows.
+    fn settle(&mut self, before: &State) -> Vec<(String, bool)> {
+        for (id, now) in self.docs.iter_mut() {
+            let Some(was) = before.docs.get(id) else {
+                continue;
+            };
+            let same: Vec<String> = now
+                .doc
+                .extra
+                .keys()
+                .filter(|k| {
+                    let (a, b) = (now.doc.extra.member(k), was.doc.extra.member(k));
+                    a.zip(b).is_some_and(|(a, b)| a.rev() != b.rev() && a == b)
+                })
+                .cloned()
+                .collect();
+            for k in same {
+                if let Some(m) = was.doc.extra.member(&k) {
+                    now.doc.extra.insert_member(k, m.clone());
+                }
+            }
+        }
+        self.changed_since(before)
+    }
+
+    /// Give each of these documents a new generation.
+    fn stamp(&mut self, changed: &[(String, bool)]) {
+        for (id, _) in changed {
+            let t = self.next_tick();
+            if let Some(e) = self.docs.get_mut(id) {
                 e.generation = t;
             }
         }
@@ -463,11 +662,91 @@ impl Session {
         self.origin = origin;
     }
 
-    fn push_undo(&mut self, label: String, state: State) {
+    /// Say what the running command changed in an extra member of a document, so the step of
+    /// the history can keep that instead of a copy of the documents. `from` is the version of the
+    /// member ([`Extra::rev`]) the change was made on; the member must now be the version the
+    /// change made. The step uses it only when it covers everything the step changed (otherwise
+    /// it keeps the documents as before, as for any command).
+    pub fn offer_delta(&mut self, doc: &str, member: &str, from: u64, delta: Rc<dyn MemberDelta>) {
+        if !self.delta_undo {
+            return;
+        }
+        let Some(to) = self.docs.get(doc).and_then(|e| e.doc.extra.rev(member)) else {
+            return;
+        };
+        self.offers.push(Offer {
+            doc: doc.to_owned(),
+            member: member.to_owned(),
+            from,
+            to,
+            delta,
+        });
+    }
+
+    /// Whether the history keeps described changes (the default) or, for every step, the
+    /// documents as they were. The two give the same documents on undo and redo; the second
+    /// keeps more memory. For tests that compare the two, and as a way out should a described
+    /// change ever be wrong.
+    pub fn set_delta_undo(&mut self, on: bool) {
+        self.delta_undo = on;
+    }
+
+    /// The step for what changed since `before`, when the described changes cover it: one
+    /// member of one document, every link of the chain of versions accounted for.
+    fn delta_step(
+        &self,
+        before: &State,
+        changed: &[(String, bool)],
+        offers: &Offers,
+    ) -> Option<UndoStep> {
+        if offers.broken || offers.list.len() != 1 {
+            return None;
+        }
+        let o = &offers.list[0];
+        let [(id, true)] = changed else {
+            return None;
+        };
+        let was = &before.docs.get(id)?.doc;
+        let now = &self.docs.get(id)?.doc;
+        if *id != o.doc
+            || was.extra.rev(&o.member) != Some(o.from)
+            || now.extra.rev(&o.member) != Some(o.to)
+            || !was.same_except(now, &o.member)
+        {
+            return None;
+        }
+        // in a debug build, prove the step: taken back it gives the member as it was, made
+        // again the member as it is
+        #[cfg(debug_assertions)]
+        {
+            let mut back = now.extra.clone();
+            let undone = o.delta.undo(&mut back);
+            let same = undone.is_ok() && back.member(&o.member) == was.extra.member(&o.member);
+            let redone = o.delta.redo(&mut back);
+            let again = redone.is_ok() && back.member(&o.member) == now.extra.member(&o.member);
+            debug_assert!(
+                same && again,
+                "the change described for `{}` does not undo and redo to the same member",
+                o.member
+            );
+            if !(same && again) {
+                return None;
+            }
+        }
+        Some(UndoStep::SculptDelta {
+            doc: o.doc.clone(),
+            member: o.member.clone(),
+            from: o.from,
+            to: o.to,
+            delta: Rc::clone(&o.delta),
+        })
+    }
+
+    fn push_undo(&mut self, label: String, change: UndoStep) {
         let origin = self.origin.clone();
         self.undo.push(Step {
             label,
-            state,
+            change,
             origin,
         });
         if self.undo.len() > UNDO_DEPTH {
@@ -488,20 +767,37 @@ impl Session {
         run: impl FnOnce(&mut Session) -> CommandResult,
     ) -> CommandResult {
         let before = (kind == CommandKind::Write).then(|| self.state());
+        // the changes this command describes are its own; those of the commands before it in the
+        // same step wait outside
+        let outer = before.is_some().then(|| std::mem::take(&mut self.offers));
+        if before.is_some() {
+            self.running += 1;
+        }
         let mut notes: Vec<String> = Vec::new();
         for h in hooks {
             notes.extend(h.before(self, name, args));
         }
         // a command that panics must not take the session with it
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)))
-            .unwrap_or_else(|_| {
+            .unwrap_or_else(|payload| {
+                // what the panic said, for a report the person can copy (`internal.crash`)
+                let said = payload
+                    .downcast_ref::<&str>()
+                    .map(|s| (*s).to_owned())
+                    .or_else(|| payload.downcast_ref::<String>().cloned())
+                    .unwrap_or_default();
                 Err(
                     CommandError::new("internal_error", format!("`{name}` crashed.")).with_hint(
                         "This is a bug in Norse ParaCAD. The document is as it was before the command.",
-                    ),
+                    )
+                    .with_details(serde_json::json!({
+                        "command": name,
+                        "args": args,
+                        "panic": said,
+                    })),
                 )
             });
-        let Some(before) = before else {
+        let (Some(before), Some(outer)) = (before, outer) else {
             return match outcome {
                 Ok(mut out) => {
                     for h in hooks {
@@ -513,39 +809,54 @@ impl Session {
                 err => err,
             };
         };
+        self.running -= 1;
+        let label = self.step_name.take().unwrap_or_else(|| name.to_owned());
+        let mine = std::mem::replace(&mut self.offers, outer);
         match outcome {
             Err(e) => {
-                self.restore(before);
+                self.take_back(before);
+                for h in hooks {
+                    h.taken_back(self, name);
+                }
                 Err(e)
             }
             Ok(mut out) => {
                 if let Some(id) = self.changed_read_only(&before) {
-                    self.restore(before);
+                    self.take_back(before);
                     return Err(CommandError::new(
                         "read_only",
                         format!("`{id}` is read-only, so `{name}` did not change it."),
                     )
                     .with_hint("Use Save a copy to keep your work in a new file, or turn read-only off first (document.set_read_only)."));
                 }
-                self.stamp_changes(&before);
+                // the documents are compared with `before` once here and once after the hooks
+                // (a comparison of a member nobody changed is a pointer comparison)
+                let mut changed = self.settle(&before);
+                self.stamp(&changed);
                 if !hooks.is_empty() {
-                    let changed: Vec<String> = self
-                        .docs
-                        .iter()
-                        .filter(|(id, now)| {
-                            before.docs.get(*id).is_none_or(|was| was.doc != now.doc)
-                        })
-                        .map(|(id, _)| id.clone())
-                        .collect();
+                    let ids: Vec<String> = changed.iter().map(|(id, _)| id.clone()).collect();
                     for h in hooks {
-                        notes.extend(h.after(self, name, args, &out, &changed));
+                        notes.extend(h.after(self, name, args, &out, &ids));
                     }
                     // what the hooks did is part of the same step
-                    self.stamp_changes(&before);
+                    changed = self.settle(&before);
+                    self.stamp(&changed);
                 }
                 out.warnings.extend(notes);
-                if self.differs(&before) && self.group.is_none() && self.quiet == 0 {
-                    self.push_undo(name.to_owned(), before);
+                let differs = changed.iter().any(|(_, was_open)| *was_open);
+                let mut mine = mine;
+                if !changed.is_empty() && mine.list.is_empty() {
+                    // changed something without saying what
+                    mine.broken = true;
+                }
+                if differs && self.group.is_none() && self.quiet == 0 {
+                    let step = self
+                        .delta_step(&before, &changed, &mine)
+                        .unwrap_or(UndoStep::Snapshot(before));
+                    self.push_undo(label, step);
+                } else if self.running > 0 || self.group.is_some() {
+                    // part of a bigger step (a rule, a group): it decides
+                    self.offers.extend(mine);
                 }
                 Ok(out)
             }
@@ -558,6 +869,7 @@ impl Session {
         match &mut self.group {
             Some(g) => g.depth += 1,
             None => {
+                self.offers = Offers::default();
                 self.group = Some(Group {
                     label: label.to_owned(),
                     before: self.state(),
@@ -576,9 +888,14 @@ impl Session {
         g.depth -= 1;
         if g.depth == 0 {
             let g = self.group.take().expect("checked above");
+            let offers = std::mem::take(&mut self.offers);
             if self.differs(&g.before) {
+                let changed = self.changed_since(&g.before);
+                let step = self
+                    .delta_step(&g.before, &changed, &offers)
+                    .unwrap_or(UndoStep::Snapshot(g.before));
                 let own = std::mem::replace(&mut self.origin, g.origin);
-                self.push_undo(g.label, g.before);
+                self.push_undo(g.label, step);
                 self.origin = own;
             }
         }
@@ -596,14 +913,17 @@ impl Session {
             .undo
             .pop()
             .ok_or_else(|| CommandError::new("nothing_to_undo", "There is nothing to undo."))?;
-        let current = self.state();
-        self.restore(step.state);
-        self.redo.push(Step {
-            label: step.label.clone(),
-            state: current,
-            origin: step.origin,
-        });
-        Ok(step.label)
+        match self.take_step(step, false) {
+            Ok(back) => {
+                let label = back.label.clone();
+                self.redo.push(back);
+                Ok(label)
+            }
+            Err((step, e)) => {
+                self.undo.push(step);
+                Err(e)
+            }
+        }
     }
 
     pub fn redo(&mut self) -> Result<String, CommandError> {
@@ -612,14 +932,115 @@ impl Session {
             .redo
             .pop()
             .ok_or_else(|| CommandError::new("nothing_to_redo", "There is nothing to redo."))?;
-        let current = self.state();
-        self.restore(step.state);
-        self.undo.push(Step {
-            label: step.label.clone(),
-            state: current,
-            origin: step.origin,
-        });
-        Ok(step.label)
+        match self.take_step(step, true) {
+            Ok(back) => {
+                let label = back.label.clone();
+                self.undo.push(back);
+                Ok(label)
+            }
+            Err((step, e)) => {
+                self.redo.push(step);
+                Err(e)
+            }
+        }
+    }
+
+    /// Go to what a step of the history holds, and give the step that comes back (for the
+    /// other list). A step that cannot be taken is given back with the error, and nothing has
+    /// changed.
+    #[allow(clippy::result_large_err)]
+    fn take_step(&mut self, step: Step, forward: bool) -> Result<Step, (Step, CommandError)> {
+        let Step {
+            label,
+            change,
+            origin,
+        } = step;
+        let back = match change {
+            UndoStep::Snapshot(state) => {
+                let current = self.state();
+                self.restore(state);
+                UndoStep::Snapshot(current)
+            }
+            UndoStep::SculptDelta {
+                doc,
+                member,
+                from,
+                to,
+                delta,
+            } => {
+                let (expect, then) = if forward { (from, to) } else { (to, from) };
+                let problem = match self.docs.get_mut(&doc) {
+                    // a document closed since has nothing to take back
+                    None => None,
+                    Some(entry) if entry.doc.extra.rev(&member) != Some(expect) => {
+                        Some(format!("`{member}` was changed outside the history"))
+                    }
+                    Some(entry) => {
+                        // changed where it is (a delta checks before it changes anything, so
+                        // one that fails leaves the member as it was)
+                        let done = if forward {
+                            delta.redo(&mut entry.doc.extra)
+                        } else {
+                            delta.undo(&mut entry.doc.extra)
+                        };
+                        match done {
+                            Err(why) => Some(why),
+                            Ok(()) => {
+                                // the content is that version again: it gets its number back,
+                                // so the steps below find the version they were made on
+                                let stamped = entry.doc.extra.restamp(&member, then);
+                                debug_assert!(stamped, "a member just changed is shared");
+                                self.tick += 1;
+                                entry.generation = self.tick;
+                                None
+                            }
+                        }
+                    }
+                };
+                let change = UndoStep::SculptDelta {
+                    doc,
+                    member,
+                    from,
+                    to,
+                    delta,
+                };
+                if let Some(why) = problem {
+                    let e = CommandError::new(
+                        "history_out_of_step",
+                        format!("The step `{label}` cannot be taken: {why}."),
+                    )
+                    .with_hint("This is a bug in Norse ParaCAD. The document is as it was before.");
+                    return Err((
+                        Step {
+                            label,
+                            change,
+                            origin,
+                        },
+                        e,
+                    ));
+                }
+                change
+            }
+        };
+        Ok(Step {
+            label,
+            change: back,
+            origin,
+        })
+    }
+
+    /// About how many bytes the steps of the history keep apart from the documents they share
+    /// (the described changes; a step that keeps the documents as they were counts nothing here,
+    /// what it holds is shared with the documents until they change).
+    pub fn history_delta_bytes(&self) -> usize {
+        self.undo
+            .iter()
+            .chain(&self.redo)
+            .map(|s| match &s.change {
+                UndoStep::SculptDelta { delta, .. } => delta.bytes(),
+                UndoStep::Snapshot(_) => 0,
+            })
+            .sum()
     }
 
     fn guard_history(&self) -> Result<(), CommandError> {

@@ -197,13 +197,15 @@ fn a_bump_under_the_floor_needs_support_and_a_cut_through_the_wall_is_not_printa
         "flat top on the bed needs less support"
     );
 
-    // a deep cut from the top through to below the bottom makes the skin cross itself
+    // a deep cut from the top through to below the bottom makes the skin cross itself (with
+    // the brush told not to stop at surfaces: by default it would stop at the bottom)
     let mut rig = Rig::new();
     rig.ok("sculpt.create", json!({"name": "b", "shape": "box", "width": 20, "depth": 20, "height": 20, "resolution": 8}));
     rig.ok("sculpt.layer_add", json!({"name": "l"}));
     rig.ok(
         "sculpt.stroke",
-        json!({"layer": "l", "centre": [0.5, 0.5, 1], "radius": 8, "depth": -30}),
+        json!({"layer": "l", "centre": [0.5, 0.5, 1], "radius": 8, "depth": -30,
+               "brush": {"collide": false}}),
     );
     let h = rig.ok("sculpt.health", json!({}));
     assert_eq!(h["printable"], json!(false));

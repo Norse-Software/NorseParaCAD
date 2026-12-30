@@ -62,6 +62,9 @@ pub struct Live {
     pub rule_log: VecDeque<String>,
     pub params: Vec<Param>,
     pub scenes: u64,
+    /// How many times something changed that a window which keeps a copy of the session's data
+    /// (Animate, Timeline) must read again: the history moved, or an agent wrote.
+    pub changes: u64,
     pub last_took_ms: f64,
     pub last_generation: u64,
     /// The newest try a feature dialog has asked for: a try still waiting for the session when a
@@ -164,6 +167,7 @@ impl Live {
             rule_log: VecDeque::new(),
             params: Vec::new(),
             scenes: 0,
+            changes: 0,
             last_took_ms: 0.0,
             last_generation: 0,
             newest_preview: Arc::new(AtomicU64::new(0)),
@@ -197,6 +201,7 @@ impl Live {
                 Update::Event(e) => {
                     if e.origin != "gui" && e.ok && e.kind != sf_core::command::CommandKind::Read {
                         polled.foreign = true;
+                        self.changes += 1;
                     }
                     for w in &e.warnings {
                         self.rule_log.push_back(format!("{}: {}", e.command, w));
@@ -210,6 +215,9 @@ impl Live {
                     );
                 }
                 Update::History(u, r) => {
+                    if self.undo != u || self.redo != r {
+                        self.changes += 1;
+                    }
                     self.undo = u;
                     self.redo = r;
                 }
@@ -485,6 +493,35 @@ struct Waiting {
     held: Done,
 }
 
+/// The commands whose refusal is not a failure of the program: the window says it in words next
+/// to the field (a half-typed number in the catalogue form is refused at every key), so the log
+/// has nothing to add.
+fn refusal_is_quiet(name: &str) -> bool {
+    name == "catalog.dimensions"
+}
+
+/// What the log has got, newest last, for tests (a line is written to stderr as well).
+static FAILURES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// The lines `answers_in_order` wrote to the log about commands that failed (the last 200).
+pub fn logged_failures() -> Vec<String> {
+    FAILURES.lock().map(|f| f.clone()).unwrap_or_default()
+}
+
+fn log_failure(name: &str, answer: &Value) {
+    if refusal_is_quiet(name) {
+        return;
+    }
+    let line = format!("{name} failed: {answer}");
+    eprintln!("{line}");
+    if let Ok(mut f) = FAILURES.lock() {
+        if f.len() >= 200 {
+            f.remove(0);
+        }
+        f.push(line);
+    }
+}
+
 /// The thread that waits for the answers of `Live::command` one by one, in the order the
 /// commands were put to the session (which answers them in that order), and hands each to the
 /// window. It ends when the `Live` goes.
@@ -499,7 +536,7 @@ fn answers_in_order(
             for w in rx {
                 let r = SessionHost::answer_of(&w.answer);
                 if r["ok"] != json!(true) {
-                    eprintln!("{} failed: {r}", w.name);
+                    log_failure(&w.name, &r);
                 }
                 let _ = results.send((w.name, r));
                 drop(w.held);

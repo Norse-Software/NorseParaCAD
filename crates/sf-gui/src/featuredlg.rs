@@ -249,6 +249,18 @@ const COIL_SHAPE: &[(&str, &str)] = &[("round", "Round wire"), ("rectangular", "
 
 const HANDEDNESS: &[(&str, &str)] = &[("right", "Right-handed"), ("left", "Left-handed")];
 
+const HOLE_PLACEMENT: &[(&str, &str)] = &[
+    ("circles", "At the circles of a sketch"),
+    ("sketch_points", "At the points of a sketch"),
+    ("two_edges", "On a face, measured from two edges"),
+    ("work_point", "On a face, at a work point"),
+];
+
+const DEPTH_TO: &[(&str, &str)] = &[
+    ("shoulder", "The end of the full diameter"),
+    ("tip", "The tip of the drill point"),
+];
+
 const HOLE: &[(&str, &str)] = &[
     ("simple", "Simple"),
     ("counterbore", "Counterbore"),
@@ -273,13 +285,39 @@ const LOFT_RAILS: &[(&str, &str)] = &[
     ("two", "Two rails"),
 ];
 
+const SWEEP_TURN: &[(&str, &str)] = &[
+    ("none", "Not turned"),
+    ("twist", "Twisted"),
+    ("guide", "Turned by a guide curve"),
+];
+
+const SWEEP_GUIDE: &[(&str, &str)] = &[
+    ("orient", "Turn the profile towards it"),
+    ("scale", "Turn and size the profile to touch it"),
+];
+
+const LOFT_END: &[(&str, &str)] = &[
+    ("free", "Free"),
+    ("normal", "Square to the sketch"),
+    ("tangent", "Along a direction"),
+];
+
+const LOFT_DIRECTION: &[(&str, &str)] = &[
+    ("z", "Up (+Z)"),
+    ("-z", "Down (-Z)"),
+    ("x", "Along +X"),
+    ("-x", "Along -X"),
+    ("y", "Along +Y"),
+    ("-y", "Along -Y"),
+];
+
 const LOFT_CONTINUITY: &[(&str, &str)] = &[
     ("c2", "Curvature continuous (C2)"),
     ("c1", "Tangent continuous (C1)"),
     ("c0", "Joined only (C0)"),
 ];
 
-const OPERATION_NEW: &[(&str, &str)] = &[
+pub const OPERATION_NEW: &[(&str, &str)] = &[
     ("new", "Make a separate body"),
     ("join", "Add to the part"),
     ("cut", "Cut from the part"),
@@ -577,6 +615,7 @@ pub const SPECS: &[Spec] = &[
         fields: &[
             req("sketch_id", "Sketch", FieldKind::Sketch),
             f("distance", "Distance (mm)", FieldKind::Expr("10")),
+            f("reversed", "Reverse the direction", FieldKind::Check(false)),
             f("extent", "Extent", FieldKind::Choice(EXTENT)),
             when(
                 f("distance2", "Second distance (mm)", FieldKind::Expr("5")),
@@ -599,7 +638,6 @@ pub const SPECS: &[Spec] = &[
                 "between",
             ),
             f("operation", "Operation", FieldKind::Choice(OPERATION)),
-            f("reversed", "Reverse the direction", FieldKind::Check(false)),
             f("taper", "Taper angle (degrees)", FieldKind::Expr("0")),
             when(
                 f("taper2", "Taper of the second side", FieldKind::OptNumber),
@@ -647,7 +685,27 @@ pub const SPECS: &[Spec] = &[
         fixed: &[],
         fields: &[
             req("sketch_id", "Profile sketch", FieldKind::Sketch),
-            req("path_id", "Path sketch", FieldKind::Sketch),
+            req("path_id", "Path sketch", FieldKind::SketchOrSpace),
+            f(
+                "turn",
+                "Turning along the path",
+                FieldKind::Choice(SWEEP_TURN),
+            ),
+            when(
+                f("twist", "Twist (degrees)", FieldKind::Expr("90")),
+                "turn",
+                "twist",
+            ),
+            when(
+                req("guide_id", "Guide curve", FieldKind::SketchOrSpace),
+                "turn",
+                "guide",
+            ),
+            when(
+                f("guide_mode", "The guide", FieldKind::Choice(SWEEP_GUIDE)),
+                "turn",
+                "guide",
+            ),
             f("operation", "Operation", FieldKind::Choice(OPERATION)),
             f("body_name", "Name of the body", FieldKind::Text),
         ],
@@ -701,6 +759,53 @@ pub const SPECS: &[Spec] = &[
                 "ruled",
                 "false",
             ),
+            // how the skin leaves the first sketch and reaches the last (a smooth loft only)
+            and(
+                when(
+                    f("start", "Start", FieldKind::Choice(LOFT_END)),
+                    "rails",
+                    "none",
+                ),
+                "ruled",
+                "false",
+            ),
+            when(
+                f(
+                    "start_direction",
+                    "Start direction",
+                    FieldKind::Choice(LOFT_DIRECTION),
+                ),
+                "start",
+                "tangent",
+            ),
+            when(
+                f("start_weight", "Start weight", FieldKind::Expr("1")),
+                "start",
+                "normal|tangent",
+            ),
+            and(
+                when(
+                    f("end", "End", FieldKind::Choice(LOFT_END)),
+                    "rails",
+                    "none",
+                ),
+                "ruled",
+                "false",
+            ),
+            when(
+                f(
+                    "end_direction",
+                    "End direction",
+                    FieldKind::Choice(LOFT_DIRECTION),
+                ),
+                "end",
+                "tangent",
+            ),
+            when(
+                f("end_weight", "End weight", FieldKind::Expr("1")),
+                "end",
+                "normal|tangent",
+            ),
             f("body_name", "Name of the body", FieldKind::Text),
         ],
         target: Target::Part,
@@ -711,10 +816,100 @@ pub const SPECS: &[Spec] = &[
         command: "feature.add_hole",
         fixed: &[],
         fields: &[
-            req(
-                "sketch_id",
-                "Sketch with the hole centres",
-                FieldKind::Sketch,
+            f(
+                "placement",
+                "Place the hole",
+                FieldKind::Choice(HOLE_PLACEMENT),
+            ),
+            when(
+                req(
+                    "sketch_id",
+                    "Sketch with the hole centres",
+                    FieldKind::Sketch,
+                ),
+                "placement",
+                "circles|sketch_points",
+            ),
+            when(
+                f("face", "Face the hole starts on", FieldKind::Face),
+                "placement",
+                "two_edges|work_point",
+            ),
+            when(
+                f("edge1", "First edge", FieldKind::Edge),
+                "placement",
+                "two_edges",
+            ),
+            when(
+                f(
+                    "distance1",
+                    "Distance from the first edge (mm)",
+                    FieldKind::Expr("10"),
+                ),
+                "placement",
+                "two_edges",
+            ),
+            when(
+                f("edge2", "Second edge", FieldKind::Edge),
+                "placement",
+                "two_edges",
+            ),
+            when(
+                f(
+                    "distance2",
+                    "Distance from the second edge (mm)",
+                    FieldKind::Expr("10"),
+                ),
+                "placement",
+                "two_edges",
+            ),
+            when(
+                f("point", "Work point", FieldKind::Named("work_point")),
+                "placement",
+                "work_point",
+            ),
+            // (the depth comes before the size, so that a short window shows a tick box early)
+            f("through", "Through the whole part", FieldKind::Check(true)),
+            when(
+                f("depth", "Depth (mm)", FieldKind::Expr("10")),
+                "through",
+                "false",
+            ),
+            when(
+                f(
+                    "drill_point",
+                    "Drill point at the bottom",
+                    FieldKind::Check(false),
+                ),
+                "through",
+                "false",
+            ),
+            and(
+                when(
+                    f(
+                        "point_angle",
+                        "Drill point angle (degrees)",
+                        FieldKind::Expr("118"),
+                    ),
+                    "drill_point",
+                    "true",
+                ),
+                "through",
+                "false",
+            ),
+            and(
+                when(
+                    f("depth_to", "Depth measured to", FieldKind::Choice(DEPTH_TO)),
+                    "drill_point",
+                    "true",
+                ),
+                "through",
+                "false",
+            ),
+            when(
+                f("taper", "Taper (degrees each side)", FieldKind::Expr("0")),
+                "purpose",
+                "!tapped",
             ),
             f("standard", "Thread or screw size", FieldKind::Thread),
             and(
@@ -775,11 +970,23 @@ pub const SPECS: &[Spec] = &[
                 "purpose",
                 "tapped",
             ),
-            f("through", "Through the whole part", FieldKind::Check(true)),
-            when(
-                f("depth", "Depth (mm)", FieldKind::Expr("10")),
-                "through",
-                "false",
+            and(
+                when(
+                    f("left_hand", "Left-hand thread", FieldKind::Check(false)),
+                    "standard",
+                    "*",
+                ),
+                "purpose",
+                "tapped",
+            ),
+            and(
+                when(
+                    f("starts", "Number of starts", FieldKind::Expr("1")),
+                    "standard",
+                    "*",
+                ),
+                "purpose",
+                "tapped",
             ),
             when(
                 f("hole_type", "Kind of hole", FieldKind::Choice(HOLE)),
@@ -847,6 +1054,11 @@ pub const SPECS: &[Spec] = &[
             req("face", "Round face", FieldKind::Face),
             req("standard", "Thread", FieldKind::Thread),
             f(
+                "tolerance_class",
+                "Tolerance class (blank: basic)",
+                FieldKind::Text,
+            ),
+            f(
                 "length",
                 "Length (blank: the whole face)",
                 FieldKind::OptNumber,
@@ -861,6 +1073,8 @@ pub const SPECS: &[Spec] = &[
                 "Cut the thread as shape",
                 FieldKind::Check(false),
             ),
+            f("left_hand", "Left-hand thread", FieldKind::Check(false)),
+            f("starts", "Number of starts", FieldKind::Expr("1")),
         ],
         target: Target::Part,
     },
@@ -1502,11 +1716,7 @@ pub const SPECS: &[Spec] = &[
                 "Distance between the circles (mm)",
                 FieldKind::Expr("0"),
             ),
-            f(
-                "flip",
-                "Aligned instead of opposed",
-                FieldKind::Check(false),
-            ),
+            f("flip", "Turn it over", FieldKind::Check(false)),
         ],
         target: Target::Assembly,
     },
@@ -1528,6 +1738,11 @@ pub const SPECS: &[Spec] = &[
         fixed: &[("kind", "base")],
         fields: &[
             req("file", "Part or assembly", FieldKind::File),
+            f(
+                "variant",
+                "Variant (blank: as the file has it)",
+                FieldKind::Text,
+            ),
             f("orientation", "Seen from", FieldKind::Choice(ORIENTATION)),
             f(
                 "scale",
@@ -1925,10 +2140,14 @@ pub fn spec_for(button: &str) -> Option<&'static Spec> {
         .chain(crate::asmspecs::MORE_SPECS)
         .chain(crate::surfacespecs::SURFACE_SPECS)
         .chain(crate::wavespecs::WAVE_SPECS)
+        .chain(crate::meshui::MESH_SPECS)
         .chain(crate::designspecs::DESIGN_SPECS)
         .chain(crate::sheetspecs::SHEET_SPECS)
+        .chain(crate::sheetcutspecs::SHEET_CUT_SPECS)
         .chain(crate::templatespecs::TEMPLATE_SPECS)
         .chain(crate::drawingspecs::DRAWING_SPECS)
+        .chain(crate::viewstylespecs::VIEW_STYLE_SPECS)
+        .chain(crate::presentspecs::PRESENT_SPECS)
         .find(|s| s.button == button)
 }
 
@@ -1947,10 +2166,14 @@ pub fn spec_of_type(feature_type: &str) -> Option<&'static Spec> {
         .chain(crate::asmspecs::MORE_SPECS)
         .chain(crate::surfacespecs::SURFACE_SPECS)
         .chain(crate::wavespecs::WAVE_SPECS)
+        .chain(crate::meshui::MESH_SPECS)
         .chain(crate::designspecs::DESIGN_SPECS)
         .chain(crate::sheetspecs::SHEET_SPECS)
+        .chain(crate::sheetcutspecs::SHEET_CUT_SPECS)
         .chain(crate::templatespecs::TEMPLATE_SPECS)
         .chain(crate::drawingspecs::DRAWING_SPECS)
+        .chain(crate::viewstylespecs::VIEW_STYLE_SPECS)
+        .chain(crate::presentspecs::PRESENT_SPECS)
         .find(|s| s.feature_type == wanted)
 }
 
@@ -2199,6 +2422,7 @@ pub fn args(spec: &Spec, values: &Values) -> Result<Value, String> {
                 a.insert("size".into(), v);
             }
             FieldKind::Choice(_) if spec.feature_type == "pattern" && fs.key == "source" => {}
+            FieldKind::Choice(_) if spec.feature_type == "sweep" && fs.key == "turn" => {}
             FieldKind::Choice(_)
                 if spec.feature_type == "revolve"
                     && fs.key == "axis"
@@ -2301,12 +2525,17 @@ pub fn args(spec: &Spec, values: &Values) -> Result<Value, String> {
                     return Err(format!("{} needs a number.", fs.label));
                 }
                 if !t.is_empty() {
-                    match t.parse::<f64>() {
-                        Ok(n) if n.is_finite() => {
-                            a.insert(fs.key.into(), expr(&t).clone());
-                            let _ = n;
+                    // the level of a stretch may be a parameter, kept as the text typed
+                    if spec.feature_type == "scale" && fs.key == "limit" {
+                        a.insert(fs.key.into(), expr(&t));
+                    } else {
+                        match t.parse::<f64>() {
+                            Ok(n) if n.is_finite() => {
+                                a.insert(fs.key.into(), expr(&t).clone());
+                                let _ = n;
+                            }
+                            _ => return Err(format!("{} needs a number.", fs.label)),
                         }
-                        _ => return Err(format!("{} needs a number.", fs.label)),
                     }
                 }
             }
@@ -2475,7 +2704,9 @@ pub fn from_feature(spec: &Spec, feature: &Value) -> Values {
                     )
                 })
             }
-            FieldKind::Side | FieldKind::Component | FieldKind::Vec3 => None,
+            // a piece of a constraint being changed: the component and the face or edge it holds
+            FieldKind::Side => x.is_object().then(|| x.clone()),
+            FieldKind::Component | FieldKind::Vec3 => None,
             FieldKind::View | FieldKind::Numbers(_) | FieldKind::Template => None,
             FieldKind::Named(_) => match x {
                 Value::Number(n) => n.as_i64().map(|i| json!(i.to_string())),
@@ -2524,6 +2755,21 @@ pub fn from_feature(spec: &Spec, feature: &Value) -> Values {
         && feature["parents"].as_array().is_none_or(|l| l.is_empty())
     {
         v.insert("source".to_owned(), json!("faces"));
+    }
+    // a sweep that turns says how
+    if spec.feature_type == "sweep" {
+        let turn = if feature
+            .get("guide_id")
+            .and_then(Value::as_i64)
+            .is_some_and(|g| g != 0)
+        {
+            "guide"
+        } else if feature.get("twist").is_some_and(|t| !t.is_null()) {
+            "twist"
+        } else {
+            "none"
+        };
+        v.insert("turn".to_owned(), json!(turn));
     }
     // a shell with faces of their own thickness shows them
     if spec.feature_type == "shell"
@@ -2582,6 +2828,11 @@ const DROPPED: &[(&str, &str)] = &[
     ("chamfer", "flip"),
     ("fillet", "radius_end"),
     // a hem made closed keeps no gap angle; a flange without relief keeps no relief size
+    ("scale", "limit"),
+    ("thread", "tolerance_class"),
+    ("sweep", "twist"),
+    ("sweep", "guide_id"),
+    ("sweep", "guide_mode"),
     ("sheet_hem", "gap_angle"),
     ("sheet_corner", "gap"),
     ("sheet_corner", "relief_size"),
@@ -2627,9 +2878,11 @@ pub fn changes(spec: &Spec, values: &Values, feature: &Value) -> Result<Value, S
                 && !o.contains_key(*key)
                 && feature.get(*key).is_some_and(|x| !x.is_null())
             {
-                // a tick box is false, not none
+                // a tick box is false, not none; a text is blank
                 let off = if *key == "flip" {
                     json!(false)
+                } else if *key == "tolerance_class" {
+                    json!("")
                 } else {
                     Value::Null
                 };

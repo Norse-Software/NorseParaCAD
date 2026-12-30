@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-pub use sf_drawing::{Item, Pen, font_size};
+pub use sf_drawing::{Item, Mark, Pen, font_size};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewInfo {
@@ -78,6 +78,12 @@ pub struct TableInfo {
     pub size: [f64; 2],
     /// The view a hole table was made from, or 0.
     pub view: i64,
+    /// The column names are shown as a row of their own.
+    pub heading: bool,
+    /// Millimetres.
+    pub row_height: f64,
+    /// Capital height in millimetres.
+    pub text_height: f64,
 }
 
 impl TableInfo {
@@ -120,6 +126,21 @@ pub struct DrawingReport {
     pub stale: Vec<String>,
     pub missing: Vec<String>,
     pub errors: Vec<String>,
+    /// What is missing from views that were drawn all the same.
+    pub warnings: Vec<String>,
+    /// What is written on the views and no longer follows the model.
+    pub sick: Vec<MarkedInfo>,
+}
+
+/// A note, cut line, detail circle or hole table that no longer follows the model.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MarkedInfo {
+    pub id: i64,
+    pub kind: String,
+    /// The label of the view it is on, and the id of the sheet.
+    pub view: String,
+    pub sheet: i64,
+    pub why: String,
 }
 
 /// A drawing, as the window needs it.
@@ -135,6 +156,8 @@ pub struct DrawingInfo {
     pub width: f64,
     pub height: f64,
     pub items: Vec<Item>,
+    /// Where the active sheet's symbols are drawn, to pick them up and move them.
+    pub marks: Vec<Mark>,
 }
 
 impl DrawingInfo {
@@ -252,6 +275,9 @@ pub fn drawing_info_from(info: &Value, scene: sf_drawing::Scene) -> DrawingInfo 
                                         .unwrap_or_default(),
                                     size: pair(&t["size"]),
                                     view: t["view"].as_i64().unwrap_or(0),
+                                    heading: t["heading"].as_bool().unwrap_or(true),
+                                    row_height: t["row_height"].as_f64().unwrap_or(7.0),
+                                    text_height: t["text_height"].as_f64().unwrap_or(3.0),
                                 })
                                 .collect()
                         })
@@ -274,14 +300,49 @@ pub fn drawing_info_from(info: &Value, scene: sf_drawing::Scene) -> DrawingInfo 
         active_sheet: info["active_sheet"].as_i64().unwrap_or(0),
         sheets,
         report: DrawingReport {
+            sick: r["sick"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|m| MarkedInfo {
+                    id: m["id"].as_i64().unwrap_or(0),
+                    kind: s(m, "kind"),
+                    view: s(m, "view"),
+                    sheet: m["sheet_id"].as_i64().unwrap_or(0),
+                    why: s(m, "why"),
+                })
+                .collect(),
             ok: r["ok"].as_bool().unwrap_or(true),
             message: s(r, "message"),
             stale: text_list(&r["stale"]),
             missing: text_list(&r["missing"]),
             errors: text_list(&r["errors"]),
+            warnings: text_list(&r["warnings"]),
         },
         width: scene.width,
         height: scene.height,
         items: scene.items,
+        marks: info["marks"]
+            .as_array()
+            .map(|l| {
+                l.iter()
+                    .map(|m| {
+                        let four = |v: &Value| {
+                            let n = |k: usize| v[k].as_f64().unwrap_or(0.0);
+                            [n(0), n(1), n(2), n(3)]
+                        };
+                        Mark {
+                            id: m["id"].as_i64().unwrap_or(0),
+                            kind: s(m, "kind"),
+                            bounds: four(&m["bounds"]),
+                            offset: pair(&m["offset"]),
+                            at: pair(&m["at"]),
+                            free: m["free"].as_bool().unwrap_or(false),
+                            fixed: m["fixed"].as_bool().unwrap_or(false),
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
     }
 }

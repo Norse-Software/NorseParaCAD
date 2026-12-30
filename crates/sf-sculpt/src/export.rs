@@ -15,8 +15,8 @@ pub mod writers;
 use std::collections::HashMap;
 
 pub use writers::{
-    ExportError, ExportFormat, Material, export_all, glb_bytes, mtl_text, obj_text, stl_bytes,
-    three_mf_bytes,
+    ExportError, ExportFormat, Material, export_all, glb_bytes, mtl_text, obj_text, stl_ascii,
+    stl_bytes, three_mf_bytes,
 };
 
 pub type P3 = [f64; 3];
@@ -477,7 +477,7 @@ const EPS: f64 = 1e-9;
 /// Does the segment p..q pass through the triangle (border included, so a hit exactly on
 /// a mesh diagonal is not lost)? Parallel (including coplanar) segments never count, and
 /// a segment that only ends on the triangle's plane is not a crossing.
-fn segment_hits_triangle(p: P3, q: P3, tri: [P3; 3]) -> bool {
+pub(crate) fn segment_hits_triangle(p: P3, q: P3, tri: [P3; 3]) -> bool {
     let d = sub(q, p);
     match ray_triangle(p, d, tri) {
         Some((t, u, v)) => t > EPS && t < 1.0 - EPS && u >= -EPS && v >= -EPS && u + v <= 1.0 + EPS,
@@ -504,7 +504,7 @@ fn ray_triangle(o: P3, d: P3, tri: [P3; 3]) -> Option<(f64, f64, f64)> {
     Some((t, u, v))
 }
 
-fn triangles_cross(a: [P3; 3], b: [P3; 3]) -> bool {
+pub(crate) fn triangles_cross(a: [P3; 3], b: [P3; 3]) -> bool {
     (0..3).any(|k| segment_hits_triangle(a[k], a[(k + 1) % 3], b))
         || (0..3).any(|k| segment_hits_triangle(b[k], b[(k + 1) % 3], a))
 }

@@ -13,10 +13,10 @@ use serde_json::{Value, json};
 use sf_core::command::{CommandError, CommandKind, CommandRegistry, CommandResult, Output};
 use sf_core::model::{DocKind, Document};
 use sf_core::session::Session;
-use sf_kernel::{BoolOp, Shape};
+use sf_kernel::Shape;
 use sf_naming::{RefKind, ShapeRef};
 use sf_part::commands::{
-    EdgeFilter, Expr, FaceFilter, PartShape, Pick, RenderInput, render_placed, resolve_edges,
+    EdgeFilter, Expr, FaceFilter, PartShape, Pick, RenderInput, render_placed_in, resolve_edges,
     resolve_faces,
 };
 
@@ -32,8 +32,8 @@ const MODULE: &str = "assembly";
 // ------------------------------------------------------------------ state
 
 #[derive(Default)]
-struct AssemblyCache {
-    library: Library,
+pub(crate) struct AssemblyCache {
+    pub(crate) library: Library,
     /// The sculpt skins of the parts placed, and of the components.
     skins: crate::skins::SkinCache,
     done: HashMap<String, (u64, Rc<Built>)>,
@@ -42,6 +42,9 @@ struct AssemblyCache {
     /// The simplified bodies kept for whole assemblies, by their text.
     wholes: HashMap<u64, Shape>,
 }
+
+/// The colour each part says it has, by its file and variant.
+type FileColours = HashMap<(PathBuf, Option<String>), Option<[u8; 3]>>;
 
 /// An assembly rebuilt: what the rebuild solved the placements to, and what it found.
 pub(crate) struct Built {
@@ -52,6 +55,11 @@ pub(crate) struct Built {
     pub(crate) rebuild: Rebuild,
     pub(crate) base: PathBuf,
     pub(crate) density: f64,
+    /// The colour each placed part's file says it has, read once while this answer holds (the
+    /// file is among `files`; reading it again parsed the whole part, sculpts and all, for every
+    /// scene).
+    /// A variant has its own material, and so its own colour.
+    colours: std::cell::RefCell<FileColours>,
 }
 
 pub(crate) fn invalid(m: impl Into<String>) -> CommandError {
@@ -132,6 +140,7 @@ pub(crate) fn compute_asm(
         rebuild: built,
         base,
         density,
+        colours: Default::default(),
     })
 }
 
@@ -258,8 +267,22 @@ fn occurrences_json(b: &Built) -> Vec<Value> {
             if let Some(variant) = crate::variants::variant_of(o) {
                 v["variant"] = json!(variant);
             }
+            if let Some(s) = state
+                && !s.notes.is_empty()
+            {
+                v["variant_notes"] = json!(s.notes);
+            }
+            if crate::adaptive::adaptive(o) {
+                v["adaptive"] = o.extra["adaptive"].clone();
+            }
             if let Some(c) = o.extra.get("colour") {
                 v["colour"] = c.clone();
+            }
+            // what a constraint can hold by name (`datum`), besides the origin all have
+            if let Some(w) = state.and_then(|s| s.work.as_ref())
+                && !w.is_empty()
+            {
+                v["work_geometry"] = w.to_json();
             }
             if let Some(s) = state {
                 if !s.error.is_empty() {
@@ -278,13 +301,15 @@ fn occurrences_json(b: &Built) -> Vec<Value> {
 }
 
 fn constraint_json(b: &Built, c: &Constraint) -> Value {
-    let name_of = |id: i64| {
-        b.assembly
-            .occurrence(id)
-            .map_or_else(|| "?".to_owned(), |o| o.name.clone())
-    };
     let side = |a: &Attachment| {
-        json!({"occurrence": a.occurrence, "name": name_of(a.occurrence), "piece": a.kind,
+        let name = if crate::datum::on_assembly(a) {
+            crate::datum::ASSEMBLY_NAME.to_owned()
+        } else {
+            b.assembly
+                .occurrence(a.occurrence)
+                .map_or_else(|| "?".to_owned(), |o| o.name.clone())
+        };
+        json!({"occurrence": a.occurrence, "name": name, "piece": a.kind,
                "frame": a.frame.label})
     };
     let mut v = json!({
@@ -296,6 +321,43 @@ fn constraint_json(b: &Built, c: &Constraint) -> Value {
         v["error"] = json!(e);
     }
     crate::kinds_cmd::more_json(c, &mut v);
+    v["picks"] = picks_json(b, c);
+    v
+}
+
+/// A constraint's pieces as `assembly.set_constraint` (and `assembly.constrain`) take them: the
+/// component by name and the face or edge by its number on the part, so a window that changes the
+/// constraint starts from what it holds now.
+fn picks_json(b: &Built, c: &Constraint) -> Value {
+    let pick = |a: &Attachment| -> Value {
+        if let Some(datum) = crate::datum::name_of(a) {
+            let who = if crate::datum::on_assembly(a) {
+                json!(crate::datum::ASSEMBLY)
+            } else {
+                b.assembly
+                    .occurrence(a.occurrence)
+                    .map_or(Value::Null, |o| json!(o.name))
+            };
+            return json!({"occurrence": who, "datum": datum});
+        }
+        let Some(name) = b.assembly.occurrence(a.occurrence).map(|o| o.name.clone()) else {
+            return Value::Null;
+        };
+        let Some(r) = &a.reference else {
+            return Value::Null;
+        };
+        let piece = if a.kind == "edge" { "edge" } else { "face" };
+        json!({"occurrence": name, piece: {"index": r.index}})
+    };
+    let mut v = json!({"a": pick(&c.a), "b": pick(&c.b), "offset": c.offset, "flip": c.flip});
+    if let Some(m) = c.extra.get("mid") {
+        v["mid"] = pick(&Attachment::from_json(m));
+    }
+    for (key, out) in [("min", "least"), ("max", "most")] {
+        if let Some(x) = c.extra.get(key) {
+            v[out] = x.clone();
+        }
+    }
     v
 }
 
@@ -763,7 +825,9 @@ enum Kind {
     Angle,
     /// A round face touching a flat or round one; `offset` is the clearance, `flip` puts it inside.
     Tangent,
-    /// Axes collinear and the two circles a set distance apart (`offset`); `flip` for aligned.
+    /// Axes collinear and the two circles a set distance apart (`offset`). Pick two circular edges
+    /// (under a screw's head, at the mouth of a hole): the way round is read from the material, so
+    /// that the head lies on the face with the shank in the hole; `flip` turns it over.
     Insert,
     /// Two directions (face normals, axes) parallel; an axis and a face: the axis runs along the face.
     Parallel,
@@ -814,17 +878,30 @@ pub(crate) type PickFace = Pick<FaceFilter>;
 pub(crate) type PickEdge = Pick<EdgeFilter>;
 
 /// One side of a constraint: a face or an edge of a component, picked the way model.pick
-/// picks, on that component's own model.
+/// picks, on that component's own model; or a plane, axis or point of the component or of the
+/// assembly, by name (`datum`).
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Side {
-    /// The component, by id or name.
+    /// The component, by id or name. 0, or left out, with `datum`: the assembly itself.
+    #[serde(default = "the_assembly")]
     pub(crate) occurrence: Ref,
     /// A face of it: by number (`{"index": 3}`), by a point near it (`{"near": [x, y, z]}`, in
     /// the part's own coordinates) or by a description (`{"where": {...}}`, as in model.faces).
     pub(crate) face: Option<Pick<FaceFilter>>,
     /// Or an edge of it, picked the same way.
     pub(crate) edge: Option<Pick<EdgeFilter>>,
+    /// Or what is not on its body: an origin plane (`XY`, `XZ`, `YZ`), an origin axis (`X`, `Y`,
+    /// `Z`), its `origin` point, or a work plane, work axis or work point of the part by its name
+    /// (listed as `work_geometry` in assembly.info; a coordinate system `C` gives the planes
+    /// `C XY`, `C XZ`, `C YZ`, the axes `C X`, `C Y`, `C Z` and the point `C origin`). The assembly
+    /// itself has the origin ones.
+    #[serde(default)]
+    pub(crate) datum: Option<String>,
+}
+
+fn the_assembly() -> Ref {
+    Ref::Id(crate::datum::ASSEMBLY)
 }
 
 fn one(found: Vec<usize>, what: &str) -> Result<usize, CommandError> {
@@ -843,6 +920,24 @@ fn one(found: Vec<usize>, what: &str) -> Result<usize, CommandError> {
 
 /// What a constraint attaches to on one component: its frame, and how to find it again.
 pub(crate) fn attach(asm: &Assembly, b: &Built, side: &Side) -> Result<Attachment, CommandError> {
+    if let Some(name) = &side.datum {
+        if side.face.is_some() || side.edge.is_some() {
+            return Err(invalid(
+                "Each side needs exactly one of `face`, `edge` and `datum`.",
+            ));
+        }
+        let o = if side.occurrence == the_assembly() {
+            None
+        } else {
+            Some(&asm.occurrences[find_occurrence(asm, &side.occurrence)?])
+        };
+        return crate::datum::attach(asm, b, o, name);
+    }
+    if side.occurrence == the_assembly() {
+        return Err(invalid(
+            "The assembly has no faces of its own: give `datum` (XY, XZ, YZ, X, Y, Z or origin), or name a component.",
+        ));
+    }
     let at = find_occurrence(asm, &side.occurrence)?;
     let o = &asm.occurrences[at];
     refuse_copy(asm, o.id, "be held by a constraint")?;
@@ -867,7 +962,11 @@ pub(crate) fn attach(asm: &Assembly, b: &Built, side: &Side) -> Result<Attachmen
             let n = one(resolve_edges(&part, std::slice::from_ref(pick))?, "edge")?;
             ("edge", part.edge_pool[n].clone(), n)
         }
-        _ => return Err(invalid("Each side needs exactly one of `face` and `edge`.")),
+        _ => {
+            return Err(invalid(
+                "Each side needs exactly one of `face`, `edge` and `datum`.",
+            ));
+        }
     };
     let Some(frame) = frame_from_shape(&sub) else {
         return Err(CommandError::new(
@@ -970,6 +1069,13 @@ fn zero() -> Expr {
     Expr::of("0")
 }
 
+/// Whether two sides are one and the same piece of one component.
+fn itself(a: &Attachment, b: &Attachment) -> bool {
+    a.occurrence == b.occurrence
+        && a.reference == b.reference
+        && crate::datum::name_of(a) == crate::datum::name_of(b)
+}
+
 fn constrain(session: &mut Session, i: ConstrainInput) -> CommandResult {
     let (doc, now) = built(session, i.doc.as_deref())?;
     let mut asm = now.assembly.clone();
@@ -979,8 +1085,13 @@ fn constrain(session: &mut Session, i: ConstrainInput) -> CommandResult {
         attach(&asm, &now, &i.a)?
     };
     let b = attach(&asm, &now, &i.b)?;
-    if a.occurrence == b.occurrence && a.reference == b.reference {
+    if itself(&a, &b) {
         return Err(invalid("A piece cannot be held to itself."));
+    }
+    if a.occurrence == b.occurrence && crate::datum::on_assembly(&a) {
+        return Err(invalid(
+            "Both sides are the assembly itself: one of them must be a component.",
+        ));
     }
     let kind = i.kind.as_str();
     if !compatible(Some(&a.frame), Some(&b.frame), kind) {
@@ -1023,13 +1134,19 @@ fn constrain(session: &mut Session, i: ConstrainInput) -> CommandResult {
         i.most,
         &session_scope(session, &doc)?,
     )?;
+    let decided = crate::seat::decide(&now, &mut c);
     asm.constraints.push(c);
     store(session, &doc, &asm)?;
     let after = settle(session, &doc)?;
-    Ok(effect(
+    let out = effect(
         &after,
         json!({"constraint": id, "name": name, "does": does}),
-    ))
+    );
+    Ok(if decided {
+        out
+    } else {
+        out.with_warning(crate::seat::UNDECIDED)
+    })
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -1044,13 +1161,133 @@ struct SetConstraintInput {
     /// True to leave it out, false to put it back.
     suppressed: Option<bool>,
     name: Option<String>,
+    /// A piece picked again for the first side (it stays), as `assembly.constrain` takes it.
+    a: Option<Side>,
+    /// A piece picked again for the second side (it moves).
+    b: Option<Side>,
+    /// Symmetric only: the flat face to mirror in, picked again.
+    mid: Option<Side>,
+    /// Distance only: the least distance allowed (mm); `null` to take the limit away.
+    #[serde(default, deserialize_with = "some_or_null")]
+    least: Option<Option<f64>>,
+    /// Distance only: the most distance allowed (mm); `null` to take the limit away.
+    #[serde(default, deserialize_with = "some_or_null")]
+    most: Option<Option<f64>>,
+}
+
+/// A field that may be left out (`None`), given as `null` (`Some(None)`) or given a value.
+fn some_or_null<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<f64>>, D::Error> {
+    Ok(Some(Option::<f64>::deserialize(d)?))
+}
+
+/// The pieces of a constraint picked again (`assembly.set_constraint` with `a`, `b` or `mid`):
+/// each found on the component as it stands, the pair checked as `assembly.constrain` checks it.
+fn repick(
+    session: &mut Session,
+    doc: &str,
+    asm: &mut Assembly,
+    at: usize,
+    i: &SetConstraintInput,
+) -> Result<(), CommandError> {
+    if i.a.is_none() && i.b.is_none() && i.mid.is_none() {
+        return Ok(());
+    }
+    let (_, now) = built(session, Some(doc))?;
+    let kind = i.kind.as_ref().map_or_else(
+        || asm.constraints[at].kind.clone(),
+        |k| k.as_str().to_owned(),
+    );
+    let a = match &i.a {
+        Some(side) if crate::path_cam::follows(&kind) => attach_curve(asm, &now, side)?,
+        Some(side) => attach(asm, &now, side)?,
+        None => asm.constraints[at].a.clone(),
+    };
+    let b = match &i.b {
+        Some(side) => attach(asm, &now, side)?,
+        None => asm.constraints[at].b.clone(),
+    };
+    if itself(&a, &b) {
+        return Err(invalid("A piece cannot be held to itself."));
+    }
+    if a.occurrence == b.occurrence && crate::datum::on_assembly(&a) {
+        return Err(invalid(
+            "Both sides are the assembly itself: one of them must be a component.",
+        ));
+    }
+    if !compatible(Some(&a.frame), Some(&b.frame), &kind) {
+        return Err(CommandError::new(
+            "cannot_pair",
+            describe(&kind, Some(&a.frame), Some(&b.frame)),
+        )
+        .with_hint("Pick another piece, or change the kind of the constraint."));
+    }
+    if let Some(side) = &i.mid {
+        if kind != crate::kinds_more::SYMMETRIC {
+            return Err(invalid("`mid` is for symmetric constraints only."));
+        }
+        let m = attach(asm, &now, side)?;
+        if m.frame.kind != crate::model::PLANE {
+            return Err(CommandError::new(
+                "cannot_pair",
+                format!(
+                    "Symmetric needs a flat face to mirror in; that is a {}.",
+                    m.frame.label
+                ),
+            ));
+        }
+        asm.constraints[at].extra.insert("mid".into(), m.to_json());
+    }
+    let c = &mut asm.constraints[at];
+    c.a = a;
+    c.b = b;
+    // what was found inside a flexible copy is found again for the new piece
+    c.a.extra.remove("inner");
+    c.b.extra.remove("inner");
+    Ok(())
+}
+
+/// The limits of a distance constraint set or taken away.
+fn limits(c: &mut Constraint, i: &SetConstraintInput) -> Result<(), CommandError> {
+    if i.least.is_none() && i.most.is_none() {
+        return Ok(());
+    }
+    if c.kind != crate::kinds_more::DISTANCE {
+        return Err(invalid(
+            "`least` and `most` are for distance constraints only.",
+        ));
+    }
+    for (key, v) in [("min", i.least), ("max", i.most)] {
+        match v {
+            Some(Some(x)) if !x.is_finite() => {
+                return Err(invalid("`least` and `most` must be numbers."));
+            }
+            Some(Some(x)) => {
+                c.extra.insert(key.into(), json!(x));
+            }
+            Some(None) => {
+                c.extra.remove(key);
+            }
+            None => {}
+        }
+    }
+    if let (Some(lo), Some(hi)) = (
+        c.extra.get("min").and_then(Value::as_f64),
+        c.extra.get("max").and_then(Value::as_f64),
+    ) && lo > hi
+    {
+        return Err(invalid(format!(
+            "The least distance ({lo}) is more than the most ({hi})."
+        )));
+    }
+    Ok(())
 }
 
 fn set_constraint(session: &mut Session, i: SetConstraintInput) -> CommandResult {
     let doc = assembly_id(session, i.doc.as_deref())?;
     let mut asm = load(session, &doc)?;
     let at = find_constraint(&asm, &i.constraint)?;
-    if let Some(k) = i.kind {
+    repick(session, &doc, &mut asm, at, &i)?;
+    if let Some(k) = &i.kind {
         let c = &asm.constraints[at];
         if !compatible(Some(&c.a.frame), Some(&c.b.frame), k.as_str()) {
             return Err(CommandError::new(
@@ -1072,14 +1309,25 @@ fn set_constraint(session: &mut Session, i: SetConstraintInput) -> CommandResult
         ));
     }
     let was_motion = crate::kinds_more::is_motion(&asm.constraints[at].kind);
+    // an insert is turned by the material when it becomes one, and again when one decided so
+    // before is given another piece; one from before this was done keeps the way it had
+    let was_insert = asm.constraints[at].kind == crate::model::INSERT;
+    let had_seats = asm.constraints[at].extra.contains_key(crate::seat::KEY);
     let c = &mut asm.constraints[at];
-    if let Some(k) = i.kind {
+    if let Some(k) = &i.kind {
         c.kind = k.as_str().to_owned();
     }
+    limits(c, &i)?;
     if crate::kinds_more::is_motion(&c.kind) && (!was_motion || !c.extra.contains_key("motion")) {
         // a constraint turned into a motion one starts counting from where things stand now
         let (_, now) = built(session, Some(&doc))?;
         crate::kinds_cmd::prime_on(&now, c)?;
+    }
+    let mut decided = true;
+    let is_insert = c.kind == crate::model::INSERT;
+    if is_insert != was_insert || (had_seats && (i.a.is_some() || i.b.is_some())) {
+        let (_, now) = built(session, Some(&doc))?;
+        decided = crate::seat::decide(&now, c);
     }
     if let Some(o) = &i.offset {
         c.offset = o.0.clone();
@@ -1096,7 +1344,12 @@ fn set_constraint(session: &mut Session, i: SetConstraintInput) -> CommandResult
     let name = c.name.clone();
     store(session, &doc, &asm)?;
     let b = settle(session, &doc)?;
-    Ok(effect(&b, json!({"constraint": name})))
+    let out = effect(&b, json!({"constraint": name}));
+    Ok(if decided {
+        out
+    } else {
+        out.with_warning(crate::seat::UNDECIDED)
+    })
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -1143,6 +1396,17 @@ fn info(session: &mut Session, i: DocInput) -> CommandResult {
         let l = crate::reps::listing(model, &b.assembly);
         out.value["representations"] = json!({"active": l["active"]});
     }
+    // the bolted connections, when there are any, with whether each still fits its hole
+    if let Some(l) = crate::bolted::brief(session, &doc, &b) {
+        for c in l.iter().filter(|c| c["state"] != "ok") {
+            out = out.with_warning(format!(
+                "{}: {} Put it right with assembly.bolt_update.",
+                c["name"].as_str().unwrap_or(""),
+                c["says"].as_str().unwrap_or("")
+            ));
+        }
+        out.value["bolted"] = Value::Array(l);
+    }
     if !b.rebuild.report.ok {
         out = out.with_warning(format!(
             "The assembly has a problem: {}",
@@ -1167,13 +1431,16 @@ struct BomInput {
 
 fn bom(session: &mut Session, i: BomInput) -> CommandResult {
     let (doc, b) = built(session, i.doc.as_deref())?;
+    let library = &mut session.ext::<AssemblyCache>().library;
     let rows: Vec<Value> = rows_for(&b.assembly, &b.base, i.recurse)
         .iter()
         .map(|r| {
             let mut v = r.to_json();
             // the part's own material name and the mass of one of it, from its mass properties
             let model = (!r.path.is_empty())
-                .then(|| read_document(Path::new(&r.path)).ok())
+                .then(|| {
+                    crate::variants::read_variant(Path::new(&r.path), r.variant.as_deref()).ok()
+                })
                 .flatten()
                 .map(|d| d.model);
             if r.material.is_empty()
@@ -1193,16 +1460,28 @@ fn bom(session: &mut Session, i: BomInput) -> CommandResult {
             {
                 v["properties"] = props.clone();
             }
-            let volume = r
+            // (with `recurse` the numbers are those of components inside the sub-assemblies, which
+            // the open assembly has no bodies for: they are built from their files)
+            let body = r
                 .occurrences
                 .first()
+                .filter(|_| !i.recurse)
                 .and_then(|id| b.rebuild.state(*id))
-                .and_then(|st| st.shape.as_ref())
-                .and_then(|sh| sh.properties().ok())
-                .map(|p| p.volume);
-            if let Some(volume) = volume {
-                let density = model.as_ref().map_or(b.density, density_of);
-                let g = mass_g(volume, density);
+                .and_then(|st| st.shape.as_ref());
+            let grams = if r.path.is_empty() {
+                body.and_then(|s| Some(mass_g(s.properties().ok()?.volume, b.density)))
+            } else if body.is_some() || i.recurse {
+                crate::mass::file_mass(
+                    library,
+                    Path::new(&r.path),
+                    r.variant.as_deref(),
+                    body,
+                    usize::from(i.recurse),
+                )
+            } else {
+                None
+            };
+            if let Some(g) = grams {
                 v["mass_g"] = json!(g);
                 if r.mass.is_empty() {
                     v["mass"] = json!(format!("{g:.1}"));
@@ -1230,30 +1509,89 @@ fn measure(session: &mut Session, i: DocInput) -> CommandResult {
     let p = shape
         .properties()
         .map_err(|e| CommandError::new("render_failed", e.to_string()))?;
-    let parts: Vec<Value> = b
+    let model = &session.entry(Some(&doc))?.1.doc.model;
+    let whole = crate::mass::own_density(model);
+    let bare = crate::massprops::unmaterialed_warning(&b.assembly, model, &b.base);
+    let library = &mut session.ext::<AssemblyCache>().library;
+    let mut parts = Vec::new();
+    // the whole, from what is drawn: grams, and grams times the centre of each
+    let (mut total, mut moment) = (0.0, [0.0; 3]);
+    let mut unknown = Vec::new();
+    for o in &b.assembly.occurrences {
+        let Some(s) = b.rebuild.state(o.id).and_then(|s| s.shape.as_ref()) else {
+            continue;
+        };
+        let Ok(own) = s.properties() else { continue };
+        let grams = match whole {
+            Some(d) => mass_g(own.volume, d),
+            None => {
+                crate::mass::component_mass(library, o, &b.base, Some(s), 0).unwrap_or_else(|| {
+                    unknown.push(o.name.clone());
+                    mass_g(own.volume, b.density)
+                })
+            }
+        };
+        parts.push(json!({"occurrence": o.name, "volume": own.volume, "mass_g": grams}));
+        if o.visible {
+            // part by part: the centre of a sub-assembly of two materials is not that of its
+            // volume
+            let weighed = whole
+                .is_none()
+                .then(|| crate::massprops::component_leaves(library, o, &b.base, Some(s), 0))
+                .flatten()
+                .and_then(|l| crate::massprops::leaves_props(&l).ok())
+                .filter(|p| p.mass > 0.0)
+                .map(|p| p.centre);
+            let at =
+                weighed.or_else(|| Some(placed_occurrence(s, o).ok()?.properties().ok()?.centre));
+            if let Some(at) = at {
+                total += grams;
+                for (m, c) in moment.iter_mut().zip(at) {
+                    *m += grams * c;
+                }
+            }
+        }
+    }
+    let centre = if total > 0.0 {
+        moment.map(|m| m / total)
+    } else {
+        p.centre
+    };
+    let density = if p.volume > 0.0 {
+        total / p.volume * 1000.0
+    } else {
+        b.density
+    };
+    let failed: Vec<&str> = b
         .assembly
         .occurrences
         .iter()
-        .filter_map(|o| {
-            let s = b.rebuild.state(o.id)?.shape.as_ref()?;
-            let v = s.properties().ok()?.volume;
-            Some(json!({"occurrence": o.name, "volume": v, "mass_g": mass_g(v, b.density)}))
-        })
+        .filter(|o| !o.suppressed)
+        .filter(|o| b.rebuild.state(o.id).is_some_and(|s| !s.error.is_empty()))
+        .map(|o| o.name.as_str())
         .collect();
-    Ok(Output::new(json!({
-        "doc": doc, "volume": p.volume, "area": p.area, "centre_of_mass": p.centre,
-        "mass_g": mass_g(p.volume, b.density), "density_g_cm3": b.density,
+    let mut out = Output::new(json!({
+        "doc": doc, "volume": p.volume, "area": p.area, "centre_of_mass": centre,
+        "mass_g": total, "density_g_cm3": density,
         "bbox": p.bbox.map(|bb| json!({"min": bb.min, "max": bb.max})),
         "solids": p.solids, "parts": parts,
-    })))
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct InterferenceInput {
-    doc: Option<String>,
-    /// Overlaps smaller than this many cubic millimetres are ignored. 0.001 when left out.
-    tolerance_mm3: Option<f64>,
+    }));
+    if let Some(w) = bare {
+        out = out.with_warning(w);
+    }
+    if !failed.is_empty() {
+        out = out.with_warning(format!(
+            "Not counted, as they could not be built: {}.",
+            failed.join(", ")
+        ));
+    }
+    for n in unknown {
+        out = out.with_warning(format!(
+            "The material of `{n}` could not be read, so it is weighed as {} g/cm3.",
+            b.density
+        ));
+    }
+    Ok(out)
 }
 
 /// The shapes of every component that is in the assembly and drawn, where they sit.
@@ -1267,6 +1605,31 @@ pub(crate) fn placed_parts(b: &Built) -> Vec<(i64, String, Shape)> {
             Some((o.id, o.name.clone(), placed_occurrence(s, o).ok()?))
         })
         .collect()
+}
+
+/// The mass in grams of one of a part the bill of materials counts: from the rebuilt body of a
+/// component the open assembly places, else from the part file's own body, built as its variant.
+pub(crate) fn part_mass<'a>(
+    session: &'a mut Session,
+    b: &'a Built,
+) -> impl FnMut(&Path, Option<&str>, &[i64], &serde_json::Map<String, Value>) -> Option<f64> + 'a {
+    move |path, variant, ids, model| {
+        let own = ids
+            .first()
+            .and_then(|id| b.rebuild.state(*id))
+            .and_then(|st| st.shape.clone());
+        let shape = match own {
+            Some(s) => Some(s),
+            None => session
+                .ext::<AssemblyCache>()
+                .library
+                .shape_posed(path, 1, &serde_json::Map::new(), variant)
+                .ok()
+                .flatten(),
+        };
+        let volume = shape?.properties().ok()?.volume;
+        Some(mass_g(volume, density_of(model)))
+    }
 }
 
 /// Every drawn component as a name and a shape standing where the assembly puts it: what a
@@ -1305,10 +1668,12 @@ pub fn placed_bodies(
         };
         let level = levels.get(&o.id).map_or("Full", String::as_str);
         let path = crate::rebuild::component_path(o, &b.base);
-        let drawn = session
-            .ext::<AssemblyCache>()
-            .lod
-            .shape_at(path.as_ref(), &own, level, limit);
+        let drawn = session.ext::<AssemblyCache>().lod.shape_at(
+            path.map(|p| (p, crate::variants::variant_of(o))),
+            &own,
+            level,
+            limit,
+        );
         if let Ok(s) = placed_occurrence(&drawn, o) {
             out.push((o.name.clone(), s));
         }
@@ -1413,7 +1778,7 @@ pub fn placed_colours(
     doc: Option<&str>,
 ) -> Result<sf_part::commands::render_real::ComponentColours, CommandError> {
     let (_, b) = built(session, doc)?;
-    let mut by_file: HashMap<PathBuf, Option<[u8; 3]>> = HashMap::new();
+    let mut by_file = b.colours.borrow_mut();
     let mut out = Vec::new();
     for (id, name, _) in placed_parts(&b) {
         // a design view's colour first
@@ -1432,12 +1797,15 @@ pub fn placed_colours(
             .occurrences
             .iter()
             .find(|o| o.id == id)
-            .and_then(|o| crate::rebuild::component_path(o, &b.base))
-            .and_then(|path| {
+            .and_then(|o| {
+                let path = crate::rebuild::component_path(o, &b.base)?;
+                Some((path, crate::variants::variant_of(o)))
+            })
+            .and_then(|(path, variant)| {
                 by_file
-                    .entry(path.clone())
+                    .entry((path.clone(), variant.clone()))
                     .or_insert_with(|| {
-                        let doc = read_document(&path).ok()?;
+                        let doc = crate::variants::read_variant(&path, variant.as_deref()).ok()?;
                         // a file that names no material or appearance (a sub-assembly, say) has
                         // no key for it at all, and indexing the map for it would panic
                         // the session's thread
@@ -1457,38 +1825,12 @@ pub fn placed_colours(
     Ok(out)
 }
 
-fn interference(session: &mut Session, i: InterferenceInput) -> CommandResult {
+fn render(session: &mut Session, mut i: RenderInput) -> CommandResult {
     let (doc, b) = built(session, i.doc.as_deref())?;
-    let tolerance = i.tolerance_mm3.unwrap_or(1e-3);
-    let parts = placed_parts(&b);
-    let boxes: Vec<_> = parts
-        .iter()
-        .map(|(_, _, s)| s.bounding_box().ok().flatten())
-        .collect();
-    let mut overlaps = Vec::new();
-    for x in 0..parts.len() {
-        for y in x + 1..parts.len() {
-            if let (Some(p), Some(q)) = (&boxes[x], &boxes[y])
-                && (0..3).any(|k| p.max[k] < q.min[k] || q.max[k] < p.min[k])
-            {
-                continue;
-            }
-            let volume = match sf_kernel::boolean(&parts[x].2, &parts[y].2, BoolOp::Intersect) {
-                Ok(common) => common.properties().map_or(0.0, |p| p.volume),
-                Err(_) => 0.0,
-            };
-            if volume > tolerance {
-                overlaps.push(json!({"a": parts[x].1, "b": parts[y].1, "volume": volume}));
-            }
-        }
+    // the cut the assembly keeps, when none is asked for
+    if i.section.is_none() {
+        i.section = crate::visibility::saved_section(session, &doc);
     }
-    Ok(Output::new(
-        json!({"doc": doc, "overlaps": overlaps, "checked": parts.len()}),
-    ))
-}
-
-fn render(session: &mut Session, i: RenderInput) -> CommandResult {
-    let (_, b) = built(session, i.doc.as_deref())?;
     let parts = placed_parts(&b);
     if parts.is_empty() {
         return Err(CommandError::new(
@@ -1498,18 +1840,20 @@ fn render(session: &mut Session, i: RenderInput) -> CommandResult {
         .with_hint("Place a component with assembly.place."));
     }
     let named: Vec<(String, Shape)> = parts.into_iter().map(|(_, n, s)| (n, s)).collect();
-    let (mut json, _) = render_placed(&named, &i)?;
+    let (mut json, _) = render_placed_in(session, &named, &i)?;
     json["components_drawn"] = json["bodies_drawn"].take();
     Ok(Output::new(json))
 }
 
 pub fn register(r: &mut CommandRegistry) {
     crate::explode_commands::register(r);
+    crate::presentation::register(r);
     sf_part::commands::render_real::set_assembly_bodies(placed_bodies);
     sf_part::commands::render_real::set_assembly_colours(placed_colours);
     sf_part::commands::render_real::set_assembly_skins(placed_skin_meshes);
     sf_part::commands::render_real::set_part_skins(open_part_skin_meshes);
     crate::skin_export::register(r);
+    crate::cad_export::register(r);
     r.add(MODULE, "assembly.new", CommandKind::Session,
         "Create an empty assembly and make it the active document. Place parts in it with assembly.place and hold them to each other with assembly.constrain.",
         new_assembly);
@@ -1538,13 +1882,13 @@ pub fn register(r: &mut CommandRegistry) {
         "Put a component's origin somewhere and turn it about that origin. A grounded component stays there; a free one starts there and is moved back by its constraints.",
         move_occurrence);
     r.add(MODULE, "assembly.constrain", CommandKind::Write,
-        "Hold a piece of one component to a piece of another: mate (faces towards each other / axes collinear), flush (faces the same way, in one plane), angle, tangent (a round face touching another) or insert (a bolt in a hole); also parallel, perpendicular, distance (with `least`/`most` for a range), symmetric (about the flat face `mid` of a third component), and the motion constraints gear (`offset` is the ratio) and rack (`offset` is mm per turn). Each side is a face or an edge picked the way model.pick picks, on that component's own part. The second component moves to satisfy it (the first, if grounded, stays). The answer says whether it could be satisfied and where everything is now.",
+        "Hold a piece of one component to a piece of another: mate (faces towards each other / axes collinear), flush (faces the same way, in one plane), angle, tangent (a round face touching another) or insert (a bolt in a hole: pick the circle under the head and the circle at the mouth of the hole, and the head lands on the face with the shank in the hole); also parallel, perpendicular, distance (with `least`/`most` for a range), symmetric (about the flat face `mid` of a third component), and the motion constraints gear (`offset` is the ratio) and rack (`offset` is mm per turn). Each side is a face or an edge picked the way model.pick picks, on that component's own part, or a `datum`: an origin plane (XY, XZ, YZ), axis (X, Y, Z) or the `origin` point of the component, a work plane, axis or point of its part by name, or (with `occurrence` left out) an origin plane, axis or point of the assembly itself. The second component moves to satisfy it (the first, if grounded, stays). The answer says whether it could be satisfied and where everything is now.",
         constrain);
     r.add(
         MODULE,
         "assembly.set_constraint",
         CommandKind::Write,
-        "Change a constraint: its kind, offset, flip, name, or suppress it.",
+        "Change a constraint: its kind, offset, flip, name, the pieces it holds (`a`, `b`, `mid`, picked as assembly.constrain picks them), a distance's `least`/`most`, or suppress it (`suppressed`: left out of the solve, kept in the list, put back with false). Its id and name stay, so undo, drive and representations still find it.",
         set_constraint,
     );
     r.add(
@@ -1559,23 +1903,30 @@ pub fn register(r: &mut CommandRegistry) {
         "Rebuild the assembly and report: every component (file, grounded, suppressed, hidden, where it is, its box, its error), every constraint (what it holds, what it does, whether it can be satisfied) and whether the whole built.",
         info);
     r.add(MODULE, "assembly.bom", CommandKind::Read,
-        "The parts list: one row per file with how many times it is placed, its part number, description and material.",
+        "The parts list (bill of materials): one row per file with how many times it is placed, its part number, description and material.",
         bom);
     r.add(MODULE, "assembly.measure", CommandKind::Read,
-        "Measure the assembled shape: volume, surface area, centre of mass, box and mass in grams from the assembly's density, and the volume and mass of each component. Sculpts do not count: a component's mass is that of its solid, not of its sculpt skin.",
+        "Measure the assembled shape: volume, surface area, centre of mass, box and mass in grams, and the volume and mass of each component. Each part is weighed by its own material (that of the variant it is placed as), unless the assembly has been given a density of its own. Sculpts do not count: a component's mass is that of its solid, not of its sculpt skin.",
         measure);
-    r.add(MODULE, "assembly.interference", CommandKind::Read,
-        "Find components that overlap: every pair of visible components whose bodies share volume, with how much. Uses the solids, not the sculpt skins of the parts.",
-        interference);
+    crate::interference::register(r);
     crate::pattern_commands::register(r);
     crate::joint_commands::register(r);
     crate::drive_commands::register(r);
     crate::conflicts::register(r);
     crate::subasm::register(r);
+    crate::adaptive::register(r);
+    crate::bom_table::register(r);
+    crate::visibility::register(r);
     crate::variants::register(r);
+    crate::asm_family::register(r);
+    crate::owncatalog::register(r);
     crate::standard::register(r);
+    crate::bolted::register(r);
     crate::reps::register(r);
     crate::simplify::register(r);
+    crate::massprops::register(r);
+    // what the person picked in the view, measured (`measure.entities`)
+    crate::measure::register(r);
     r.add(MODULE, "assembly.render", CommandKind::Read,
         "Draw the assembly as a picture, each component in its own colour, from a standard view or an angle (see view.render, whose options this takes; `bodies` picks components by name; numbers on faces are for parts).",
         render);

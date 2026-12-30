@@ -24,7 +24,7 @@ cat > "$out/inside.sh" <<INSIDE
 sleep 1
 $ctl scale 1 > /dev/null 2>&1
 sleep 0.5
-$probe --live --run-dir "$run" --level destructive --exit-after 26 \
+$probe --live --plate --run-dir "$run" --level destructive --exit-after 26 \
     --hook 13:approve --hook 20:stop > "$out/app.txt" 2> "$out/app.err" &
 pid=\$!
 sleep 5

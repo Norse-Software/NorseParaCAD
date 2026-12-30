@@ -420,7 +420,9 @@ fn from_menu_circle(h: &mut Harness<'static, App>, entry: &str) {
 
 // ------------------------------------------------------------------------ the free colour
 
-/// How many line paths are drawn in this colour.
+/// How many line paths are drawn in this colour on the sketch canvas. (Only on the canvas: since
+/// wave 1 (agent 1.3) the Infer constraints check box sits over it, and its tick is a path in the
+/// text colour, which is the ink.)
 fn paths_in(h: &Harness<'static, App>, colour: egui::Color32) -> usize {
     fn count(s: &egui::epaint::Shape, colour: egui::Color32, n: &mut usize) {
         match s {
@@ -435,9 +437,12 @@ fn paths_in(h: &Harness<'static, App>, colour: egui::Color32) -> usize {
             _ => {}
         }
     }
+    let canvas = h.get_by_label("Sketch canvas").rect().expand(1.0);
     let mut n = 0;
     for c in &h.output().shapes {
-        count(&c.shape, colour, &mut n);
+        if canvas.contains_rect(c.clip_rect) {
+            count(&c.shape, colour, &mut n);
+        }
     }
     n
 }
@@ -618,7 +623,7 @@ fn a_message_that_is_not_the_sketchs_own_is_not_overwritten_by_the_freedom_text(
         ""
     ));
     assert!(status_yields("Coincident...", ""));
-    assert!(status_yields("sketch.add_slot: done", ""));
+    assert!(status_yields("Slot added", ""));
     assert!(status_yields(
         "Sketch: 4 degrees of freedom left",
         "Sketch: 4 degrees of freedom left"

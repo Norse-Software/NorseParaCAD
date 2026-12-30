@@ -10,8 +10,10 @@
 //! and the same input always gives the same bytes.
 
 mod camera;
+pub mod display;
 mod font;
 mod hdri;
+pub mod pick;
 mod raster;
 mod scene;
 pub mod trace;

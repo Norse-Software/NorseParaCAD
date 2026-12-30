@@ -22,10 +22,10 @@ const MODULE: &str = "part";
 /// nobody knows when flattening, and a misspelt `distnce` must be an error, not
 /// quietly the default.
 pub struct AddInput<F> {
-    doc: Option<String>,
-    name: Option<String>,
+    pub(super) doc: Option<String>,
+    pub(super) name: Option<String>,
     index: Option<usize>,
-    fields: F,
+    pub(super) fields: F,
 }
 
 impl<'de, F: serde::de::DeserializeOwned> Deserialize<'de> for AddInput<F> {
@@ -150,7 +150,7 @@ fn too_far(index: usize, count: usize) -> CommandError {
     .with_hint("Use an index from 0 to the number of features, or leave it out to add at the end.")
 }
 
-fn add<F: FeatureFields>(session: &mut Session, input: AddInput<F>) -> CommandResult {
+pub(super) fn add<F: FeatureFields>(session: &mut Session, input: AddInput<F>) -> CommandResult {
     let doc = part_id(session, input.doc.as_deref())?;
     let mut fields = to_map(&input.fields)?;
     if let Some(wanted) = input.fields.regions() {
@@ -163,7 +163,15 @@ fn add<F: FeatureFields>(session: &mut Session, input: AddInput<F>) -> CommandRe
     F::finish(&mut fields);
 
     let count = features(&session.document_mut(Some(&doc))?.model).len();
-    let index = input.index.unwrap_or(count);
+    // rolled back: a new feature goes in at the mark (and is built), not after the unbuilt ones
+    let mark = session
+        .document_mut(Some(&doc))?
+        .model
+        .get("rollback")
+        .and_then(Value::as_u64)
+        .map(|m| m as usize)
+        .filter(|m| *m < count);
+    let index = input.index.unwrap_or(mark.unwrap_or(count));
     let mut references = None;
     input.fields.check()?;
     let face_picks = input.fields.face_picks();
@@ -219,6 +227,12 @@ fn add<F: FeatureFields>(session: &mut Session, input: AddInput<F>) -> CommandRe
     feature.insert("suppressed".into(), json!(false));
     feature.extend(fields);
     features_mut(model).insert(index, Value::Object(feature));
+    if let Some(m) = mark
+        && index <= m
+    {
+        // it came in at or above the mark: the mark stays after the same features
+        model.insert("rollback".into(), json!(m + 1));
+    }
 
     let (mut report, error, notes) = build_report(session, &doc, id)?;
     report["feature"] = json!(id);
@@ -275,7 +289,7 @@ pub fn register(r: &mut CommandRegistry) {
     register_add::<SweepFields>(
         r,
         "feature.add_sweep",
-        "Sweep a profile along a path drawn in another sketch.",
+        "Sweep a profile along a path drawn in another sketch (`path_id`, a sketch or 3D sketch). `twist` turns the profile that many degrees about a smooth path from start to end, evenly by length. `guide_id` names a sketch or 3D sketch with a guide curve beside the path: the profile turns to keep pointing at it, and with `guide_mode` scale it is also sized so that its rim stays on the guide (the guide then starts on the rim). Twist and guide are not used together. Example: {\"sketch_id\": 2, \"path_id\": 3, \"twist\": 90}",
     );
     register_add::<LoftFields>(
         r,
@@ -285,7 +299,7 @@ pub fn register(r: &mut CommandRegistry) {
     register_add::<HoleFields>(
         r,
         "feature.add_hole",
-        "Drill holes at the centres of the circles in a sketch: simple, counterbore or countersink, through or to a depth. Needs a body to cut.",
+        "Drill holes at the centres of the circles in a sketch: simple, counterbore or countersink, through or to a depth. A blind hole can end in a drill point (`drill_point`, a cone of `point_angle`, 118 degrees by default, past `depth`, or ending at `depth` with `depth_to` tip). A `taper` angle makes a conical hole that narrows going in. `placement` puts the holes at the sketch's circles (default) or points (sketch_points), or with no sketch on a flat `face`: `distance1` from `edge1` and `distance2` from `edge2` (two_edges) or at a work point `point` (work_point). With a `standard` thread and `purpose` tapped the hole is drilled for the tap; its thread can be left-hand (`left_hand`) and have several `starts`, and is cut as geometry with `modelled` or else noted as a cosmetic thread (part.threads; drawn in the view and on drawings). Needs a body to cut.",
     );
     register_add::<MoveFields>(
         r,
@@ -310,12 +324,12 @@ pub fn register(r: &mut CommandRegistry) {
     register_add::<ChamferFields>(
         r,
         "feature.add_chamfer",
-        "Cut edges of the part with an equal-distance chamfer. Pick the edges with `edges` (see model.edges) or use `all_edges`.",
+        "Cut edges of the part with a chamfer. `mode` equal (the default) takes `distance` along both faces; two_distances takes `distance` along one face and `distance2` along the other; distance_angle takes `distance` and the `angle` in degrees to that face. `flip` swaps which face is which. Pick the edges with `edges` (see model.edges) or use `all_edges`.",
     );
     register_add::<ShellFields>(
         r,
         "feature.add_shell",
-        "Hollow the part out, with walls of the given thickness, leaving the faces in `faces` open (see model.faces). `direction` is inward (the default: the outside stays), outward (the inside stays) or both (half each way). `thick_faces` with `thick_thickness` gives some faces a wall of their own thickness (not with both). Without `faces` the body is not hollowed but shrunk by the thickness.",
+        "Hollow the part out, with walls of the given thickness, leaving the faces in `faces` open (see model.faces). `direction` is inward (the default: the outside stays), outward (the inside stays) or both (half each way). `thick_faces` with `thick_thickness` gives some faces a wall of their own thickness (not with both). Without `faces` the hollow is closed: a wall all round a cavity. A wall with no room for the hollow (at least half the width of a part it has walls on both sides of) is refused.",
     );
     register_add::<DraftFields>(
         r,
@@ -335,7 +349,7 @@ pub fn register(r: &mut CommandRegistry) {
     register_add::<ThreadFields>(
         r,
         "feature.add_thread",
-        "Put a thread of the tables (see thread.list) on a cylindrical face: on a shaft or in a hole. With `modelled` the groove is cut as geometry; otherwise the thread is only noted (part.threads), as a drawing needs it. The size of the face must be the thread's: 6 mm across for M6, the tap drill for a hole.",
+        "Put a thread of the tables (see thread.list) on a cylindrical face: on a shaft or in a hole. With `modelled` the groove is cut as geometry; otherwise the thread is only noted as a cosmetic thread (part.threads), drawn as thin lines in the view and on drawings. `left_hand` makes a left-hand thread and `starts` (1 to 8) a thread of several starts, whose lead is the pitch times the starts. The size of the face must be the thread's: 6 mm across for M6, the tap drill for a hole.",
     );
     register_add::<CoilFields>(
         r,
